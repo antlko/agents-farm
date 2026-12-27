@@ -1,6 +1,7 @@
 # Publishes the farm image to GitHub Container Registry when you push a tag:
 #   git tag v0.1.0 && git push origin v0.1.0
-# Nothing is published until you do that. Not yet run on GitHub.
+# The image tag is the git tag, with the v: v0.1.0 (also v0.1, latest and sha-<commit>).
+# Nothing is published until you push a tag.
 name: Docker publish
 
 on:
@@ -35,8 +36,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},prefix=v
+            type=semver,pattern={{major}}.{{minor}},prefix=v
             type=raw,value=latest
             type=sha,format=short
       - uses: docker/build-push-action@v6

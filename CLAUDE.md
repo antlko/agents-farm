@@ -20,7 +20,7 @@ Keep this file small. Read the doc for the topic, not everything.
 | Design tokens (frozen) | `web-ui/src/styles/tokens.css` |
 | User docs: install, worker (and the LLM node), pipelines (tests, agents, models), security, operations (upgrades), roadmap | `README.md`, `docs/{GETTING_STARTED,WORKER,PIPELINES,SECURITY,OPERATIONS,ROADMAP}.md` |
 | End-to-end run (31 scenarios) and its scripted agent | `scripts/e2e.sh`, `test/e2e/agent.sh`, `test/e2e/{fakestrata,fakeollama}.go` |
-| CI and image publishing (files only, never run on GitHub) | `.github/workflows/{ci,docker-publish}.yml` |
+| CI and image publishing (image tag = git tag, with the `v`) | `.github/workflows/{ci,docker-publish}.yml` |
 
 ## Layout
 `backend/cmd/{server,farm-node,farm-llm}`, `backend/internal/{protocol,api/dto,pipeline,db}` shared; server packages (`config store auth crypt api nodeapi flow dispatch prompt texts farmfiles events github gitlab files webui catalog agents actions compose`); worker `internal/node/*`; LLM node `internal/{llmapi,llmnode}`; `web-ui/src/{api,app,pages,components,ui,styles,lib,help,faq,mock}`; `deploy/`, `scripts/`, `test/e2e/`, `docs/`.

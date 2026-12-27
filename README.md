@@ -110,7 +110,7 @@ Version 0.1, built for one person with a few machines. Read this before you trus
 | GitHub and GitLab (pull requests, repository lists, push checks) | **Untested against the real services**; tested against fake APIs. Pushing a branch is tested |
 | Services | The Postgres, MySQL and Redis presets are covered by real-container tests and `make e2e` scenario 31. **Not tried on a real project yet** |
 | Linux service (systemd), WSL2 | **Untested** |
-| CI and image publishing (`.github/workflows`) | Written, never run on GitHub |
+| CI and image publishing (`.github/workflows`) | Both ran on GitHub; `v0.1.0` published for amd64 and arm64 |
 
 Known limits you should accept before using it: agents have open network access from their container, one agent can read its own model key, and masking of secrets in logs only stops accidents. See [docs/SECURITY.md](docs/SECURITY.md).
 

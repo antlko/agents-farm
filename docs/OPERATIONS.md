@@ -184,7 +184,7 @@ What changes for you:
 
 ### Published images
 
-`.github/workflows/docker-publish.yml` builds `linux/amd64` and `linux/arm64` images and pushes them to `ghcr.io/<owner>/<repo>` when you push a tag (`git tag v0.1.0 && git push origin v0.1.0`). Nothing is published until you do, the workflow has never been run, and `docker-compose.yml` builds from source by default; to use a published image replace its `build:` block and `image:` line.
+`.github/workflows/docker-publish.yml` builds `linux/amd64` and `linux/arm64` images and pushes them to `ghcr.io/<owner>/<repo>` when you push a tag (`git tag v0.1.0 && git push origin v0.1.0`). The image tag is the git tag, with the `v` (`v0.1.1`; also `v0.1`, `latest` and `sha-<commit>`). Only the first release differs: its image is `0.1.0`, without the `v`. Nothing is published until you push a tag, and `docker-compose.yml` builds from source by default; to use a published image replace its `build:` block and `image:` line.
 
 ## Password reset
 

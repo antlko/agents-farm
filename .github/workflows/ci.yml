@@ -1,7 +1,7 @@
 # Checks for every push and pull request. docker-publish.yml calls this file too,
 # so a tag is only published when these pass.
-# Not yet run on GitHub: the commands are the ones documented in README.md and
-# were run locally (make lint, make test, make test-db, make test-docker, make e2e).
+# The commands are the ones documented in README.md; the same checks run
+# locally (make lint, make test, make test-db, make test-docker, make e2e).
 name: CI
 
 on:
