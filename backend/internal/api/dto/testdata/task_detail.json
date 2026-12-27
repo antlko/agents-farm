@@ -1,0 +1,363 @@
+{
+  "id": 127,
+  "title": "Card spending limits",
+  "subtitle": "Round 2 of 3",
+  "project": {
+    "id": 1,
+    "name": "payments",
+    "color": "#4C66F0"
+  },
+  "status": "failed",
+  "human_reason": "approval",
+  "failure_code": "round_limit",
+  "stage_label": "Tests, running",
+  "segments": [
+    "passed",
+    "running",
+    "waiting",
+    "failed",
+    "pending",
+    "skipped"
+  ],
+  "additions": 214,
+  "deletions": 38,
+  "worker": {
+    "id": 3,
+    "name": "pve-vm"
+  },
+  "pr_url": "https://github.com/acme/payments/pull/84",
+  "branch": "farm/task-127-card-limits",
+  "updated_at": "2026-12-22T14:32:00Z",
+  "description": "Add limits",
+  "done_when": "Tests pass",
+  "repository": {
+    "id": 5,
+    "name": "payments",
+    "url": "https://github.com/acme/payments",
+    "provider": "github",
+    "base_branch": "main"
+  },
+  "base_sha": "0123abc",
+  "pipeline_name": "Default",
+  "pipeline": {
+    "name": "Default",
+    "description": "Code, an independent review, your approval, then a pull request.",
+    "on_node_lost": "ask",
+    "steps": [
+      {
+        "id": "code",
+        "type": "agent",
+        "component": "coder-2",
+        "name": "Code",
+        "profile": "claude",
+        "worker": "",
+        "machine": "",
+        "prompt": "",
+        "run": "",
+        "slots": 1,
+        "needs": [
+          "docker"
+        ],
+        "secrets": [
+          "STRIPE_TEST_KEY"
+        ],
+        "on_fail": null,
+        "model": "opus",
+        "effort": "high",
+        "asks": "once",
+        "skills": [
+          "style-guide"
+        ],
+        "subagents": [
+          "researcher",
+          "adviser"
+        ],
+        "blocking": true
+      },
+      {
+        "id": "review",
+        "type": "reviewer",
+        "component": "",
+        "name": "Review",
+        "profile": "claude",
+        "worker": "",
+        "machine": "",
+        "prompt": "",
+        "run": "",
+        "slots": 1,
+        "needs": [],
+        "secrets": [],
+        "on_fail": {
+          "goto": "code",
+          "max": 2
+        },
+        "model": "",
+        "effort": "",
+        "asks": "",
+        "skills": [],
+        "subagents": [],
+        "blocking": true
+      },
+      {
+        "id": "approve",
+        "type": "approval",
+        "component": "",
+        "name": "Approve",
+        "profile": "",
+        "worker": "",
+        "machine": "",
+        "prompt": "",
+        "run": "",
+        "slots": 1,
+        "needs": [],
+        "secrets": [],
+        "on_fail": null,
+        "model": "",
+        "effort": "",
+        "asks": "",
+        "skills": [],
+        "subagents": [],
+        "blocking": true
+      },
+      {
+        "id": "pr",
+        "type": "pull_request",
+        "component": "",
+        "name": "Pull request",
+        "profile": "",
+        "worker": "",
+        "machine": "",
+        "prompt": "",
+        "run": "",
+        "slots": 1,
+        "needs": [],
+        "secrets": [],
+        "on_fail": null,
+        "model": "",
+        "effort": "",
+        "asks": "",
+        "skills": [],
+        "subagents": [],
+        "blocking": true
+      }
+    ]
+  },
+  "on_node_lost": "ask",
+  "time_limit_s": 7200,
+  "run_time_s": 840,
+  "worker_pin": {
+    "id": 3,
+    "name": "pve-vm"
+  },
+  "queue_reason": "Starts when windows is free",
+  "failure_message": "Tests failed 4 times, agent stopped",
+  "question": "How long?",
+  "questions": [
+    {
+      "title": "How long?",
+      "details": "I checked the config.",
+      "options": [
+        "1 hour",
+        "2 hours"
+      ],
+      "recommended": 1
+    }
+  ],
+  "report": {
+    "title": "Added card limits",
+    "body": "## Summary\nDone.",
+    "details": "More text.",
+    "source": "file",
+    "step_key": "code",
+    "attempt": 1,
+    "at": "2026-12-22T14:32:00Z"
+  },
+  "plan": {
+    "title": "Plan",
+    "body": "## Steps\n1. X",
+    "details": "",
+    "source": "final_message",
+    "step_key": "plan",
+    "attempt": 1,
+    "at": "2026-12-22T14:32:00Z"
+  },
+  "artifacts": [
+    {
+      "id": 7,
+      "name": "after.png",
+      "content_type": "image/png",
+      "size": 2048,
+      "step_key": "code",
+      "attempt": 1
+    }
+  ],
+  "approve_at": "2026-12-22T14:32:00Z",
+  "patch_sha256": "ab12",
+  "tests_changed": true,
+  "tokens": {
+    "input": 10,
+    "output": 20,
+    "cost_usd": 0.42
+  },
+  "steps": [
+    {
+      "id": 456,
+      "key": "code",
+      "type": "agent",
+      "name": "Code",
+      "profile": "claude",
+      "status": "passed",
+      "attempt": 2,
+      "loops_used": 1,
+      "phase": "agent",
+      "idle_s": 9,
+      "runs": [
+        {
+          "attempt": 1,
+          "worker": {
+            "id": 3,
+            "name": "pve-vm"
+          },
+          "status": "passed",
+          "started_at": "2026-12-22T14:32:00Z",
+          "finished_at": "2026-12-22T14:32:00Z",
+          "duration_s": 300,
+          "exit_code": 0,
+          "reason_code": "usage_limit",
+          "message": "m",
+          "review": {
+            "verdict": "ok",
+            "remarks": ""
+          },
+          "question": "q",
+          "answer": "a",
+          "log_size": 18233,
+          "log_truncated": true,
+          "model": "claude-opus-4-7"
+        }
+      ],
+      "blocking": true,
+      "found_problems": false,
+      "component": "Coder 2.0",
+      "files": "keep",
+      "machine_runs": [
+        {
+          "attempt": 2,
+          "machine": {
+            "id": 50,
+            "name": "gaming-pc"
+          },
+          "machine_name": "gaming-pc",
+          "model": "qwen3-coder-30b",
+          "replaced": [
+            "gpt-oss-20b"
+          ],
+          "status": "done",
+          "message": "",
+          "started_at": "2026-12-22T14:32:00Z",
+          "finished_at": "2026-12-22T14:32:00Z",
+          "duration_s": 48
+        }
+      ]
+    },
+    {
+      "id": 457,
+      "key": "look",
+      "type": "check",
+      "name": "Look at the site",
+      "profile": "claude",
+      "status": "passed",
+      "attempt": 1,
+      "loops_used": 0,
+      "phase": null,
+      "idle_s": null,
+      "runs": [
+        {
+          "attempt": 1,
+          "worker": {
+            "id": 3,
+            "name": "pve-vm"
+          },
+          "status": "passed",
+          "started_at": "2026-12-22T14:32:00Z",
+          "finished_at": "2026-12-22T14:32:00Z",
+          "duration_s": 300,
+          "exit_code": 0,
+          "reason_code": "usage_limit",
+          "message": "m",
+          "review": {
+            "verdict": "ok",
+            "remarks": ""
+          },
+          "question": "q",
+          "answer": "a",
+          "log_size": 18233,
+          "log_truncated": true,
+          "model": "claude-opus-4-7"
+        }
+      ],
+      "blocking": false,
+      "found_problems": true,
+      "component": "Tester",
+      "files": "scratch",
+      "machine_runs": []
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-12-22T14:32:00Z",
+      "status": "running",
+      "step_key": "code",
+      "text": "Agent started"
+    }
+  ],
+  "actions": [
+    "approve",
+    "send_back",
+    "cancel"
+  ],
+  "action": "",
+  "suggest_facts": true,
+  "proposals": [
+    {
+      "id": 7,
+      "kind": "agent",
+      "name": "db-expert",
+      "body": "Migrations run with make migrate.",
+      "meta": {
+        "title": "DB expert",
+        "description": "Schema questions",
+        "model": "claude-sonnet-5-6",
+        "effort": "medium",
+        "tools": [
+          "Read",
+          "Grep"
+        ]
+      },
+      "path": ".claude/agents/db-expert.md",
+      "note": "A narrow job",
+      "updates": {
+        "id": 12,
+        "body": "Migrations run with make db."
+      },
+      "replaces": "The old text.",
+      "task": {
+        "id": 44,
+        "title": "Fix the seed"
+      },
+      "status": "proposed",
+      "created_at": "2026-12-22T14:32:00Z"
+    }
+  ],
+  "earlier_reports": [
+    {
+      "title": "What we have",
+      "body": "## Summary\nRead.",
+      "details": "",
+      "source": "file",
+      "step_key": "research",
+      "attempt": 1,
+      "at": "2026-12-22T14:32:00Z"
+    }
+  ]
+}

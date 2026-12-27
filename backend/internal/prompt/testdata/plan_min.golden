@@ -1,0 +1,24 @@
+Before anything else, read AGENTS.md or CLAUDE.md if they exist.
+
+# Task
+
+Add a card limit
+
+# How to plan
+
+You are planning, not coding.
+- Study the code, tests, docs and configuration that matter for this task.
+- Prefer the smallest change that fully does the task. Name the files you expect to change.
+- Say how the result will be checked in this project.
+The workspace is read-only; you may read any file and run read-only commands.
+- You cannot ask questions in this step. If the work is truly impossible, explain why in /farm/out/question.md in the format below and stop; the task will be marked as blocked.
+
+```
+## <the question in one line, at most 80 characters>
+<what you checked and why it matters>
+Options:
+- <option> (recommended)
+- <option>
+```
+
+- Write the plan to /farm/out/report.md: "# <title>", "## Summary", "## Steps" (files and changes), "## Checks" (how to verify it locally), "## Assumptions". At most 800 words.

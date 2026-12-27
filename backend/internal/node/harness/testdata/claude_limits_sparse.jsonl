@@ -1,0 +1,5 @@
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"five_hour"}}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"five_hour","utilization":"lots","resetsAt":"soon"}}
+{"type":"rate_limit_event","rate_limit_info":"nope"}
+{"type":"assistant","message":{"content":"x","usage_report":{"rate_limits":{"limits":"none"}}}}

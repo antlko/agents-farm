@@ -1,0 +1,601 @@
+/* pipelines.css: the steps of a pipeline (the editor and New task) and the model picker. Imported in main.tsx after
+   project.css, so these rules win over older ones of the same weight in the other files. */
+
+/* ---- list and settings side by side ---- */
+.step-editor {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.step-main {
+  display: contents;
+}
+.step-main > *,
+.step-editor > .pipeline-yaml {
+  min-width: 0;
+}
+/* inside the form of New task: one soft panel, no cards in the card */
+.step-editor:not(.is-page) {
+  background: var(--bg-panel);
+  border-radius: var(--radius-control);
+  padding: 14px;
+}
+.step-editor.is-page {
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--gap-cards);
+}
+.step-list-pane {
+  position: sticky;
+  top: var(--stick-top);
+  z-index: 1; /* the menu of "Add" lies over the settings */
+}
+.step-pane-body {
+  max-width: 720px;
+}
+.is-page .step-pane-body {
+  padding: 16px;
+}
+/* the YAML is a third column when there is room for it */
+@media (min-width: 1280px) {
+  .step-editor.is-page.has-side {
+    grid-template-columns: 260px minmax(400px, 1fr) minmax(380px, 1.2fr);
+  }
+}
+/* else it stands below at full width; the steps and the settings are a grid of their own then, so that the list, which
+   stays in view while the settings scroll, ends with them and does not run over the YAML */
+@media (min-width: 760px) and (max-width: 1279px) {
+  .step-editor.is-page.has-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .is-page.has-side > .step-main {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: var(--gap-cards);
+    align-items: start;
+  }
+}
+@media (min-width: 760px) and (max-width: 1023px) {
+  .step-editor.is-page:not(.has-side),
+  .is-page.has-side > .step-main {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+}
+@media (max-width: 759px) {
+  .step-editor,
+  .step-editor.is-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .step-editor:not(.is-page) {
+    padding: 8px;
+  }
+  .step-list-pane {
+    position: static;
+  }
+}
+
+/* ---- the list of steps ---- */
+.step-list-head {
+  position: relative; /* the menu of "Add" starts at its left edge */
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 0 8px;
+}
+.is-page .step-list-head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-divider);
+}
+.step-add {
+  margin-left: auto;
+}
+.step-scroll {
+  position: relative;
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-card);
+}
+.is-page .step-scroll {
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+}
+.step-editor:not(.is-page) .step-scroll {
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+}
+.step-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.step-rows > li {
+  position: relative;
+  background: var(--bg-card);
+}
+.step-rows > li + li,
+.step-pipeline {
+  border-bottom: 1px solid var(--border-divider);
+}
+.step-rows > li + li {
+  border-top: 1px solid var(--border-divider);
+  border-bottom: 0;
+}
+.step-rows > li.is-dragging {
+  box-shadow: 0 6px 18px rgb(20 24 31 / 0.18);
+}
+.step-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 52px;
+}
+.step-row:hover {
+  background: var(--bg-hover-row);
+}
+.step-row.is-selected {
+  background: #e8edff; /* the band of the YAML lines has the same colour */
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+/* the step the chosen one goes back to */
+.step-row.is-target {
+  outline: 2px dashed var(--primary);
+  outline-offset: -3px;
+}
+.step-number {
+  flex: none;
+  width: 30px;
+  padding: 8px 2px 0 0;
+  text-align: right;
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  cursor: pointer;
+}
+.step-handle {
+  flex: none;
+  display: inline-flex;
+  justify-content: center;
+  width: 22px;
+  padding-top: 10px;
+  color: var(--text-secondary);
+  cursor: grab;
+  touch-action: none; /* the page still scrolls when the finger starts elsewhere */
+}
+.step-handle:hover {
+  color: var(--text);
+}
+.step-handle.is-off {
+  opacity: 0.4;
+  cursor: default;
+}
+.step-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px 7px 2px;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.step-select:focus-visible {
+  outline-offset: -2px;
+}
+.step-pipeline .step-select {
+  padding-left: 14px;
+}
+.step-select > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--text-icon);
+}
+.step-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.step-name {
+  display: block;
+  padding-right: 26px;
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+.step-runs {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.step-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  color: var(--text-icon);
+  font-size: 12px;
+  line-height: 18px;
+}
+.step-problem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-red);
+  font-weight: var(--fw-medium);
+}
+/* over the row, so that the line under the name keeps its full width */
+.step-remove {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  visibility: hidden;
+}
+.step-remove:hover {
+  background: var(--bg-hover-button);
+  color: var(--text-red);
+}
+.step-row:hover .step-remove,
+.step-row.is-selected .step-remove {
+  visibility: visible;
+}
+.step-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  padding: 8px 12px;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+.step-note:not(:has(button)):has(> span:empty) {
+  padding: 0; /* it stays on the page: a screen reader announces the text that appears in it */
+}
+.step-loose {
+  padding: 8px 12px 0;
+}
+/* on a phone the settings of a step stand under its row, a plain block */
+.step-under {
+  padding: 12px;
+  border-top: 1px solid var(--border-divider);
+}
+.is-page .step-under .step-pane-body {
+  padding: 0;
+}
+@media (max-width: 759px) {
+  .step-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  .step-handle {
+    width: 32px;
+  }
+  .step-select {
+    padding-right: 14px;
+  }
+  .step-rows .step-select {
+    padding-right: 44px;
+  }
+  .step-name {
+    padding-right: 0;
+  }
+  .step-remove {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-rows > li {
+    transition: none !important;
+  }
+}
+
+/* ---- "Add" ---- */
+.step-add-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 5;
+  width: max(100%, 340px);
+  max-width: calc(100vw - 2 * var(--page-pad-x));
+  max-height: min(660px, 75vh);
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-control);
+  box-shadow: 0 8px 24px rgb(20 24 31 / 0.14);
+}
+@media (max-width: 759px) {
+  .step-add-menu {
+    width: 100%;
+  }
+}
+.step-add-menu > .sub {
+  padding: 7px 10px;
+}
+.step-add-group {
+  padding: 8px 10px 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.step-add-menu button {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.step-add-menu button > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-icon);
+}
+.step-add-menu button:hover,
+.step-add-menu button:focus-visible {
+  background: var(--bg-hover-button);
+}
+.step-add-menu button:focus-visible {
+  outline-offset: -2px;
+}
+.step-add-menu button[aria-disabled='true'] {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+/* ---- the settings of a step ---- */
+.step-settings,
+.settings-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.settings-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.settings-fields[hidden] {
+  display: none;
+}
+/* the name is the title, and can be changed where it stands */
+.step-title input {
+  font-size: var(--fs-card-title);
+  font-weight: var(--fw-semibold);
+}
+.component-row,
+.back-row,
+.slots-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.component-row > select,
+.back-row > select {
+  flex: 1 1 200px;
+  width: auto;
+  max-width: 340px;
+}
+.component-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.times {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.slots-row > .check-row {
+  align-items: center;
+}
+.slots-row > .check-row > input[type='checkbox'] {
+  margin-top: 0;
+}
+input.number-text {
+  width: 72px;
+}
+.plain-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.helper-more {
+  padding-left: 24px;
+}
+.step-more {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-divider);
+}
+.step-more-toggle {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 6px 8px 6px 0;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+}
+.step-more-toggle > svg {
+  flex: none;
+  margin-top: 2px;
+}
+.step-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0 0;
+}
+.is-page .step-warnings {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-divider);
+}
+
+/* ---- names as tags ---- */
+.tag-field {
+  position: relative;
+}
+.tag-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  padding: 4px 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-control);
+  cursor: text;
+}
+.tag-box.is-bad {
+  border-color: var(--error);
+}
+.tag-box:has(> input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.tag-box > input[role='combobox'] {
+  flex: 1 1 120px;
+  width: auto;
+  min-width: 80px;
+  min-height: 26px;
+  padding: 2px 4px;
+  border: 0;
+  outline: 0;
+}
+.tag-box .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-left: 0;
+  padding: 1px 2px 1px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-control);
+  border-radius: 6px;
+}
+.tag-box .tag > .mono {
+  overflow-wrap: anywhere;
+}
+.tag-box .tag > svg {
+  flex: none;
+}
+.tag-box .tag.is-error {
+  color: var(--text-red);
+  border-color: var(--error);
+}
+.tag-box .tag.is-warning {
+  color: #8a5d00;
+  border-color: var(--warning);
+}
+.tag-box .tag > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  cursor: pointer;
+}
+.tag-box .tag > button:hover {
+  background: var(--bg-disabled);
+}
+.tag-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 6;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-control);
+  box-shadow: 0 8px 24px rgb(20 24 31 / 0.14);
+}
+.tag-menu ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tag-menu > .sub {
+  padding: 6px 10px;
+}
+.tag-menu li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.tag-menu li:hover,
+.tag-menu li.is-active {
+  background: var(--bg-hover-button);
+}
+.tag-menu li.is-active {
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+/* ---- New task: the note under the steps ---- */
+.changed-note {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border-control);
+  padding-top: 10px;
+}
+
+/* ---- model and effort ---- */
+.model-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+}
+.model-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+/* as high as a label with a "?" button, so the two fields line up */
+.model-picker .field-label {
+  min-height: 20px;
+}
+.model-id {
+  font-size: 12px;
+}
+
+/* ---- the list of pipelines ---- */
+.pipelines-table .cell-updated {
+  white-space: nowrap;
+}

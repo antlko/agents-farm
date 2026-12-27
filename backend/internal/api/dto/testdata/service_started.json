@@ -1,0 +1,11 @@
+{
+  "id": 5,
+  "name": "postgres",
+  "type": "started",
+  "kind": "postgres",
+  "note": "",
+  "fields": [],
+  "compose": "services:\n  postgres:\n    image: postgres:17\n",
+  "used_by": [],
+  "updated_at": "2026-12-22T14:32:00Z"
+}

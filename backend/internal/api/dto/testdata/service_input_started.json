@@ -1,0 +1,8 @@
+{
+  "name": "postgres",
+  "type": "started",
+  "kind": "postgres",
+  "note": "",
+  "fields": [],
+  "compose": "services:\n  postgres:\n    image: postgres:17\n"
+}

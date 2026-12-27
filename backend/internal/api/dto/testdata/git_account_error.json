@@ -1,0 +1,10 @@
+{
+  "id": 3,
+  "provider": "github",
+  "base_url": "https://github.com",
+  "name": "personal",
+  "username": "ann",
+  "checked_at": null,
+  "check_error": "GitHub rejected the token (401).",
+  "repositories": 0
+}

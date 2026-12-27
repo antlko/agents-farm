@@ -1,0 +1,8 @@
+{
+  "command": {
+    "id": 7,
+    "kind": "unload",
+    "model": "qwen3-coder-30b",
+    "keep": false
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "source": {
+    "kind": "zip",
+    "name": "",
+    "branch": "",
+    "commit": "",
+    "folder": ""
+  },
+  "errors": [
+    {
+      "file": "agents/coder-2.md",
+      "line": 4,
+      "field": "effort",
+      "message": "effort must be one of: low, medium, high, xhigh, max (not 'hi')."
+    }
+  ],
+  "notes": [],
+  "items": [],
+  "files": [],
+  "state": ""
+}

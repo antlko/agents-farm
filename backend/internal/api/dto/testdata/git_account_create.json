@@ -1,0 +1,6 @@
+{
+  "provider": "github",
+  "base_url": "https://github.com",
+  "name": "personal",
+  "token": "github_pat_x"
+}

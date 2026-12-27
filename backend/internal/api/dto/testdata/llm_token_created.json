@@ -1,0 +1,7 @@
+{
+  "id": 5,
+  "token": "lreg_abc",
+  "expires_at": "2026-12-22T14:32:00Z",
+  "command": "irm https://farm/install-llm.ps1 | iex; farm-llm setup --token lreg_abc",
+  "command_sh": "curl -fsSL https://farm/install-llm.sh | sh -s -- --token lreg_abc"
+}

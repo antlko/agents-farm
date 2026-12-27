@@ -1,0 +1,27 @@
+{
+  "os": "linux",
+  "arch": "arm64",
+  "node_version": "0.1.0",
+  "cores": 8,
+  "ram_total_mb": 16000,
+  "slots": 2,
+  "capabilities": [
+    "docker",
+    "local_repos"
+  ],
+  "profiles": [
+    {
+      "name": "claude",
+      "harness": "claude",
+      "model": "",
+      "version": "2.1.x",
+      "auth": "api_key",
+      "status": "ready",
+      "available_in_s": 3600,
+      "max_concurrent": 2
+    }
+  ],
+  "revision": 10,
+  "docker_cpus": 8,
+  "docker_memory_mb": 12000
+}

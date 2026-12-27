@@ -1,0 +1,7 @@
+{
+  "token": "reg_abc",
+  "name": "pve-vm",
+  "os": "linux",
+  "arch": "arm64",
+  "node_version": "0.1.0"
+}

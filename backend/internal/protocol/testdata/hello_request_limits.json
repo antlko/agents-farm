@@ -1,0 +1,58 @@
+{
+  "os": "linux",
+  "arch": "arm64",
+  "node_version": "0.1.0",
+  "cores": 8,
+  "ram_total_mb": 16000,
+  "slots": 2,
+  "capabilities": [
+    "docker"
+  ],
+  "profiles": [
+    {
+      "name": "claude",
+      "harness": "claude",
+      "model": "",
+      "version": "2.1.x",
+      "auth": "subscription",
+      "status": "ready",
+      "available_in_s": null,
+      "max_concurrent": 1,
+      "limits": {
+        "age_s": 240,
+        "windows": [
+          {
+            "kind": "session",
+            "label": "",
+            "percent": 42,
+            "status": "ok",
+            "resets_in_s": 7200
+          },
+          {
+            "kind": "weekly",
+            "label": "",
+            "percent": 81.5,
+            "status": "warning",
+            "resets_in_s": 345600
+          },
+          {
+            "kind": "weekly_model",
+            "label": "Opus",
+            "percent": null,
+            "status": "",
+            "resets_in_s": null
+          }
+        ],
+        "extra": {
+          "in_use": true,
+          "used_cents": 1250,
+          "limit_cents": 5000,
+          "currency": "USD"
+        }
+      }
+    }
+  ],
+  "revision": 10,
+  "docker_cpus": 0,
+  "docker_memory_mb": 0
+}

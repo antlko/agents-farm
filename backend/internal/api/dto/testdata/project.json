@@ -1,0 +1,54 @@
+{
+  "id": 1,
+  "name": "payments",
+  "color": "#4C66F0",
+  "instructions": "Be careful",
+  "setup_script": "set -e\nmake deps",
+  "setup_secrets": [
+    "NPM_TOKEN"
+  ],
+  "all_workers": false,
+  "worker_ids": [
+    3,
+    4
+  ],
+  "default_pipeline_id": 1,
+  "max_tasks": 3,
+  "time_limit_s": 7200,
+  "on_node_lost": "ask",
+  "repositories": [
+    {
+      "id": 5,
+      "name": "payments",
+      "url": "https://github.com/acme/payments",
+      "provider": "github",
+      "base_branch": "main",
+      "has_token": true,
+      "git_account_id": 2
+    }
+  ],
+  "secrets": [
+    {
+      "name": "STRIPE_TEST_KEY",
+      "updated_at": "2026-12-22T14:32:00Z"
+    }
+  ],
+  "skills": [
+    {
+      "name": "style-guide",
+      "description": "How we write code",
+      "updated_at": "2026-12-22T14:32:00Z",
+      "offer": true,
+      "source_path": ".claude/skills/style-guide/SKILL.md",
+      "source_task": {
+        "id": 40,
+        "title": "Set up project"
+      }
+    }
+  ],
+  "active_tasks": 2,
+  "suggest_facts": true,
+  "facts_instructions": "Write in Russian.",
+  "facts_instructions_default": "Suggest at most 3 facts ...",
+  "open_proposals": 4
+}

@@ -1,0 +1,23 @@
+{
+  "name": "crm-db",
+  "type": "external",
+  "kind": "postgres",
+  "note": "Test copy.",
+  "fields": [
+    {
+      "key": "Host",
+      "env": "CRM_DB_HOST",
+      "secret": false,
+      "value": "10.0.0.5",
+      "has_value": false
+    },
+    {
+      "key": "Password",
+      "env": "CRM_DB_PASSWORD",
+      "secret": true,
+      "value": "s3cret-test",
+      "has_value": false
+    }
+  ],
+  "compose": ""
+}

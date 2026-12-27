@@ -1,0 +1,31 @@
+{
+  "outcome": "passed",
+  "reason_code": "usage_limit",
+  "message": "done",
+  "exit_code": 0,
+  "duration_s": 300,
+  "peak_ram_mb": 900,
+  "log_size": 18233,
+  "usage": {
+    "input_tokens": 10,
+    "output_tokens": 20,
+    "cost_usd": 0.5
+  },
+  "patch": {
+    "sha256": "ab12",
+    "additions": 10,
+    "deletions": 2
+  },
+  "review": {
+    "verdict": "ok",
+    "remarks": "fine"
+  },
+  "question": "How long?",
+  "push": {
+    "branch": "farm/task-127-x",
+    "head_sha": "deadbeef"
+  },
+  "report": "# Added card limits\n## Summary\nDone.",
+  "report_source": "file",
+  "model": "claude-opus-4-7"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "analyse",
+  "title": "Analyse project",
+  "description": "...",
+  "button": "Analyse",
+  "running_task": null,
+  "last_task": null
+}

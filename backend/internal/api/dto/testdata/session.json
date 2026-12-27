@@ -1,0 +1,10 @@
+{
+  "state": "signed_in",
+  "user": {
+    "id": 1,
+    "email": "a@example.com",
+    "name": "Ann"
+  },
+  "public_url": "https://farm.example.ts.net",
+  "version": "0.1.0"
+}

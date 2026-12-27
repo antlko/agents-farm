@@ -1,0 +1,16 @@
+{
+  "ok": false,
+  "errors": [
+    {
+      "file": "",
+      "line": 4,
+      "field": "effort",
+      "message": "effort must be one of: low, medium, high, xhigh, max (not 'hi')."
+    }
+  ],
+  "md": "---\nname: coder-2\n...",
+  "input": null,
+  "claude": null,
+  "codex": null,
+  "notes": []
+}

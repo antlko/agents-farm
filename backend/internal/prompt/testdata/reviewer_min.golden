@@ -1,0 +1,23 @@
+Before anything else, read AGENTS.md or CLAUDE.md if they exist.
+
+# Task
+
+Add a card limit
+
+# Your job
+
+You are the reviewer, not the author. Check that the changes below do what the task asks, match the done criteria and contain no obvious bugs, missing tests or unrelated edits.
+Ask for changes only for problems the author must fix. Be specific: file, line, what is wrong, what to do.
+The workspace is read-only; you may read any file and run read-only commands.
+
+# The changes
+
+There are no file changes. Review the report.
+
+# How to answer
+
+Write /farm/out/review.json with exactly this JSON and then stop:
+
+{"verdict": "ok" or "changes", "remarks": "what is wrong and what to change, or a short confirmation"}
+
+Use "changes" only for problems the author must fix. Be specific.

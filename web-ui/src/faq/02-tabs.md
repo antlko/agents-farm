@@ -1,0 +1,88 @@
+# The pages
+
+## Control room {#tab-control-room}
+
+The start page answers three questions: what waits for you, what runs now, and why the rest does not.
+
+- **The tiles** count tasks that need you, failed, run, or wait. A click on one filters the list of tasks below. The fifth tile counts the [alerts](#alerts) and opens their page.
+- **Workers** shows each machine, its free slots, and whether it is signed in to Claude and Codex. A Local column (when a worker has local models) says Online, "2 of 3 online", Offline or Key needed; a click opens the list with Add model ([Local model](#local-model)).
+- **Model machines** (shown when there is one) lists each machine, whether it is free or in use by a task, and how many tasks wait for it. A click opens its page ([Model machine](#model-machine)).
+- **Tasks** lists the tasks of all projects, with search and filters. The keys J and K move through the list, Enter opens a task.
+- **Connect worker** shows the command that adds a machine. It works once, for one hour.
+
+The page updates by itself.
+
+## Projects {#tab-projects}
+
+Every task belongs to one project. Memory, skills, secrets and repositories of a project are never used in another one. Workers, pipelines, agents and shared texts belong to the whole farm.
+
+| Tab | What is there | What it changes |
+|---|---|---|
+| Overview | What needs you in this project, its tasks, and the [project functions](#project-functions) | Starts tasks |
+| Memory | [Rules, facts and finished tasks](#memory) | The prompts of all steps that start from now on |
+| Agents | The agents as this project uses them | A version for this project only, or a [switch to turn an agent off](#project-agents) |
+| Skills | [Skills](#skills): texts with instructions | What a step can read before it starts |
+| Settings | Repositories, workers, setup script, limits, secrets, [services](#services), cache | How and where the tasks of this project run |
+
+## Pipelines {#tab-pipelines}
+
+The saved [pipelines](#pipelines). A new task starts with a copy of one, so a change here counts only for tasks you start afterwards. You edit the steps in a form or as YAML; both always show the same.
+
+**Files** downloads all pipelines, agents and shared texts, or loads them from a ZIP file or a repository. See [the farm as files](#farm-files).
+
+## Agents {#tab-agents}
+
+- **Agents** lists the [components](#components), which run the steps, and the [helpers](#helpers) they can call. Each agent can be edited as a form or as a file.
+- **Shared texts** lists the [texts the farm adds](#shared-texts) to prompts, for example how to finish a step.
+
+A change counts for every step that starts from now on, in all projects that have no version of their own.
+
+## Connections {#tab-connections}
+
+Your [accounts](#git-accounts) at GitHub and GitLab. With a connected account you choose repositories from a list when you set up a project, and one access token serves all of them.
+
+Databases and other services are not here. They are under **Services** in the settings of a project and on the page of a worker ([Services](#services)).
+
+## FAQ {#tab-faq}
+
+This page. The round "?" buttons on the other pages open a short explanation, and **Read more** leads to a section here. Each heading has a button that copies a link to it.
+
+## Alerts {#alerts}
+
+An alert is a problem that you can fix. It goes away by itself when the problem is gone. **Mark as read** on a row, or **Mark all as read**, takes it off the lists and the Control room count; it moves to the **Read** chip. The same problem stays read while it lasts; if it goes away and comes back, it is unread again. A local model that does not answer is not an alert: it shows as Offline.
+
+- **From a worker:** Docker is not running, the disk is almost full, the runner image is not built, an agent needs signing in, a usage limit is reached, the worker is offline or needs an update.
+- **From the farm:** a [shared text](#shared-texts) you changed lacks something the farm needs.
+
+Alerts are grouped by worker. A red one is an error: with it a worker takes no tasks. An amber one is a warning.
+
+## New task {#new-task}
+
+1. Choose the **project**. The pipeline, the time limit and the other values start as the project has them.
+2. Describe **what should be done, and why**. One sentence is enough to start. "Done when" tells the agents how to know that it works.
+3. Choose the **repository** and the branch to start from.
+4. Choose the **pipeline**. You can change its steps for this one task; the saved pipeline stays as it is.
+5. Choose a **worker**, or leave it to the farm.
+
+The box on the right says whether the task can start now, which workers can take its first step, which steps get secrets, and what your part will be. When the project uses a [service](#services) that a worker does not have, that worker is named with the reason. If a step cannot run anywhere, the reason stands at the field you have to change.
+
+## The page of a task {#task-page}
+
+- **The line of steps** on top shows where the task is. A click on a step opens its log.
+- **Result**: the report, the plan, the results of the checks, screenshots, the changes, and facts the agent suggests. A click on a screenshot opens it over the whole window; another click shows it at its own size, and the arrow keys move to the next one.
+- **Log**: what the agent or the script wrote, live.
+- **Details**: the task as you wrote it, every run with its model and time, and the timeline.
+
+The report is written by the agent. The results under **Checks** are measured by the farm; only the remarks there come from an agent.
+
+You see only the buttons that are possible now:
+
+| Button | What happens |
+|---|---|
+| Create PR, Push branch, Approve | The next step starts. You have 10 seconds to undo |
+| Send back | An earlier agent or plan step works again, with your note |
+| Send answer | The agent gets your answer and goes on |
+| Retry | The failed step runs again, with the reason of the failure. Not offered in an archived project, and neither is Send back |
+| Keep waiting, Retry on another worker | Your decision when a worker is gone. Keep waiting is not offered when you removed that worker |
+| Download patch | The changes as a file, when the pipeline has no pull request |
+| Cancel task | Stops the task for good. A branch or a pull request that exists already stays |

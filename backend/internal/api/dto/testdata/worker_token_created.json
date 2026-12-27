@@ -1,0 +1,6 @@
+{
+  "id": 9,
+  "token": "reg_abc",
+  "expires_at": "2026-12-22T14:32:00Z",
+  "command": "curl -fsSL https://farm/install.sh | sh -s -- --token reg_abc"
+}

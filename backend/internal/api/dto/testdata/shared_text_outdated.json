@@ -1,0 +1,21 @@
+{
+  "key": "finish",
+  "group": "The end of a step",
+  "title": "How to finish (changes)",
+  "when": "Steps whose changes are kept.",
+  "body": "Write a report.",
+  "default": "# How to finish ...",
+  "changed": true,
+  "required": [
+    {
+      "text": "/farm/out/report.md",
+      "why": "the farm reads the report from this file"
+    }
+  ],
+  "missing": [
+    {
+      "text": "/farm/out/report.md",
+      "why": "the farm reads the report from this file"
+    }
+  ]
+}

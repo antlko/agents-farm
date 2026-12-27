@@ -1,0 +1,8 @@
+{
+  "full_name": "acme/payments",
+  "owner": "acme",
+  "url": "https://github.com/acme/payments",
+  "default_branch": "main",
+  "private": true,
+  "can_push": true
+}

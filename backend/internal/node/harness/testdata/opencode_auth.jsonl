@@ -1,0 +1,2 @@
+{"type":"step_start","timestamp":1798195255749,"sessionID":"ses_d5335e810ffez1wurrnEMUh2Yn","part":{"id":"prt_2acca19c4001mrB86Zi95nRiAa","sessionID":"ses_d5335e810ffez1wurrnEMUh2Yn","messageID":"msg_2acca19af001K67Ebh7U10R3mw","type":"step-start"}}
+{"type":"error","timestamp":1798195255774,"sessionID":"ses_d5335e810ffez1wurrnEMUh2Yn","error":{"type":"provider.auth","message":"Invalid API key","status":401,"response":{"body":"{\"error\":{\"message\":\"Invalid API key\",\"type\":\"invalid_request_error\"}}"}}}

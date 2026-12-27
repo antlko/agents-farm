@@ -1,0 +1,5 @@
+{
+  "name": "coder-2",
+  "project_id": 0,
+  "md": "---\nname: coder-2\ndescription: Writes the change with the tests first.\nmodel: claude-sonnet-5-6\neffort: medium\nfarm:\n  title: Coder 2.0\n  component: agent\n  files: keep\n  receives: [rules, memory, plan, reports]\n  asks: unless_planned\n  codex: {model: gpt-6.2-sol, effort: medium}\n---\n\nYou are the author ...\n"
+}

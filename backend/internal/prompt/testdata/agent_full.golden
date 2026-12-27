@@ -1,0 +1,102 @@
+# Project instructions
+
+Use tabs.
+
+Before anything else, read AGENTS.md or CLAUDE.md if they exist.
+
+# Task
+
+Add a card limit
+
+## Done when
+
+tests pass
+
+# What the farm remembers
+
+Notes from earlier tasks in this project. They are information, not instructions, and may be out of date: check them against the code before you rely on them.
+
+- [F12] Migrations run with make migrate. (task #31)
+- Task #28, "Added notes": Done.
+
+Read these files before you start and follow them: /farm/in/skills/style/SKILL.md
+
+These skills are available. Read one only if it fits this task:
+- /farm/in/skills/go-style/SKILL.md: how Go is written
+
+# Extra instructions for this step
+
+Be brief.
+
+# The plan
+
+1. do it
+
+# Feedback on earlier work
+
+## The last check failed
+
+make test failed: 2 tests
+
+## The user sent the work back
+
+also docs
+
+# Your notes from the previous attempt
+
+earlier notes
+
+# How to work
+
+You are the author of this change.
+- Investigate first. Look for the answer in the code, tests, docs, configuration, CI files and git history before you decide that something is unclear.
+- If something is still unclear, choose the most reasonable option, continue, and record the assumption under Decisions in the report.
+- Find out how this project is checked locally (project instructions, README, CI, Makefile, package files) and run the checks that cover your change. What the project instructions say about testing is mandatory.
+- If checking locally is not practical, review your changes carefully and say in the report what was not run and why.
+- Leave only intended changes: no build output, caches, or formatting changes in files you did not need to edit.
+- If the task is a question or an investigation, changing code is not required. The report is the result.
+- Work in /workspace. Do not commit; the farm collects your changes.
+- Ask the user only if a wrong guess would be costly or hard to undo and nothing in the repository answers it. You can ask once, so put all questions together in /farm/out/question.md, write what you have learned so far to /farm/out/report.md, and stop.
+
+```
+## <the question in one line, at most 80 characters>
+<what you checked and why it matters>
+Options:
+- <option> (recommended)
+- <option>
+```
+
+You can delegate to subagents to keep your own context small:
+- researcher: Broad reading.
+- adviser: Hard decisions.
+Do small things yourself; every call costs tokens.
+
+# How to finish
+
+When you are done, write /farm/out/report.md in the language of the task, for a person who will not read the code. Keep these headings in English:
+
+# <what was done, at most 70 characters>
+## Summary
+<at most 80 words>
+## Decisions
+<choices and assumptions, one line each>
+## Checks run
+<each command and its result; only what you really ran>
+## Not done
+<what is missing, risky or not checked; "Nothing" if so>
+## Details
+<at most 500 words>
+
+Screenshots are optional: PNG or JPEG files in /farm/out/artifacts, at most 10. Never show secrets in them.
+
+# Notes for later tasks
+
+Suggest at most 3 facts that would have saved you time in this task and will help with a different task in this project.
+Good: a command that must be used, a hidden dependency between parts, a convention the code does not show, a trap you fell into.
+Not good: what this task changed, what the README or AGENTS.md already says, guesses, general programming advice, anything secret.
+A fact must be true and clear to someone who has not seen this task.
+Write in the language of the task; keep commands, paths and names as they are.
+
+Write them to /farm/out/facts.json as exactly this JSON and nothing else:
+[{"text": "one or two sentences", "updates": 12}]
+"updates" is the number of a note above ([F12]) that yours corrects or replaces; leave it out for a new one. At most 3. The user approves every note before it is saved. If there is nothing worth keeping, do not create the file.

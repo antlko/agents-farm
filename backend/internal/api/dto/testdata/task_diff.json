@@ -1,0 +1,17 @@
+{
+  "base_sha": "0123abc",
+  "patch_sha256": "ab12",
+  "files": [
+    {
+      "path": "a_test.go",
+      "old_path": "old_test.go",
+      "status": "renamed",
+      "additions": 3,
+      "deletions": 1,
+      "is_test": true,
+      "binary": false,
+      "patch": "@@ -1 +1 @@\n",
+      "truncated": true
+    }
+  ]
+}

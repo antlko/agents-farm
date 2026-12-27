@@ -1,0 +1,115 @@
+{
+  "project_id": 1,
+  "repository_id": 5,
+  "base_branch": "main",
+  "description": "Add limits",
+  "done_when": "",
+  "pipeline_name": "Default",
+  "pipeline": {
+    "name": "Default",
+    "description": "Code, an independent review, your approval, then a pull request.",
+    "on_node_lost": "ask",
+    "steps": [
+      {
+        "id": "code",
+        "type": "agent",
+        "component": "coder-2",
+        "name": "Code",
+        "profile": "claude",
+        "worker": "",
+        "machine": "",
+        "prompt": "",
+        "run": "",
+        "slots": 1,
+        "needs": [
+          "docker"
+        ],
+        "secrets": [
+          "STRIPE_TEST_KEY"
+        ],
+        "on_fail": null,
+        "model": "opus",
+        "effort": "high",
+        "asks": "once",
+        "skills": [
+          "style-guide"
+        ],
+        "subagents": [
+          "researcher",
+          "adviser"
+        ],
+        "blocking": true
+      },
+      {
+        "id": "review",
+        "type": "reviewer",
+        "component": "",
+        "name": "Review",
+        "profile": "claude",
+        "worker": "",
+        "machine": "",
+        "prompt": "",
+        "run": "",
+        "slots": 1,
+        "needs": [],
+        "secrets": [],
+        "on_fail": {
+          "goto": "code",
+          "max": 2
+        },
+        "model": "",
+        "effort": "",
+        "asks": "",
+        "skills": [],
+        "subagents": [],
+        "blocking": true
+      },
+      {
+        "id": "approve",
+        "type": "approval",
+        "component": "",
+        "name": "Approve",
+        "profile": "",
+        "worker": "",
+        "machine": "",
+        "prompt": "",
+        "run": "",
+        "slots": 1,
+        "needs": [],
+        "secrets": [],
+        "on_fail": null,
+        "model": "",
+        "effort": "",
+        "asks": "",
+        "skills": [],
+        "subagents": [],
+        "blocking": true
+      },
+      {
+        "id": "pr",
+        "type": "pull_request",
+        "component": "",
+        "name": "Pull request",
+        "profile": "",
+        "worker": "",
+        "machine": "",
+        "prompt": "",
+        "run": "",
+        "slots": 1,
+        "needs": [],
+        "secrets": [],
+        "on_fail": null,
+        "model": "",
+        "effort": "",
+        "asks": "",
+        "skills": [],
+        "subagents": [],
+        "blocking": true
+      }
+    ]
+  },
+  "worker_id": 3,
+  "on_node_lost": "ask",
+  "time_limit_s": 7200,
+  "suggest_facts": false
+}

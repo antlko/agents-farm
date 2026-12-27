@@ -1,0 +1,5 @@
+{
+  "worker_id": 3,
+  "name": "pve-vm",
+  "node_key": "fnk_secret"
+}

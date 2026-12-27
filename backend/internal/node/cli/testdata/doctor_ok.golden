@@ -1,0 +1,8 @@
+Checking worker pve-vm
+
+  ok     Setup   registered as pve-vm
+  ok     Docker  running, 27.0
+
+All checks passed.
+
+Next: farm-node status

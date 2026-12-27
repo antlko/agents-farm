@@ -1,0 +1,15 @@
+{
+  "id": "setup",
+  "title": "Set up project",
+  "description": "Loads rules, skills and agents ...",
+  "button": "Set up",
+  "running_task": {
+    "id": 41,
+    "title": "Set up project"
+  },
+  "last_task": {
+    "id": 40,
+    "title": "Set up project",
+    "at": "2026-12-22T14:32:00Z"
+  }
+}

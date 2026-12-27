@@ -1,0 +1,28 @@
+{
+  "state": "blocked",
+  "text": "First step runs on pve-vm.",
+  "blocked_steps": [
+    {
+      "step_id": "review",
+      "field": "slots",
+      "text": "No worker can run Review"
+    }
+  ],
+  "workers": [
+    {
+      "id": 3,
+      "name": "pve-vm",
+      "code": "ok",
+      "text": "Free now"
+    }
+  ],
+  "warnings": [
+    {
+      "line": 5,
+      "step": "pr",
+      "field": "type",
+      "code": "push_without_approval",
+      "message": "'Pull request' runs without your approval: the branch is pushed as soon as the steps before it pass."
+    }
+  ]
+}

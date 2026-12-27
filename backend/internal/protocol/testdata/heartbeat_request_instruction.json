@@ -1,0 +1,20 @@
+{
+  "state": "ready",
+  "uptime_s": 0,
+  "ram_free_mb": 0,
+  "disk_free_mb": 0,
+  "steps": [],
+  "problems": [],
+  "instruction_results": [
+    {
+      "id": 7,
+      "state": "done",
+      "message": ""
+    },
+    {
+      "id": 8,
+      "state": "failed",
+      "message": "No such profile."
+    }
+  ]
+}

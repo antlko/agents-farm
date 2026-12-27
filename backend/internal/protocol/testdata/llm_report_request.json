@@ -1,0 +1,53 @@
+{
+  "host": "ok",
+  "host_kind": "strata",
+  "vram_used_gb": 9.4,
+  "vram_total_gb": 12,
+  "ram_used_gb": 18.2,
+  "ram_total_gb": 32,
+  "loaded": [
+    {
+      "model": "qwen3-coder-30b",
+      "api_model_id": "qwen3-coder-30b",
+      "label": "Qwen3 Coder",
+      "status": "ready",
+      "context": 32768,
+      "asked_context": 65536,
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ]
+    }
+  ],
+  "installed": [
+    {
+      "model": "qwen3-coder-30b",
+      "name": "Qwen3 Coder 30B",
+      "ready": true,
+      "disk_gb": 17.5,
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    {
+      "model": "gemma-3-12b",
+      "name": "",
+      "ready": false,
+      "disk_gb": null,
+      "efforts": null
+    }
+  ],
+  "share": {
+    "url": "http://192.168.1.20:8792",
+    "state": "on"
+  },
+  "command": {
+    "id": 4,
+    "state": "failed",
+    "message": "Finish or cancel native requests before switching models."
+  },
+  "can_context": true
+}

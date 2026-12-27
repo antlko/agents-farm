@@ -1,0 +1,135 @@
+{
+  "id": 3,
+  "name": "pve-vm",
+  "status": "working",
+  "status_text": "Card spending limits, 1 more",
+  "last_seen_at": "2026-12-22T14:32:00Z",
+  "paused_by": "dashboard",
+  "slots_total": 4,
+  "slots_used": 3,
+  "os": "linux",
+  "arch": "arm64",
+  "cores": 8,
+  "ram_total_mb": 16000,
+  "ram_free_mb": 9200,
+  "disk_free_mb": 62400,
+  "node_version": "0.1.0",
+  "capabilities": [
+    "docker"
+  ],
+  "profiles": [
+    {
+      "name": "claude",
+      "harness": "claude",
+      "model": "",
+      "version": "2.1.x",
+      "auth": "api_key",
+      "status": "limit_reached",
+      "local": false,
+      "machine": "",
+      "available_at": "2026-12-22T14:32:00Z",
+      "limits": {
+        "observed_at": "2026-12-22T14:32:00Z",
+        "windows": [
+          {
+            "kind": "session",
+            "label": "",
+            "percent": 42,
+            "status": "ok",
+            "resets_at": "2026-12-22T14:32:00Z"
+          },
+          {
+            "kind": "weekly_model",
+            "label": "Opus",
+            "percent": null,
+            "status": "",
+            "resets_at": null
+          }
+        ],
+        "extra": {
+          "in_use": true,
+          "used_cents": 1250,
+          "limit_cents": 5000,
+          "currency": "USD"
+        }
+      }
+    },
+    {
+      "name": "local-qwen3-30b",
+      "harness": "opencode",
+      "model": "qwen3-30b",
+      "version": "1.2.x",
+      "auth": "none",
+      "status": "ready",
+      "local": true,
+      "machine": "gpu-box",
+      "available_at": null,
+      "limits": null
+    }
+  ],
+  "problems": [
+    {
+      "code": "docker_down",
+      "message": "Docker is not running",
+      "fix": "Start Docker Desktop",
+      "blocking": true,
+      "since": "2026-12-22T14:32:00Z"
+    }
+  ],
+  "running": [
+    {
+      "task_id": 127,
+      "title": "Card limits",
+      "step_name": "Code",
+      "phase": "agent",
+      "slots": 2,
+      "running_s": 1080,
+      "idle_s": 9
+    }
+  ],
+  "cost": {
+    "last_24h_usd": 3.5,
+    "last_7d_usd": 21.25
+  },
+  "slots_fit": 2,
+  "update_required": false,
+  "update_command": "",
+  "outdated": false,
+  "outdated_text": "",
+  "can_install": true,
+  "instructions": [
+    {
+      "id": 12,
+      "kind": "add_local",
+      "profile": "local-qwen3-30b",
+      "machine": "gpu-box",
+      "model": "qwen3-30b",
+      "state": "done",
+      "message": "",
+      "created_at": "2026-12-22T14:32:00Z",
+      "finished_at": "2026-12-22T14:32:00Z"
+    },
+    {
+      "id": 13,
+      "kind": "remove_local",
+      "profile": "local-old",
+      "machine": "",
+      "model": "",
+      "state": "failed",
+      "message": "Docker is not running on this worker.",
+      "created_at": "2026-12-22T14:32:00Z",
+      "finished_at": "2026-12-22T14:32:00Z"
+    },
+    {
+      "id": 14,
+      "kind": "add_local",
+      "profile": "local-gpt-oss-20b",
+      "machine": "gpu-box",
+      "model": "gpt-oss-20b",
+      "state": "pending",
+      "message": "",
+      "created_at": "2026-12-22T14:32:00Z",
+      "finished_at": null
+    }
+  ]
+}

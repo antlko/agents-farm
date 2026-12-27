@@ -1,0 +1,13 @@
+Worker  pve-vm: paused on this machine
+Server  https://farm.example.ts.net, 40 ms
+Slots   [.] 0 of 1 busy
+RAM     3.9 GB free of 7.8 GB
+Disk    7.8 GB free, the farm uses 11.7 GB
+
+RUNNING
+  nothing right now
+
+TO DO
+  Paused. It takes no new steps. Resume with: farm-node resume
+  Low disk space: 7.8 GB free, 10 GB needed. Run: farm-node clean
+  claude: usage limit reached, resets in 2 h. It resumes by itself

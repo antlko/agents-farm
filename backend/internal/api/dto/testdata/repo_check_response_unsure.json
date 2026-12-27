@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "provider": "git",
+  "branches": [
+    "main"
+  ],
+  "default_branch": "main",
+  "message": "The farm can read this repository. It could not confirm that it can push.",
+  "can_read": true,
+  "can_write": null
+}

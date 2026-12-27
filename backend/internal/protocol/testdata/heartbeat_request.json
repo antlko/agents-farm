@@ -1,0 +1,24 @@
+{
+  "state": "ready",
+  "uptime_s": 21600,
+  "ram_free_mb": 9200,
+  "disk_free_mb": 62400,
+  "steps": [
+    {
+      "step_id": 456,
+      "attempt": 1,
+      "phase": "agent",
+      "slots": 2,
+      "running_s": 1080,
+      "idle_s": 9
+    }
+  ],
+  "problems": [
+    {
+      "code": "docker_down",
+      "message": "Docker is not running",
+      "fix": "Start Docker Desktop",
+      "blocking": true
+    }
+  ]
+}

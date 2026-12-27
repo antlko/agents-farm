@@ -1,0 +1,52 @@
+# Agent Farm: server + Postgres. Copy .env.example to .env first.
+#   docker compose up -d --build
+# The server listens on localhost only; put `tailscale serve` or a reverse proxy in front.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: farm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: farm
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U farm -d farm"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  server:
+    build:
+      context: .
+      args:
+        VERSION: ${APP_TAG:-dev}
+    image: agent-farm:${APP_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${HOST_PORT:-8080}:8080"
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL in .env}
+      MASTER_KEY: ${MASTER_KEY:?Set MASTER_KEY in .env (openssl rand -base64 32)}
+      DATABASE_URL: postgres://farm:${POSTGRES_PASSWORD}@db:5432/farm?sslmode=disable
+      DATA_DIR: /data
+      LISTEN_ADDR: ":8080"
+      ADMIN_SETUP_TOKEN: ${ADMIN_SETUP_TOKEN:-}
+      SLOT_CPUS: ${SLOT_CPUS:-2}
+      SLOT_MEMORY_MB: ${SLOT_MEMORY_MB:-4096}
+      LEASE_SECONDS: ${LEASE_SECONDS:-60}
+      UNDO_SECONDS: ${UNDO_SECONDS:-10}
+      TRUST_FORWARDED_FOR: ${TRUST_FORWARDED_FOR:-false}
+      COMMIT_AUTHOR_NAME: ${COMMIT_AUTHOR_NAME:-Agent Farm}
+      COMMIT_AUTHOR_EMAIL: ${COMMIT_AUTHOR_EMAIL:-agent-farm@localhost}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - data:/data
+
+volumes:
+  pgdata:
+  data:

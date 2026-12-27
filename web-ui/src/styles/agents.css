@@ -1,0 +1,625 @@
+/* agents.css: the Agents page, the editor of an agent (form and file), the prompt preview, the shared texts, the farm files
+   and the text editor with lines that break. Imported after yaml.css, whose editor it builds on. */
+
+/* ---- lists ---- */
+.agents-tabs {
+  margin-bottom: var(--gap-cards);
+}
+.agents-tabs .tab {
+  text-decoration: none;
+}
+.agent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.agent-list li + li {
+  border-top: 1px solid var(--border-divider);
+}
+.agent-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px 24px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.agent-row:hover {
+  background: var(--bg-hover-row);
+  text-decoration: none;
+}
+.agent-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.agent-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.agent-title .tag,
+.agent-state .tag {
+  margin-left: 0;
+}
+.tag-changed {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.tag-amber {
+  border-color: var(--warning);
+  color: #8a5d00;
+}
+.agent-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 1 300px;
+  min-width: 0;
+}
+.agent-model {
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+.card-action {
+  margin-left: auto;
+}
+
+/* ---- the page of an agent ---- */
+.agent-heading {
+  margin: 0 0 4px;
+  font-size: var(--fs-h1);
+}
+.page-wide > .back-link + .agent-head {
+  margin-top: 0;
+}
+.agent-head > .page-title {
+  margin-bottom: 0;
+}
+/* Save and what it says stay in view beside a long form */
+@media (min-width: 1100px) {
+  .agent-head {
+    position: sticky;
+    top: var(--header-height);
+    z-index: 10;
+    padding: 8px 0;
+    background: var(--bg-page);
+  }
+}
+.agent-head > .notice {
+  margin-top: var(--gap-cards);
+}
+.agent-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--gap-cards);
+  align-items: start;
+}
+.agent-work [hidden] {
+  display: none;
+}
+.agent-form {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  gap: 16px;
+}
+.agent-form h3 {
+  font-size: var(--fs-base);
+}
+.agent-text {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  min-height: 160px;
+}
+.agent-text[rows] {
+  field-sizing: content;
+  max-height: 70vh;
+}
+.form-locked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #8a5d00;
+  border-bottom: 1px solid var(--border-divider);
+  background: var(--bg-card);
+  position: sticky;
+  top: calc(var(--header-height) + 72px);
+  z-index: 2;
+}
+.agent-models {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.receives {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px 16px;
+}
+.copy-menu {
+  position: relative;
+}
+.copy-menu-list {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  min-width: 190px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-control);
+  box-shadow: 0 8px 24px rgb(16 22 38 / 0.16);
+}
+.copy-menu-list a {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  text-decoration: none;
+}
+.copy-menu-list a:hover {
+  background: var(--bg-hover-button);
+}
+.farm-texts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.farm-texts ul {
+  display: contents;
+  list-style: none;
+}
+.farm-texts li:not(:last-child)::after {
+  content: ',';
+}
+
+/* ---- the file of an agent ---- */
+.agent-file {
+  overflow: hidden; /* the grey gutter follows the corners of the card */
+}
+/* beside a long form the file stays in view, with its errors */
+.agent-work > .agent-file {
+  position: sticky;
+  top: calc(var(--header-height) + 84px);
+}
+.agent-work > .agent-file .yaml-wrap {
+  max-height: max(320px, calc(100vh - 230px - var(--header-height)));
+}
+.agent-work > .agent-file:has(.yaml-errors) .yaml-wrap {
+  max-height: max(240px, calc(100vh - 300px));
+}
+.agent-work > .agent-file .yaml-errors,
+.agent-work > .agent-file .file-notes {
+  max-height: 140px;
+  overflow-y: auto;
+}
+.agent-work > .agent-file .program-file {
+  max-height: max(320px, calc(100vh - 160px));
+  overflow-y: auto;
+}
+.file-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 12px;
+  border-bottom: 1px solid var(--border-card);
+}
+.file-tabs > .tabs {
+  flex: 0 1 auto;
+  min-width: 0;
+  border-bottom: 0;
+}
+.file-tabs .tab {
+  margin-bottom: 0;
+}
+.file-name {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-divider);
+}
+.file-notes,
+.files-notes {
+  margin: 0;
+  padding: 10px 16px 10px 32px;
+}
+/* a text that is only shown looks like paper, not like a field */
+.program-text {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--bg-panel);
+  border-radius: var(--radius-control);
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---- the text editor with lines that break ---- */
+.yaml.yaml-wrap {
+  display: block;
+  height: auto;
+  min-height: 240px;
+  max-height: max(420px, calc(100vh - 260px));
+  overflow-y: auto;
+}
+.yaml-wrap-in {
+  position: relative;
+  min-height: 240px;
+  background: linear-gradient(to right, var(--bg-table-head) 44px, transparent 44px);
+}
+.yaml-wrap .yaml-pre {
+  padding: 8px 12px 8px 56px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.yaml-wrap .yaml-line {
+  display: block;
+  position: relative;
+}
+.yaml-no {
+  position: absolute;
+  left: -56px;
+  width: 44px;
+  padding-right: 8px;
+  text-align: right;
+  color: var(--text-secondary);
+  user-select: none;
+}
+.yaml-no.yaml-bad {
+  color: #fff;
+}
+.yaml-wrap .yaml-text {
+  z-index: 1;
+  padding: 8px 12px 8px 56px !important;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+
+/* ---- the prompt preview ---- */
+.dialog-full > .dialog-body:has(> .prompt-view) {
+  padding: 0;
+  overflow: hidden;
+}
+.prompt-view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.prompt-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-divider);
+}
+.prompt-project {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.prompt-project select {
+  width: auto;
+}
+.prompt-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+}
+.prompt-outline {
+  overflow-y: auto;
+  border-right: 1px solid var(--border-divider);
+  padding: 8px;
+}
+.prompt-outline ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.prompt-outline button {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 4px;
+  padding: 6px 10px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.prompt-outline button:hover {
+  background: var(--bg-hover-button);
+}
+.prompt-outline button[aria-current] {
+  color: var(--text);
+  font-weight: var(--fw-medium);
+  border-left-color: var(--primary);
+}
+.prompt-pane {
+  overflow-y: auto;
+  min-height: 0;
+}
+.prompt-pane:focus-visible {
+  outline-offset: -2px;
+}
+.prompt-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+}
+.prompt-part-text {
+  margin: 0;
+  padding: 0 16px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prompt-part:first-child {
+  padding-top: 12px;
+}
+.prompt-empty {
+  color: var(--text-secondary);
+}
+.prompt-margin {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 16px 8px 12px;
+  border-left: 1px solid var(--border-divider);
+  user-select: none;
+}
+@media (max-width: 759px) {
+  .prompt-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .prompt-jump {
+    margin: 10px 12px;
+    width: auto !important;
+    flex: none;
+  }
+  .prompt-pane {
+    flex: 1;
+    border-top: 1px solid var(--border-divider);
+  }
+  .prompt-part {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+  }
+  .prompt-margin {
+    border-left: 0;
+    align-items: center;
+    padding: 6px 12px;
+    background: var(--bg-table-head);
+  }
+  .prompt-part-text {
+    padding: 4px 12px;
+  }
+  .prompt-facts {
+    font-size: 12px;
+  }
+}
+
+/* ---- the shared texts ---- */
+.texts-page > .agents-tabs {
+  margin-top: 0;
+}
+.texts-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--gap-cards);
+  align-items: start;
+}
+.texts-page > .texts-layout {
+  margin-top: 0;
+}
+.texts-list {
+  position: sticky; /* also what offsetTop of the links counts from */
+  top: var(--stick-top);
+  max-height: calc(100vh - var(--stick-top) - var(--gap-cards));
+  overflow-y: auto;
+  padding: 8px;
+}
+.texts-list h2 {
+  margin: 0;
+  padding: 10px 10px 4px;
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+.texts-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.texts-list a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  padding: 6px 10px;
+  border-left: 2px solid transparent;
+  border-radius: 4px;
+  color: var(--text);
+  text-decoration: none;
+}
+.texts-list a:hover {
+  background: var(--bg-hover-button);
+}
+.texts-list a[aria-current] {
+  border-left-color: var(--primary);
+  background: var(--bg-panel);
+  font-weight: var(--fw-medium);
+}
+.texts-list .tag {
+  margin-left: 0;
+  font-weight: var(--fw-regular);
+}
+.tokens {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tokens li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.tokens svg {
+  flex: none;
+  margin-top: 2px;
+}
+.tokens code {
+  white-space: pre-wrap;
+}
+
+/* ---- the farm files ---- */
+.files-page > * + * {
+  margin-top: var(--gap-cards);
+}
+.files-page > .page-title {
+  margin: 0;
+}
+.files-top {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr);
+  gap: var(--gap-cards);
+  align-items: start;
+}
+.files-repo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px 16px;
+}
+.files-repo .field-label {
+  min-height: 20px;
+}
+.files-from {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.files-result:focus {
+  outline: none;
+}
+.files-result > * + * {
+  margin-top: var(--gap-cards);
+}
+.files-errors {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.files-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.files-item {
+  border-bottom: 1px solid var(--border-divider);
+}
+.files-row {
+  display: grid;
+  grid-template-columns: 16px 72px 68px minmax(140px, 1fr) minmax(0, 2fr) 64px;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 16px;
+}
+.files-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.files-warn {
+  min-width: 0;
+  font-size: var(--fs-small);
+}
+.files-error {
+  padding: 0 16px 10px 44px;
+}
+.files-detail:not([hidden]) {
+  padding: 4px 16px 16px 44px;
+}
+.files-detail .program-text,
+.files-detail .suggest-pre {
+  max-height: 480px;
+  overflow: auto;
+}
+.files-same {
+  padding: 12px 16px;
+}
+.files-same > summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.files-same[open] {
+  border-bottom: 1px solid var(--border-divider);
+}
+.files-same > p {
+  margin-top: 8px;
+}
+.files-apply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+}
+.ld-gap {
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+@media (max-width: 1099px) {
+  .agent-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 899px) {
+  .texts-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .files-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .files-row {
+    grid-template-columns: 16px auto 1fr auto;
+  }
+  .files-name {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+  .files-warn {
+    grid-column: 2 / -1;
+    grid-row: 3;
+  }
+  .files-warn:empty {
+    display: none;
+  }
+  .files-error,
+  .files-detail:not([hidden]) {
+    padding-left: 16px;
+  }
+}
+@media (forced-colors: active) {
+  /* the coloured copy is hidden there; its line numbers are not */
+  .yaml-wrap .yaml-no {
+    visibility: visible;
+  }
+}

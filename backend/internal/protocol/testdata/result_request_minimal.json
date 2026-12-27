@@ -1,0 +1,17 @@
+{
+  "outcome": "released",
+  "reason_code": "draining",
+  "message": null,
+  "exit_code": null,
+  "duration_s": 0,
+  "peak_ram_mb": 0,
+  "log_size": 0,
+  "usage": null,
+  "patch": null,
+  "review": null,
+  "question": null,
+  "push": null,
+  "report": null,
+  "report_source": null,
+  "model": null
+}

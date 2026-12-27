@@ -1,0 +1,10 @@
+{
+  "worker_id": 3,
+  "name": "pve-vm",
+  "slot_cpus": 2,
+  "slot_memory_mb": 4096,
+  "heartbeat_s": 10,
+  "claim_interval_s": 3,
+  "lease_s": 60,
+  "slots": 2
+}

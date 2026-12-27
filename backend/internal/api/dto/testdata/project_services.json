@@ -1,0 +1,69 @@
+{
+  "own": [
+    {
+      "id": 4,
+      "name": "crm-db",
+      "type": "external",
+      "kind": "postgres",
+      "note": "Test copy of the CRM, reset every night.",
+      "fields": [
+        {
+          "key": "Host",
+          "env": "CRM_DB_HOST",
+          "secret": false,
+          "value": "10.0.0.5",
+          "has_value": true
+        },
+        {
+          "key": "Password",
+          "env": "CRM_DB_PASSWORD",
+          "secret": true,
+          "value": "",
+          "has_value": true
+        }
+      ],
+      "compose": "",
+      "used_by": [
+        {
+          "id": 1,
+          "name": "payments",
+          "color": "#4C66F0"
+        }
+      ],
+      "updated_at": "2026-12-22T14:32:00Z"
+    },
+    {
+      "id": 5,
+      "name": "postgres",
+      "type": "started",
+      "kind": "postgres",
+      "note": "",
+      "fields": [],
+      "compose": "services:\n  postgres:\n    image: postgres:17\n",
+      "used_by": [],
+      "updated_at": "2026-12-22T14:32:00Z"
+    }
+  ],
+  "from_workers": [
+    {
+      "name": "shared-redis",
+      "type": "started",
+      "kind": "redis",
+      "note": "Cache",
+      "workers": [
+        {
+          "id": 3,
+          "name": "mac-mini"
+        },
+        {
+          "id": 4,
+          "name": "pve-vm"
+        }
+      ],
+      "on": true
+    }
+  ],
+  "problems": [
+    "mac-mini has no service crm-db. Add it on the worker's page or switch it off in the project."
+  ]
+}

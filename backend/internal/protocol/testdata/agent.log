@@ -1,0 +1,27 @@
+f [farm] Container started (2 slots).
+x Installing dependencies...
+x added 120 packages in 3s
+s claude 2.1.0, model claude-opus-4-7
+m I will start by reading the repository.
+
+The plan:
+- read AGENTS.md
+- run the tests
+t Read /workspace/AGENTS.md
+o # Project rules
+Use tabs.
+
+Run `make test` before you finish.
+t Bash npm test
+o line 1
+line 2
+line 3
+... 57 more lines
+e npm ERR! Missing script: "test"
+t @ Read src/app.ts
+m [farm] This is an agent message, not a farm line.
+## Not a heading of the log
+m Tést avéc accénts : prêt.
+s An event was too large to show and was skipped.
+s result: success, 12 turns, 41 s, about $0.42
+f [farm] The agent finished with exit code 0.

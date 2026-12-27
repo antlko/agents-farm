@@ -1,0 +1,12 @@
+{
+  "name": "style-guide",
+  "description": "How we write code",
+  "body": "---\ndescription: How we write code\n---\n# Style\n",
+  "updated_at": "2026-12-22T14:32:00Z",
+  "offer": true,
+  "source_path": ".claude/skills/style-guide/SKILL.md",
+  "source_task": {
+    "id": 40,
+    "title": "Set up project"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "error": "offset_mismatch",
+  "message": "Wrong offset",
+  "next_offset": 100
+}

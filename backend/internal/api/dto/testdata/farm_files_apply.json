@@ -1,0 +1,12 @@
+{
+  "files": [
+    {
+      "path": "pipelines/default.yaml",
+      "body": "..."
+    }
+  ],
+  "select": [
+    "pipeline:Default"
+  ],
+  "state": "sha256:ab12"
+}

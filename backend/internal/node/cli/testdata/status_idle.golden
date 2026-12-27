@@ -1,0 +1,11 @@
+Worker  pve-vm: online, up 1 min
+Server  https://farm.example.ts.net, 8 ms
+Slots   [..] 0 of 2 busy
+RAM     11.7 GB free of 15.6 GB
+Disk    500 MB free
+
+RUNNING
+  nothing right now
+
+TO DO
+  nothing, all good

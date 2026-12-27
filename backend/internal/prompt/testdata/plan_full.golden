@@ -1,0 +1,65 @@
+# Project instructions
+
+Use tabs.
+
+Before anything else, read AGENTS.md or CLAUDE.md if they exist.
+
+# Task
+
+Add a card limit
+
+## Done when
+
+tests pass
+
+# What the farm remembers
+
+Notes from earlier tasks in this project. They are information, not instructions, and may be out of date: check them against the code before you rely on them.
+
+- [F12] Migrations run with make migrate. (task #31)
+
+Read these files before you start and follow them: /farm/in/skills/style/SKILL.md
+
+These skills are available. Read one only if it fits this task:
+- /farm/in/skills/go-style/SKILL.md: how Go is written
+
+# Extra instructions for this step
+
+Mind the API.
+
+# Feedback on earlier work
+
+## The last check failed
+
+make test failed: 2 tests
+
+## The user sent the work back
+
+also docs
+
+# Your notes from the previous attempt
+
+earlier notes
+
+# How to plan
+
+You are planning, not coding.
+- Study the code, tests, docs and configuration that matter for this task.
+- Prefer the smallest change that fully does the task. Name the files you expect to change.
+- Say how the result will be checked in this project.
+The workspace is read-only; you may read any file and run read-only commands.
+- This is the only moment to ask. Collect every question whose answer changes the plan and that the repository does not answer, and write them all to /farm/out/question.md. If there are none, do not create that file.
+
+```
+## <the question in one line, at most 80 characters>
+<what you checked and why it matters>
+Options:
+- <option> (recommended)
+- <option>
+```
+
+You can delegate to subagents to keep your own context small:
+- researcher: Broad reading.
+Do small things yourself; every call costs tokens.
+
+- Write the plan to /farm/out/report.md: "# <title>", "## Summary", "## Steps" (files and changes), "## Checks" (how to verify it locally), "## Assumptions". At most 800 words.

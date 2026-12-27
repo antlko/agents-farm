@@ -1,0 +1,24 @@
+{
+  "paused": false,
+  "stop": [],
+  "slots": 2,
+  "instructions": [
+    {
+      "id": 7,
+      "kind": "add_local",
+      "name": "local-qwen3-30b",
+      "endpoint": "http://100.64.0.5:1234",
+      "model": "qwen3-30b-a3b",
+      "context": 32768
+    },
+    {
+      "id": 8,
+      "kind": "remove_local",
+      "name": "local-old",
+      "endpoint": "",
+      "model": "",
+      "context": 0
+    }
+  ],
+  "cache_clears": []
+}

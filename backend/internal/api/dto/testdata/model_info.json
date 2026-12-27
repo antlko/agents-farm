@@ -1,0 +1,15 @@
+{
+  "id": "claude-opus-5-6",
+  "label": "Opus 5.6",
+  "harness": "claude",
+  "efforts": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+  ],
+  "default_effort": "medium",
+  "older": false,
+  "alias_of": null
+}

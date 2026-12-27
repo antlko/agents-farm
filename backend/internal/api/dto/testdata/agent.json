@@ -1,0 +1,29 @@
+{
+  "name": "researcher",
+  "title": "Researcher",
+  "kind": "helper",
+  "step_type": "",
+  "description": "Broad reading and searching of the code or the web. Give it one precise question.",
+  "model": "claude-haiku-5-5",
+  "effort": "medium",
+  "codex_model": "gpt-6-luna",
+  "codex_effort": "medium",
+  "tools": [],
+  "files": "",
+  "receives": [],
+  "asks": "",
+  "instructions": "Answer the question ...",
+  "md": "---\nname: researcher\n...",
+  "source": "builtin",
+  "replaces": "",
+  "changed": [],
+  "enabled": true,
+  "source_path": "",
+  "source_task": null,
+  "used_by": [
+    "Default",
+    "Plan first"
+  ],
+  "changed_in": [],
+  "updated_at": null
+}

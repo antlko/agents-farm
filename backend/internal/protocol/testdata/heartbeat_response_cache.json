@@ -1,0 +1,17 @@
+{
+  "paused": false,
+  "stop": [],
+  "slots": 2,
+  "instructions": [],
+  "cache_clears": [
+    {
+      "id": 3,
+      "mirrors": [
+        "d8221488deded493.git"
+      ],
+      "steps": [
+        456
+      ]
+    }
+  ]
+}

@@ -1,0 +1,391 @@
+/* project.css: the project page, its tabs, memory, suggestions and project functions (contract U2). */
+
+/* ---- shell ---- */
+.project-page > .page-title {
+  margin-bottom: 12px;
+}
+.project-tabs .tab {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: baseline;
+}
+.project-tabs .tab:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: -2px;
+}
+.project-body {
+  margin-top: 16px;
+}
+
+/* a section of a page that holds several cards (Connections) */
+.page-section + .page-section {
+  margin-top: 24px;
+}
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.section-head h2 {
+  margin: 0;
+  font-size: var(--fs-card-title);
+}
+.section-head p {
+  margin: 2px 0 0;
+}
+
+/* ---- overview ---- */
+.overview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-cards);
+  align-items: flex-start;
+}
+.overview-main {
+  flex: 999 1 880px; /* the task table needs this much; narrower, the functions go below it */
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-cards);
+}
+.overview-side {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+.needs-list,
+.action-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.needs-list li,
+.function-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 16px;
+}
+.needs-list li + li,
+.function-row + .function-row {
+  border-top: 1px solid var(--border-divider);
+}
+.function-row > div {
+  min-width: 0;
+}
+.function-row p {
+  margin: 0;
+}
+.function-row .muted {
+  font-size: var(--fs-small);
+  margin-top: 2px;
+}
+.function-row .btn {
+  flex: none;
+}
+.card-footer {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border-divider);
+}
+
+/* beside the functions the table is narrow: a long worker name wraps instead of pushing the last columns out */
+.overview .tasks-table {
+  min-width: 0;
+}
+.overview .tasks-table td[data-label='Worker'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 110px;
+}
+
+.overview .tasks-table .segment {
+  flex-basis: 24px;
+}
+.overview .tasks-table .stage {
+  white-space: normal;
+}
+
+/* ---- memory ---- */
+.memory-search {
+  gap: 8px;
+}
+.memory-search .search {
+  flex: 0 1 420px;
+}
+.memory-search .search input {
+  width: 100%;
+}
+.memory-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.memory-tab .memory-list.card-body {
+  padding: 4px 16px;
+}
+.memory-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+}
+.memory-row + .memory-row {
+  border-top: 1px solid var(--border-divider);
+}
+.memory-row > form {
+  flex: 1 1 auto;
+}
+.memory-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.memory-main p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.memory-main .sub {
+  margin-top: 2px;
+}
+.summary-first {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.memory-main > .btn {
+  padding-left: 0;
+}
+.fold-flat {
+  border: 0;
+  background: none;
+  border-radius: 0;
+}
+.fold-flat > summary {
+  padding: 4px 0;
+  font-weight: var(--fw-regular);
+}
+.fold-flat[open] > summary {
+  border-bottom: 0;
+}
+.fold-body {
+  padding: 4px 16px 16px;
+}
+
+/* ---- suggestions ---- */
+.suggest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.suggest-item {
+  padding: 14px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.suggest-item:first-child {
+  padding-top: 0;
+}
+.suggest-item + .suggest-item {
+  border-top: 1px solid var(--border-divider);
+}
+.suggest-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.suggest-head .tag {
+  margin-left: 0;
+}
+.suggest-head .help-tip {
+  align-self: center;
+  margin-left: -4px;
+}
+.suggest-note,
+.suggest-item p {
+  margin: 0;
+}
+.suggest-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+.suggest-pre {
+  margin: 0;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-divider);
+  border-radius: var(--radius-control);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.suggest-pre:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+.line-diff .ld {
+  display: block;
+}
+.line-diff .ld-add {
+  background: #e3f3ea;
+}
+.line-diff .ld-del {
+  background: #fbe7e3;
+  text-decoration: line-through;
+  text-decoration-color: var(--text-red);
+}
+.suggest-update {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.suggest-update p {
+  margin: 0;
+}
+.suggest-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.suggest-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.suggest-actions {
+  margin-top: 2px;
+}
+.is-decided .suggest-pre {
+  opacity: 0.9;
+}
+.skill-offer {
+  padding: 8px 0 0;
+}
+
+/* ---- task page (project functions and checks) ---- */
+.action-mark {
+  margin-left: 0;
+  color: var(--text);
+  border-color: var(--text-secondary);
+}
+
+/* phone: the button goes under the text instead of taking half the row */
+@media (max-width: 639px) {
+  .memory-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .memory-row > .btn {
+    align-self: flex-start;
+  }
+}
+
+/* ---- agents of a project ---- */
+.switch {
+  appearance: none;
+  position: relative;
+  width: 34px !important;
+  height: 20px !important;
+  border-radius: 10px;
+  background: var(--neutral);
+  cursor: pointer;
+  vertical-align: middle;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  transition: transform 0.12s;
+}
+.switch:checked {
+  background: var(--primary);
+}
+.switch:checked::after {
+  transform: translateX(14px);
+}
+.switch:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: reduce) {
+  .switch::after {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .switch {
+    appearance: auto;
+  }
+  .switch::after {
+    display: none;
+  }
+}
+/* fixed widths, so the columns of both tables stand under each other */
+.project-agents {
+  table-layout: fixed;
+  min-width: 900px;
+}
+.project-agents th:nth-child(1) {
+  width: 66px;
+}
+.project-agents th:nth-child(3) {
+  width: 27%;
+}
+.project-agents th:nth-child(4) {
+  width: 180px;
+}
+.project-agents th:nth-child(5) {
+  width: 200px;
+}
+.project-agents .cell-action .row-gap {
+  flex-wrap: nowrap;
+}
+.project-agents .cell-action .btn {
+  min-width: 0;
+}
+.project-agents .is-off .cell-agent,
+.project-agents .is-off td[data-label='Model'] {
+  color: var(--text-secondary);
+}
+@media (max-width: 720px) {
+  .project-agents {
+    min-width: 0;
+  }
+  .project-agents thead {
+    display: none;
+  }
+  .table-scroll .project-agents tbody tr {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .table-scroll .project-agents td:first-child {
+    grid-column: 1;
+  }
+  .table-scroll .project-agents td {
+    grid-column: 2;
+    width: auto;
+  }
+  .table-scroll .project-agents td.cell-action {
+    grid-column: 2;
+  }
+}

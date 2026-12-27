@@ -1,0 +1,123 @@
+{
+  "id": 2,
+  "name": "gaming-pc",
+  "status": "online",
+  "status_text": "Online",
+  "last_seen_at": "2026-12-22T14:32:00Z",
+  "os": "windows",
+  "arch": "amd64",
+  "version": "0.1.0",
+  "host": "ok",
+  "host_kind": "strata",
+  "can": {
+    "installed": true,
+    "load": true,
+    "unload": true,
+    "memory": true,
+    "context": true
+  },
+  "vram_used_gb": 9.4,
+  "vram_total_gb": 12,
+  "ram_used_gb": 18.2,
+  "ram_total_gb": 32,
+  "loaded": [
+    {
+      "model": "qwen3-coder-30b",
+      "api_model_id": "qwen3-coder-30b",
+      "label": "Qwen3 Coder",
+      "status": "ready",
+      "context": 32768,
+      "local_command": "farm-node setup --local-url http://192.168.1.20:8792 --local-harness opencode --local-model qwen3-coder-30b --local-name local-qwen3-coder-30b"
+    }
+  ],
+  "installed": [
+    {
+      "model": "qwen3-coder-30b",
+      "name": "Qwen3 Coder 30B",
+      "ready": true,
+      "disk_gb": 17.5
+    },
+    {
+      "model": "gemma-3-12b",
+      "name": "",
+      "ready": false,
+      "disk_gb": null
+    }
+  ],
+  "share": {
+    "url": "http://192.168.1.20:8792",
+    "state": "on"
+  },
+  "local_command": "farm-node setup --local-url http://192.168.1.20:8792 --local-model auto",
+  "command": {
+    "id": 4,
+    "kind": "load",
+    "model": "gemma-3-12b",
+    "keep": true,
+    "state": "failed",
+    "message": "Finish or cancel native requests before switching models.",
+    "created_at": "2026-12-22T14:32:00Z",
+    "finished_at": "2026-12-22T14:32:00Z"
+  },
+  "models": [
+    {
+      "model": "qwen3-coder-30b",
+      "state": "loaded",
+      "context": 32768,
+      "efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "saved": false,
+      "disk_gb": 17.5,
+      "install": true,
+      "install_note": ""
+    },
+    {
+      "model": "gemma-3-12b",
+      "state": "installed",
+      "context": null,
+      "efforts": [],
+      "saved": false,
+      "disk_gb": 8.1,
+      "install": false,
+      "install_note": "Load it once so the farm learns its id."
+    },
+    {
+      "model": "llama-4",
+      "state": "missing",
+      "context": null,
+      "efforts": [],
+      "saved": true,
+      "disk_gb": null,
+      "install": false,
+      "install_note": ""
+    },
+    {
+      "model": "gpt-x",
+      "state": "unchecked",
+      "context": null,
+      "efforts": [],
+      "saved": true,
+      "disk_gb": null,
+      "install": false,
+      "install_note": ""
+    }
+  ],
+  "held_by": {
+    "task_id": 128,
+    "title": "Fix the login bug",
+    "since": "2026-12-22T14:32:00Z"
+  },
+  "waiting": [
+    {
+      "task_id": 131,
+      "title": "Add card limits"
+    },
+    {
+      "task_id": 133,
+      "title": "Update the docs"
+    }
+  ]
+}

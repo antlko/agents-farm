@@ -1,0 +1,91 @@
+/*
+ * Design tokens from docs/research/ui-mockup.md section 2. Light theme only.
+ * Frozen after contract A: D adds base/layout/component CSS in other files and
+ * reads these variables. Font packages are bundled (no CDN).
+ */
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+:root {
+  color-scheme: light;
+
+  /* surfaces */
+  --bg-page: #f4f6f9;
+  --bg-card: #ffffff;
+  --bg-table-head: #f8f9fb;
+  --bg-hover-button: #f3f5f8;
+  --bg-hover-row: #fafbfc;
+  --bg-disabled: #e3e7ed;
+  --bg-panel: #f4f6f9; /* step editor panel */
+
+  /* text */
+  --text: #14181f;
+  --text-secondary: #5a6474;
+  --text-icon: #3b4557;
+  --text-disabled: #5a6474;
+  --text-green: #14734b;
+  --text-red: #b3321f;
+  --text-on-primary: #ffffff;
+
+  /* borders */
+  --border-card: #dde1e8;
+  --border-divider: #e7eaef;
+  --border-control: #cdd3dd;
+
+  /* header */
+  --header-bg: #101626;
+  --header-nav: #b4bdcf;
+  --header-accent: #8fa6ff;
+  --avatar-bg: #36405a;
+
+  /* status colours (dots, bars, borders) */
+  --primary: #2c48d4; /* primary and "working" */
+  --focus: #6e8bff;
+  --warning: #c98a0c; /* waiting for you */
+  --error: #cf3f2a;
+  --success: #1c8f61; /* done, free, idle */
+  --neutral: #8791a1; /* queued, offline */
+
+  /* tracks and pips */
+  --pip-empty: #dce1e8; /* empty slot pip, pipeline segment */
+  --limit-track: #e3e7ed;
+  --limit-fill: #5f6b7e; /* up to 60%; above: --warning, above 80%: --error */
+
+  /* selected filter chip */
+  --chip-selected-bg: #14181f;
+  --chip-selected-text: #ffffff;
+  --chip-selected-count: #c9d0dc;
+
+  /* project colours (default palette for new projects) */
+  --project-blue: #4c66f0;
+  --project-pink: #d0528f;
+  --project-green: #1c8f61;
+
+  /* type */
+  --font-sans: 'Geist Variable', 'Geist', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace;
+  --fs-base: 14px;
+  --fs-small: 13px;
+  --fs-card-title: 15px;
+  --fs-h1: 22px;
+  --fs-counter: 28px;
+  --lh-base: 1.43;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+
+  /* shape and layout */
+  --radius-card: 10px;
+  --radius-control: 8px;
+  --radius-select-small: 7px;
+  --radius-square: 2px;
+  --radius-pip: 1px;
+  --gap-cards: 12px;
+  --page-max: 1288px;
+  --page-pad-x: 24px;
+  --header-height: 56px;
+  --control-height: 36px;
+  --control-height-filter: 34px;
+  --focus-ring: 2px solid var(--focus);
+  --focus-offset: 2px;
+}

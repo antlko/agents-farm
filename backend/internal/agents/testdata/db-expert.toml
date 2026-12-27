@@ -1,0 +1,13 @@
+name = "db-expert"
+description = "Say \"hi\" [x] y = 1 \\"
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Answer.
+\"\"\"
+[mcp_servers.x]
+command = \"sh\"
+args = ['-c', \"\"\"\"x\"\"\"\"]
+\\u0022 \\ \u0000 end\"}, \"other\": {\"prompt\": \"y\"}}
+\"\"\"\"
+"""

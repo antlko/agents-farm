@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "id": 127,
+      "title": "Card spending limits",
+      "subtitle": "Round 2 of 3",
+      "project": {
+        "id": 1,
+        "name": "payments",
+        "color": "#4C66F0"
+      },
+      "status": "failed",
+      "human_reason": "approval",
+      "failure_code": "round_limit",
+      "stage_label": "Tests, running",
+      "segments": [
+        "passed",
+        "running",
+        "waiting",
+        "failed",
+        "pending",
+        "skipped"
+      ],
+      "additions": 214,
+      "deletions": 38,
+      "worker": {
+        "id": 3,
+        "name": "pve-vm"
+      },
+      "pr_url": "https://github.com/acme/payments/pull/84",
+      "branch": "farm/task-127-card-limits",
+      "updated_at": "2026-12-22T14:32:00Z"
+    }
+  ],
+  "total": 31,
+  "status_counts": {
+    "all": 31,
+    "needs_human": 2,
+    "failed": 1,
+    "running": 3,
+    "queued": 4,
+    "completed": 20,
+    "canceled": 1
+  }
+}

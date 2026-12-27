@@ -1,0 +1,10 @@
+Worker  pve-vm: offline, cannot reach the server (connection refused)
+Server  https://farm.example.ts.net
+Slots   [..] 0 of 2 busy
+Disk    58.6 GB free
+
+RUNNING
+  nothing right now
+
+TO DO
+  Cannot reach https://farm.example.ts.net. Check the network (is Tailscale connected?). If the address changed: farm-node set-server URL

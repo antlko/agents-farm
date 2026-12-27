@@ -1,0 +1,9 @@
+{
+  "title": "How long?",
+  "details": "I checked the config.",
+  "options": [
+    "1 hour",
+    "2 hours"
+  ],
+  "recommended": 1
+}

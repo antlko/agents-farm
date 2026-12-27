@@ -1,0 +1,48 @@
+{
+  "assignment": {
+    "step_id": 458,
+    "attempt": 1,
+    "task_id": 129,
+    "task_title": "Set up project",
+    "project": "payments",
+    "step": {
+      "key": "study",
+      "type": "agent",
+      "name": "Study"
+    },
+    "profile": "claude",
+    "slots": 1,
+    "limits": {
+      "cpus": 2,
+      "memory_mb": 4096
+    },
+    "timeout_s": 7200,
+    "repo": {
+      "url": "https://github.com/acme/payments.git",
+      "base_branch": "main",
+      "base_sha": null,
+      "needs_credential": true
+    },
+    "has_patch": false,
+    "setup_command": "",
+    "run": "",
+    "prompt": "Prepare this project",
+    "secrets": [],
+    "push": null,
+    "model": "",
+    "effort": "",
+    "skills": [],
+    "subagents": [],
+    "needs": [],
+    "read_only": true,
+    "proposals": "project",
+    "workspace": "read",
+    "helper_files": [],
+    "local": null,
+    "env": {},
+    "services": [],
+    "service_secrets": []
+  },
+  "idle_reason": null,
+  "reserved_for": null
+}

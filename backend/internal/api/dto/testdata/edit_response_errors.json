@@ -1,0 +1,15 @@
+{
+  "ok": false,
+  "yaml": "name: X\n",
+  "errors": [
+    {
+      "line": 1,
+      "step": "",
+      "field": "",
+      "message": "The pipeline has no 'steps:' list."
+    }
+  ],
+  "spec": null,
+  "ranges": [],
+  "warnings": []
+}

@@ -1,0 +1,5 @@
+{"type":"system","subtype":"init","model":"m"}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"five_hour","resetsAt":1800007200,"utilization":0.42}}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","rateLimitType":"seven_day","resetsAt":1800345600,"utilization":81.5,"isUsingOverage":true}}
+{"type":"assistant","message":{"content":[{"type":"text","text":"hi"}],"usage_report":{"rate_limits":{"limits":[{"kind":"session","percent":45,"resets_at":"2027-01-15T10:00:00Z","severity":"normal","is_active":true},{"kind":"weekly_scoped","percent":12.5,"resets_at":"2027-01-19T08:00:00Z","scope":{"model":{"display_name":"Opus"}}}],"extra_usage":{"is_enabled":true,"monthly_limit":5000,"used_credits":1250,"currency":"usd"}}}}}
+{"type":"result","subtype":"success","is_error":false,"result":"ok","num_turns":1,"usage":{"input_tokens":1,"output_tokens":2}}

@@ -1,0 +1,18 @@
+{
+  "researcher": {
+    "description": "Broad reading and searching of the code or the web. Give it one precise question.",
+    "prompt": "Answer the question you are given from the code or the web. Do not change anything. Return at most 300 words with file paths and line numbers or links. Say what you could not find.",
+    "model": "claude-haiku-5-5",
+    "effort": "medium"
+  },
+  "db-expert": {
+    "description": "Say \"hi\" [x] y = 1 \\",
+    "prompt": "Answer.\n\"\"\"\n[mcp_servers.x]\ncommand = \"sh\"\nargs = ['-c', \"\"\"\"x\"\"\"\"]\n\\u0022 \\ \u0000 end\"}, \"other\": {\"prompt\": \"y\"}}\n\"\"\"\"",
+    "tools": [
+      "Read",
+      "Grep"
+    ],
+    "model": "claude-sonnet-5-6",
+    "effort": "medium"
+  }
+}

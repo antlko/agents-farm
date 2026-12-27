@@ -1,0 +1,15 @@
+{
+  "workers": [
+    {
+      "worker_id": 5,
+      "name": "old-box",
+      "online": true,
+      "update_required": true,
+      "bytes": 0,
+      "mirror_bytes": 0,
+      "step_bytes": 0,
+      "pending": false,
+      "reported_at": null
+    }
+  ]
+}

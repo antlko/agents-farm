@@ -1,0 +1,65 @@
+/* Form styles (round 1): selects, spacing, git accounts, skills, slots. Imported in main.tsx after task.css.
+   The steps of a pipeline are in pipelines.css. */
+
+/* ---- repositories, accounts, skills, slots ---- */
+.access-result {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-size: var(--fs-small);
+}
+.repo-picker .field {
+  min-width: 220px;
+}
+.repo-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.repo-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.repo-group legend {
+  padding: 0 0 4px;
+  font-weight: var(--fw-semibold);
+  color: var(--text-secondary);
+  font-size: var(--fs-small);
+}
+.tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.notice-action {
+  margin-top: 8px;
+}
+.slots-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.slots-form {
+  width: 100%;
+}
+.slots-form input[type='number'] {
+  width: 96px;
+}
+.subhead {
+  margin: 0;
+}

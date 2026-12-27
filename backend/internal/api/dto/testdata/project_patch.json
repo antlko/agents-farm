@@ -1,0 +1,19 @@
+{
+  "name": "n",
+  "color": "#fff",
+  "instructions": "i",
+  "setup_script": "s",
+  "setup_secrets": [
+    "A"
+  ],
+  "all_workers": false,
+  "worker_ids": [
+    1
+  ],
+  "default_pipeline_id": 2,
+  "max_tasks": 2,
+  "time_limit_s": 3600,
+  "on_node_lost": "wait",
+  "suggest_facts": false,
+  "facts_instructions": ""
+}

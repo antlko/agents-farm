@@ -1,0 +1,8 @@
+{
+  "command": {
+    "id": 6,
+    "kind": "load",
+    "model": "gemma-3-12b",
+    "keep": true
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "workers": [
+    {
+      "worker_id": 3,
+      "name": "mac-mini",
+      "online": true,
+      "update_required": false,
+      "bytes": 495000000,
+      "mirror_bytes": 412000000,
+      "step_bytes": 83000000,
+      "pending": false,
+      "reported_at": "2026-12-22T14:32:00Z"
+    },
+    {
+      "worker_id": 4,
+      "name": "pve-vm",
+      "online": false,
+      "update_required": false,
+      "bytes": 120000000,
+      "mirror_bytes": 120000000,
+      "step_bytes": 0,
+      "pending": true,
+      "reported_at": "2026-12-22T14:32:00Z"
+    }
+  ]
+}

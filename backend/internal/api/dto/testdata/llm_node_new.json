@@ -1,0 +1,34 @@
+{
+  "id": 3,
+  "name": "laptop",
+  "status": "offline",
+  "status_text": "Waiting for the first report",
+  "last_seen_at": null,
+  "os": "windows",
+  "arch": "amd64",
+  "version": "0.1.0",
+  "host": "",
+  "host_kind": "",
+  "can": {
+    "installed": false,
+    "load": false,
+    "unload": false,
+    "memory": false,
+    "context": false
+  },
+  "vram_used_gb": null,
+  "vram_total_gb": null,
+  "ram_used_gb": null,
+  "ram_total_gb": null,
+  "loaded": [],
+  "installed": [],
+  "share": {
+    "url": "",
+    "state": "off"
+  },
+  "local_command": "",
+  "command": null,
+  "models": [],
+  "held_by": null,
+  "waiting": []
+}

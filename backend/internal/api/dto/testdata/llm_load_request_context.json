@@ -1,0 +1,5 @@
+{
+  "model": "gemma-3-12b",
+  "keep": false,
+  "context": 32768
+}

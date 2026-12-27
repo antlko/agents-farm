@@ -1,0 +1,28 @@
+{
+  "parts": [
+    {
+      "source": "rules",
+      "title": "Project rules",
+      "text": "...",
+      "link": "/projects/1/memory",
+      "fixed": false
+    },
+    {
+      "source": "farm",
+      "title": "Fixed rules",
+      "text": "The workspace is read-only.",
+      "link": "/agents/texts#files-read",
+      "fixed": false
+    },
+    {
+      "source": "task",
+      "title": "The task",
+      "text": "(the task you write)",
+      "link": "",
+      "fixed": true
+    }
+  ],
+  "bytes": 5120,
+  "model": "claude-sonnet-5-6",
+  "effort": "high"
+}

@@ -1,0 +1,25 @@
+{
+  "state": "ready",
+  "uptime_s": 0,
+  "ram_free_mb": 0,
+  "disk_free_mb": 0,
+  "steps": [],
+  "problems": [],
+  "cache": {
+    "mirrors": [
+      {
+        "name": "d8221488deded493.git",
+        "bytes": 412000000
+      }
+    ],
+    "steps": [
+      {
+        "step_id": 456,
+        "bytes": 83000000
+      }
+    ],
+    "cleared": [
+      3
+    ]
+  }
+}

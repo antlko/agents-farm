@@ -1,0 +1,8 @@
+{
+  "full_name": "acme/web",
+  "owner": "acme",
+  "url": "https://github.com/acme/web",
+  "default_branch": "develop",
+  "private": false,
+  "can_push": null
+}

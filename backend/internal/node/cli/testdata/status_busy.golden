@@ -1,0 +1,14 @@
+Worker  pve-vm: online, up 6 h 0 min
+Server  https://farm.example.ts.net, 42 ms
+Slots   [##] 2 of 2 busy
+RAM     9.0 GB free of 15.6 GB
+Disk    60.9 GB free, the farm uses 3.0 GB
+
+RUNNING
+  task 127  Tests  claude (sonnet)  18 min  last output 9 s ago
+  task 128  Code  codex  5 min  last output 2 s ago
+
+TO DO
+  codex: not signed in. Run: farm-node login codex
+
+Live log: farm-node logs 127 -f

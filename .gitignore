@@ -1,0 +1,19 @@
+# build output
+/bin/
+/dist/
+web-ui/node_modules/
+web-ui/dist/
+web-ui/*.tsbuildinfo
+backend/internal/webui/dist/*
+!backend/internal/webui/dist/.gitkeep
+
+# local config and data (never commit secrets)
+.env
+.dev-data/
+*.log
+!backend/internal/protocol/testdata/agent.log
+.DS_Store
+
+# agent work in progress
+.agent-context/
+.idea/

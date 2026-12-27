@@ -1,0 +1,31 @@
+{
+  "name": "payments",
+  "color": "#4C66F0",
+  "instructions": "x",
+  "setup_script": "a",
+  "setup_secrets": [
+    "NPM_TOKEN"
+  ],
+  "all_workers": true,
+  "worker_ids": [
+    3
+  ],
+  "default_pipeline_id": 1,
+  "max_tasks": 3,
+  "time_limit_s": 7200,
+  "on_node_lost": "ask",
+  "repositories": [
+    {
+      "url": "https://github.com/acme/payments",
+      "base_branch": "main",
+      "token": "ghp_x",
+      "git_account_id": 2
+    }
+  ],
+  "secrets": [
+    {
+      "name": "STRIPE_TEST_KEY",
+      "value": "sk_test"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "paused": false,
+  "stop": [
+    {
+      "step_id": 456,
+      "attempt": 1,
+      "reason": "canceled"
+    }
+  ],
+  "slots": 2,
+  "instructions": [],
+  "cache_clears": []
+}

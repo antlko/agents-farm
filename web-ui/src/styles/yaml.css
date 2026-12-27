@@ -1,0 +1,154 @@
+/* yaml.css: the coloured text editor (a pipeline, the file of an agent) and its card on the pipeline page. */
+
+/* the YAML stays in view beside the steps and the settings while the page scrolls */
+.pipeline-yaml {
+  position: sticky;
+  top: var(--stick-top);
+  max-height: calc(100vh - var(--stick-top) - var(--gap-cards));
+  overflow-y: auto;
+}
+.pipeline-yaml .yaml {
+  height: clamp(300px, calc(100vh - 220px - var(--header-height)), 900px);
+}
+@media (max-width: 1279px) {
+  .pipeline-yaml {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+  }
+  .pipeline-yaml .yaml {
+    height: 420px;
+  }
+}
+/* ---- the YAML editor ---- */
+.yaml {
+  display: flex;
+  position: relative;
+  height: 420px;
+  min-height: 240px;
+  border-bottom: 1px solid var(--border-divider);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  background: var(--bg-card);
+}
+.yaml-gutter {
+  flex: none;
+  width: 44px;
+  overflow: hidden;
+  text-align: right;
+  padding: 8px 8px 0 0;
+  background: var(--bg-table-head);
+  color: var(--text-secondary);
+  user-select: none;
+}
+.yaml-gutter > div > div {
+  height: 20px;
+}
+.yaml-area {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.yaml-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.yaml-layer {
+  position: relative;
+  min-width: 100%;
+  width: max-content;
+}
+.yaml-pre {
+  position: relative; /* above the band, which is absolutely placed: otherwise the band paints over the text */
+  z-index: 1;
+  margin: 0;
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  white-space: pre;
+  tab-size: 8;
+  color: var(--text);
+}
+.yaml-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: #e8edff;
+  border-left: 2px solid var(--primary);
+  z-index: 0;
+}
+.yaml-text {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0 !important;
+  max-width: none;
+  border: 0 !important;
+  border-radius: 0 !important;
+  resize: none;
+  padding: 8px 12px !important;
+  line-height: 20px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: pre;
+  tab-size: 8;
+  overflow: auto;
+  background: transparent !important;
+  color: transparent;
+  caret-color: var(--text);
+}
+.yaml-text::selection {
+  background: rgb(44 72 212 / 0.25);
+  color: transparent;
+}
+.yaml-text:focus-visible {
+  outline-offset: -2px;
+}
+/* token colours; each one has at least 4.5:1 against white and against the band */
+.y-key {
+  color: var(--primary);
+}
+.y-string {
+  color: var(--text-green);
+}
+.y-number,
+.y-bool {
+  color: #8a5d00;
+}
+.y-comment {
+  color: var(--text-secondary);
+}
+.y-block {
+  color: var(--text);
+}
+.y-punct,
+.y-plain {
+  color: var(--text-secondary);
+}
+.yaml-errors {
+  margin: 0;
+  padding: 10px 16px 10px 32px;
+  color: var(--text-red);
+}
+@media (forced-colors: active) {
+  .yaml-text {
+    color: CanvasText;
+  }
+  .yaml-pre {
+    visibility: hidden;
+  }
+}
+@media (max-width: 759px) {
+  .yaml {
+    height: 320px;
+  }
+}
+.yaml-bad {
+  color: #fff;
+  background: var(--error);
+}

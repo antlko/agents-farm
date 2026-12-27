@@ -1,0 +1,3 @@
+Worker  pve-vm: not running
+TO DO
+  The worker is not running, so it takes no tasks. Start it: farm-node service start   (or in a terminal: farm-node run)

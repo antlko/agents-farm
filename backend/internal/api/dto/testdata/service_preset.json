@@ -1,0 +1,6 @@
+{
+  "id": "postgres",
+  "title": "Postgres",
+  "name": "postgres",
+  "compose": "services:\n  postgres:\n    image: postgres:17\n"
+}

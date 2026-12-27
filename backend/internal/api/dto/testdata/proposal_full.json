@@ -1,0 +1,29 @@
+{
+  "id": 7,
+  "kind": "agent",
+  "name": "db-expert",
+  "body": "Migrations run with make migrate.",
+  "meta": {
+    "title": "DB expert",
+    "description": "Schema questions",
+    "model": "claude-sonnet-5-6",
+    "effort": "medium",
+    "tools": [
+      "Read",
+      "Grep"
+    ]
+  },
+  "path": ".claude/agents/db-expert.md",
+  "note": "A narrow job",
+  "updates": {
+    "id": 12,
+    "body": "Migrations run with make db."
+  },
+  "replaces": "The old text.",
+  "task": {
+    "id": 44,
+    "title": "Fix the seed"
+  },
+  "status": "proposed",
+  "created_at": "2026-12-22T14:32:00Z"
+}

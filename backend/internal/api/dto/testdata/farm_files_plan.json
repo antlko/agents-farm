@@ -1,0 +1,74 @@
+{
+  "source": {
+    "kind": "repository",
+    "name": "acme/farm",
+    "branch": "main",
+    "commit": "1a2b3c4",
+    "folder": ""
+  },
+  "errors": [],
+  "notes": [
+    {
+      "file": "",
+      "message": "2 files outside pipelines, agents and texts were left out."
+    }
+  ],
+  "items": [
+    {
+      "id": "pipeline:Default",
+      "kind": "pipeline",
+      "name": "Default",
+      "action": "change",
+      "file": "pipelines/default.yaml",
+      "current": "name: Default...",
+      "next": "name: Default...",
+      "warnings": [
+        {
+          "code": "push_without_approval",
+          "message": "'Pull request' runs without your approval: ..."
+        }
+      ],
+      "blocked": ""
+    },
+    {
+      "id": "agent:coder-2",
+      "kind": "agent",
+      "name": "coder-2",
+      "action": "add",
+      "file": "agents/coder-2.md",
+      "current": "",
+      "next": "---\nname: coder-2\ndescription: Writes the change with the tests first.\nmodel: claude-sonnet-5-6\neffort: medium\nfarm:\n  title: Coder 2.0\n  component: agent\n  files: keep\n  receives: [rules, memory, plan, reports]\n  asks: unless_planned\n  codex: {model: gpt-6.2-sol, effort: medium}\n---\n\nYou are the author ...\n",
+      "warnings": [],
+      "blocked": ""
+    },
+    {
+      "id": "text:finish",
+      "kind": "text",
+      "name": "finish",
+      "action": "same",
+      "file": "texts/finish.md",
+      "current": "# How to finish",
+      "next": "# How to finish",
+      "warnings": [],
+      "blocked": ""
+    },
+    {
+      "id": "pipeline:Old one",
+      "kind": "pipeline",
+      "name": "Old one",
+      "action": "remove",
+      "file": "",
+      "current": "name: Old one...",
+      "next": "",
+      "warnings": [],
+      "blocked": "The project payments uses it as its default."
+    }
+  ],
+  "files": [
+    {
+      "path": "pipelines/default.yaml",
+      "body": "..."
+    }
+  ],
+  "state": "sha256:ab12"
+}

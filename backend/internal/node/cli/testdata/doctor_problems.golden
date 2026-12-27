@@ -1,0 +1,16 @@
+Checking worker pve-vm
+
+  ok     Setup        registered as pve-vm
+  ok     Server       https://farm.example.ts.net answered in 42 ms; the key is accepted
+  error  Docker       Docker is not running
+                      Start Docker Desktop, then run: farm-node doctor
+  ok     git          git version 2.49.0
+  warn   Agent codex  codex is not signed in
+                      Run: farm-node login codex
+  ok     User         not root
+  warn   WSL2 memory  WSL2 has 4 GB RAM, 2 slots need 8 GB.
+                      Set memory=9GB in .wslconfig (in your Windows user folder), then run in PowerShell: wsl --shutdown
+
+1 error, 2 warnings. The worker does not take tasks until the blocking error is fixed.
+
+Next: apply the fixes above, then run: farm-node doctor

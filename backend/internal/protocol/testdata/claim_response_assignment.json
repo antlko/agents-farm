@@ -1,0 +1,126 @@
+{
+  "assignment": {
+    "step_id": 456,
+    "attempt": 1,
+    "task_id": 127,
+    "task_title": "Card limits",
+    "project": "payments",
+    "step": {
+      "key": "code",
+      "type": "agent",
+      "name": "Code"
+    },
+    "profile": "claude",
+    "slots": 1,
+    "limits": {
+      "cpus": 2,
+      "memory_mb": 4096
+    },
+    "timeout_s": 7200,
+    "repo": {
+      "url": "https://github.com/acme/payments.git",
+      "base_branch": "main",
+      "base_sha": "0123abc",
+      "needs_credential": true
+    },
+    "has_patch": false,
+    "setup_command": "make deps",
+    "run": "",
+    "prompt": "Do the thing",
+    "secrets": [
+      "STRIPE_TEST_KEY"
+    ],
+    "push": {
+      "branch": "farm/task-127-card-limits",
+      "message": "Card limits",
+      "author_name": "Agent Farm",
+      "author_email": "agent-farm@localhost"
+    },
+    "model": "opus",
+    "effort": "high",
+    "skills": [
+      {
+        "name": "style-guide",
+        "body": "# Style\nUse tabs.\n"
+      }
+    ],
+    "subagents": [
+      {
+        "name": "researcher",
+        "description": "Broad reading and searching",
+        "prompt": "Answer the question.",
+        "tools": [
+          "Read",
+          "Grep",
+          "Glob"
+        ],
+        "model": "claude-haiku-5-5",
+        "effort": "medium"
+      }
+    ],
+    "needs": [
+      "browser"
+    ],
+    "read_only": false,
+    "proposals": "facts",
+    "workspace": "keep",
+    "helper_files": [
+      {
+        "name": "agents.json",
+        "body": "{\n  \"researcher\": {}\n}\n"
+      }
+    ],
+    "local": {
+      "endpoint": "http://192.168.1.20:8080",
+      "model": "qwen3-30b-a3b",
+      "context": 32768,
+      "harness": "opencode",
+      "effort": ""
+    },
+    "env": {
+      "CRM_DB_HOST": "10.0.0.5"
+    },
+    "services": [
+      {
+        "name": "postgres",
+        "image": "postgres:17",
+        "env": {
+          "POSTGRES_DB": "app",
+          "POSTGRES_PASSWORD": "${FARM_PASSWORD}"
+        },
+        "command": [],
+        "entrypoint": [],
+        "user": "",
+        "workdir": "",
+        "tmpfs": [
+          "/var/lib/postgresql/data"
+        ],
+        "health": {
+          "test": [
+            "CMD",
+            "pg_isready",
+            "-h",
+            "127.0.0.1",
+            "-U",
+            "postgres"
+          ],
+          "interval_s": 2,
+          "timeout_s": 3,
+          "retries": 30,
+          "start_period_s": 0,
+          "disable": false
+        },
+        "memory_mb": 512,
+        "depends_on": [],
+        "farm_env": {
+          "DATABASE_URL": "postgres://postgres:${FARM_PASSWORD}@postgres:5432/app?sslmode=disable"
+        }
+      }
+    ],
+    "service_secrets": [
+      "DB_PASSWORD"
+    ]
+  },
+  "idle_reason": null,
+  "reserved_for": null
+}

@@ -1,0 +1,15 @@
+{
+  "title": "",
+  "kind": "",
+  "step_type": "",
+  "description": "",
+  "model": "",
+  "effort": "",
+  "codex_model": "",
+  "codex_effort": "",
+  "tools": [],
+  "files": "",
+  "receives": null,
+  "asks": "",
+  "instructions": "Only the text is mine."
+}

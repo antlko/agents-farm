@@ -1,0 +1,9 @@
+{
+  "command": {
+    "id": 8,
+    "kind": "load",
+    "model": "gemma-3-12b",
+    "keep": false,
+    "context": 32768
+  }
+}

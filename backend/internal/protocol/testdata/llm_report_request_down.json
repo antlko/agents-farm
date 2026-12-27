@@ -1,0 +1,16 @@
+{
+  "host": "not_running",
+  "host_kind": "ollama",
+  "vram_used_gb": null,
+  "vram_total_gb": null,
+  "ram_used_gb": null,
+  "ram_total_gb": null,
+  "loaded": [],
+  "installed": [],
+  "share": {
+    "url": "",
+    "state": "off"
+  },
+  "command": null,
+  "can_context": false
+}

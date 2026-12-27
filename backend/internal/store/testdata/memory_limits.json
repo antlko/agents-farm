@@ -1,0 +1,13 @@
+{
+  "records": 5,
+  "summaries": 2,
+  "record_chars": 600,
+  "total_bytes": 4096,
+  "all_facts_up_to": 5,
+  "fact_stems": 2,
+  "summary_stems": 3,
+  "task_text_bytes": 8192,
+  "suggested_facts": 3,
+  "fact_chars": 1000,
+  "same_fact_shared": 0.6
+}

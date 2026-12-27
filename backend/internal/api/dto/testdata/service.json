@@ -1,0 +1,32 @@
+{
+  "id": 4,
+  "name": "crm-db",
+  "type": "external",
+  "kind": "postgres",
+  "note": "Test copy of the CRM, reset every night.",
+  "fields": [
+    {
+      "key": "Host",
+      "env": "CRM_DB_HOST",
+      "secret": false,
+      "value": "10.0.0.5",
+      "has_value": true
+    },
+    {
+      "key": "Password",
+      "env": "CRM_DB_PASSWORD",
+      "secret": true,
+      "value": "",
+      "has_value": true
+    }
+  ],
+  "compose": "",
+  "used_by": [
+    {
+      "id": 1,
+      "name": "payments",
+      "color": "#4C66F0"
+    }
+  ],
+  "updated_at": "2026-12-22T14:32:00Z"
+}
