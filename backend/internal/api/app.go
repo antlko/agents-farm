@@ -78,6 +78,7 @@ func New(cfg config.Config, st *store.Store, f *flow.Flow, fs *files.Store, box 
 	a.node = &nodeapi.API{F: f, D: a.D, St: st, Files: fs, Box: box, Hub: hub, Cfg: cfg, Creds: a.repoCredentials}
 	a.llm = &llmapi.API{St: st, Hub: hub, Now: f.Now}
 	f.OpenPR = a.openPR
+	f.KnownFor = a.prKnown
 	// the project functions are the registry in package actions; flow and prompt
 	// reach it only through this function value
 	f.ActionPrompt = actions.Lookup
@@ -122,6 +123,8 @@ func (a *App) Routes() []Route {
 	routes = append(routes, a.serviceRoutes()...)
 	// LLM nodes: dashboard routes and the installer (llm.go)
 	routes = append(routes, a.llmRoutes()...)
+	// commit author profiles and the pull request text (commitauthors.go)
+	routes = append(routes, a.commitAuthorRoutes()...)
 	return routes
 }
 

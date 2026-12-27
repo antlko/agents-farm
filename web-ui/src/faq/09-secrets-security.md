@@ -79,6 +79,10 @@ The farm checks the token before it saves it. It is stored encrypted and never s
 
 The farm uses the token to list repositories and branches, to open pull requests, and to read [farm files](#files-load) when you ask for it. A worker gets it to clone and to push. It never enters a container, and it is sent only to the address of the account.
 
+## What the pull request text may hold {#pr-text-safe}
+
+The title, the description and the commit message are written by the farm and pass through a filter. It removes the values of your secrets and services, tokens, passwords, keys, logins, private addresses, IP addresses and emails. Your own edits are checked in the same way and refused when they hold such a thing. The filter is best effort: it cannot know every secret, so [read the text](#pr-text) before you approve. The email of a [commit author](#commit-authors) you add is public by design.
+
 ## Why approvals matter {#approvals-matter}
 
 Before an approval, the work exists only in the farm. After a push, others can see it, and your build system may run it.

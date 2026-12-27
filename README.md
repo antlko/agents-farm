@@ -186,7 +186,7 @@ Set in `.env`; `docker-compose.yml` passes them to the server.
 | `ADMIN_SETUP_TOKEN` | random, logged at start | Code for the first-admin screen |
 | `HOST_PORT` | `8080` | Port on this machine (localhost only) |
 | `SLOT_CPUS` / `SLOT_MEMORY_MB` | `2` / `4096` | Size of one worker slot, for the whole farm |
-| `COMMIT_AUTHOR_NAME` / `COMMIT_AUTHOR_EMAIL` | `Agent Farm` / `agent-farm@localhost` | Author of the commits the farm pushes |
+| `COMMIT_AUTHOR_NAME` / `COMMIT_AUTHOR_EMAIL` | `Agent Farm` / `agent-farm@localhost` | Author of the commits the farm pushes, unless the task has a chosen author (Connections, Commit authors) |
 | `LEASE_SECONDS` / `UNDO_SECONDS` | `60` / `10` | Time before a silent worker's step is treated as lost / the undo window after Approve |
 | `TRUST_FORWARDED_FOR` | `false` | `true` makes the client address for login limits the last `X-Forwarded-For` entry (the one your own reverse proxy appends). Leave it off unless a proxy you control is the only way in |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |

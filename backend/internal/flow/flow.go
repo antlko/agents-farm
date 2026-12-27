@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"agent-farm/internal/files"
 	"agent-farm/internal/pipeline"
 	"agent-farm/internal/protocol"
+	"agent-farm/internal/redact"
 	"agent-farm/internal/store"
 )
 
@@ -29,8 +31,8 @@ type Settings struct {
 	SlotMemoryMB int
 	CommitName   string
 	CommitEmail  string
-	// PublicURL is the farm's address; when set, the pull request text links
-	// to the task page.
+	// PublicURL is the farm's address. It is never put in the pull request text
+	// (an address); it is one of the values redact removes.
 	PublicURL string
 }
 
@@ -61,6 +63,11 @@ type Flow struct {
 	// kinds of suggestions it may make. cmd/server sets it from the actions
 	// package, so flow and prompt do not import it. nil = no functions.
 	ActionPrompt func(id string) (text string, kinds []string, ok bool)
+
+	// KnownFor collects what must not appear in the pull request text of a task:
+	// its secrets, logins and addresses. cmd/server (api.New) sets it. nil = only
+	// the patterns of package redact apply (tests).
+	KnownFor func(ctx context.Context, q store.Q, task store.Task) (redact.Known, error)
 
 	prNudge chan struct{}
 	// lastSweep bounds the window in which workers went offline.
@@ -427,32 +434,6 @@ func stepIndex(steps []store.Step, id int64) int {
 	return -1
 }
 
-// BranchName is the branch a pull_request step pushes: farm/task-<id>-<slug>.
-func BranchName(task store.Task) string {
-	var b strings.Builder
-	prevDash := false
-	for _, r := range strings.ToLower(task.Title) {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			b.WriteRune(r)
-			prevDash = false
-		default:
-			if !prevDash && b.Len() > 0 {
-				b.WriteByte('-')
-				prevDash = true
-			}
-		}
-		if b.Len() >= 40 {
-			break
-		}
-	}
-	slug := strings.Trim(b.String(), "-")
-	if slug == "" {
-		return fmt.Sprintf("%stask-%d", protocol.BranchPrefix, task.ID)
-	}
-	return fmt.Sprintf("%stask-%d-%s", protocol.BranchPrefix, task.ID, slug)
-}
-
 // ---- creation ----
 
 // NewTaskInput is a validated request to create a task.
@@ -468,6 +449,8 @@ type NewTaskInput struct {
 	WorkerID     *int64
 	OnNodeLost   string
 	TimeLimitS   int
+	// CommitAuthorID is the profile commits are made as (nil = the farm's own).
+	CommitAuthorID *int64
 	// Round 2. Title overrides the title taken from the description (project
 	// functions use their own). Action is the project function id ("" = a
 	// normal task). SuggestFacts nil = the project's default.
@@ -557,6 +540,16 @@ func (f *Flow) CreateTask(ctx context.Context, in NewTaskInput) (store.Task, err
 			limit = proj.TimeLimitS
 		}
 		raw, _ := json.Marshal(spec)
+		var authorID *int64
+		if in.CommitAuthorID != nil {
+			if _, err := t.Q.CommitAuthorByID(ctx, *in.CommitAuthorID); err != nil {
+				if errors.Is(err, store.ErrNotFound) {
+					return invalid("commit_author_id", "That author does not exist.")
+				}
+				return err
+			}
+			authorID = in.CommitAuthorID
+		}
 		suggest := proj.SuggestFacts
 		if in.SuggestFacts != nil {
 			suggest = *in.SuggestFacts
@@ -570,7 +563,7 @@ func (f *Flow) CreateTask(ctx context.Context, in NewTaskInput) (store.Task, err
 			Title: firstNonEmpty(in.Title, Title(desc)), Description: desc, DoneWhen: strings.TrimSpace(in.DoneWhen),
 			BaseBranch: firstNonEmpty(in.BaseBranch, repo.BaseBranch, "main"), WorkerID: in.WorkerID,
 			OnNodeLost: policy, TimeLimitS: limit, PipelineName: firstNonEmpty(in.PipelineName, spec.Name),
-			Pipeline: raw,
+			Pipeline: raw, CommitAuthorID: authorID,
 		}, t.now)
 		if err != nil {
 			return err

@@ -345,6 +345,8 @@ type CreateTaskRequest struct {
 	TimeLimitS   int           `json:"time_limit_s"`
 	// SuggestFacts: null = the project's default (round 2).
 	SuggestFacts *bool `json:"suggest_facts"`
+	// CommitAuthorID: null = the farm's own author (migration 0016).
+	CommitAuthorID *int64 `json:"commit_author_id"`
 }
 
 // PreviewRequest is POST /api/tasks/preview.
@@ -1437,4 +1439,57 @@ type ServicePreset struct {
 	Title   string `json:"title"`
 	Name    string `json:"name"`
 	Compose string `json:"compose"`
+}
+
+// CommitAuthor is a profile commits can be made as. The email is public in git history.
+type CommitAuthor struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// CommitAuthorBot is the farm's own author, used when no profile is chosen.
+type CommitAuthorBot struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// CommitAuthors is GET /api/commit-authors.
+type CommitAuthors struct {
+	Bot     CommitAuthorBot `json:"bot"`
+	Authors []CommitAuthor  `json:"authors"`
+}
+
+// CommitAuthorCreate is POST /api/commit-authors.
+type CommitAuthorCreate struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+// PRText is GET /api/tasks/{id}/pr-text. Edited: a person wrote it (else the
+// server did). Editable: it can still change. HasPullRequest is false for a plain
+// git or local repository: only the commit message is used there. Removed lists
+// the kinds of things left out of the text (never the values).
+type PRText struct {
+	Title          string   `json:"title"`
+	Body           string   `json:"body"`
+	CommitMessage  string   `json:"commit_message"`
+	Edited         bool     `json:"edited"`
+	Editable       bool     `json:"editable"`
+	AuthorID       *int64   `json:"author_id"`
+	HasPullRequest bool     `json:"has_pull_request"`
+	Removed        []string `json:"removed"`
+}
+
+// PRTextEdit is the text of PUT /api/tasks/{id}/pr-text.
+type PRTextEdit struct {
+	Title         string `json:"title"`
+	Body          string `json:"body"`
+	CommitMessage string `json:"commit_message"`
+}
+
+// PRTextUpdate is PUT /api/tasks/{id}/pr-text. Text null changes the author only.
+type PRTextUpdate struct {
+	AuthorID *int64      `json:"author_id"`
+	Text     *PRTextEdit `json:"text"`
 }

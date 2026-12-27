@@ -218,7 +218,7 @@ func TestMigration0005KeepsTasksAndGoesOn(t *testing.T) {
 		table, order string
 		minus        []string
 	}{
-		{"projects", "id", []string{"time_limit_s"}}, {"tasks", "id", nil}, {"steps", "id", nil}, {"step_runs", "id", []string{"files", "may_ask"}}, {"workers", "id", nil},
+		{"projects", "id", []string{"time_limit_s"}}, {"tasks", "id", []string{"commit_author_id", "pr_title", "pr_body", "commit_message"}}, {"steps", "id", nil}, {"step_runs", "id", []string{"files", "may_ask"}}, {"workers", "id", nil},
 		{"project_skills", "id", nil}, {"repositories", "id", nil}, {"secrets", "id", nil}, {"task_notes", "id", nil}, {"task_events", "id", nil},
 		{"project_facts", "id", nil}, {"task_summaries", "task_id", nil}, {"proposals", "id", nil},
 	}

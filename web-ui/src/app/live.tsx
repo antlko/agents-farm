@@ -13,6 +13,7 @@ export function applyHint<K extends SseEventName>(qc: QueryClient, name: K, data
       const id = (data as SseEvents['task']).id
       inv(keys.task(id))
       inv(keys.diff(id))
+      inv(keys.prText(id))
       inv(['tasks'])
       inv(keys.overview)
       inv(keys.workers)

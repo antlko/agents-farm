@@ -41,6 +41,8 @@ A change counts for every step that starts from now on, in all projects that hav
 
 Your [accounts](#git-accounts) at GitHub and GitLab. With a connected account you choose repositories from a list when you set up a project, and one access token serves all of them.
 
+**Commit authors** are names and emails the farm can put on the commits of a task, for example your own ([Commit authors](#commit-authors)).
+
 Databases and other services are not here. They are under **Services** in the settings of a project and on the page of a worker ([Services](#services)).
 
 ## FAQ {#tab-faq}

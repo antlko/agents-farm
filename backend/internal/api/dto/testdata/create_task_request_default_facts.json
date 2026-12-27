@@ -111,5 +111,6 @@
   "worker_id": null,
   "on_node_lost": "ask",
   "time_limit_s": 7200,
-  "suggest_facts": null
+  "suggest_facts": null,
+  "commit_author_id": null
 }

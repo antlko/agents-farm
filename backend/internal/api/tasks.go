@@ -1026,6 +1026,7 @@ func (a *App) createTask(w http.ResponseWriter, r *http.Request, u store.User) {
 		ProjectID: req.ProjectID, RepositoryID: req.RepositoryID, CreatedBy: &u.ID, BaseBranch: strings.TrimSpace(req.BaseBranch),
 		Description: req.Description, DoneWhen: req.DoneWhen, PipelineName: pname, Spec: spec, WorkerID: req.WorkerID,
 		OnNodeLost: req.OnNodeLost, TimeLimitS: req.TimeLimitS, SuggestFacts: req.SuggestFacts,
+		CommitAuthorID: req.CommitAuthorID,
 	})
 	if err != nil {
 		httpx.FromError(w, err)

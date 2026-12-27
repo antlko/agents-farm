@@ -1,0 +1,13 @@
+{
+  "bot": {
+    "name": "Agent Farm",
+    "email": "agent-farm@example.com"
+  },
+  "authors": [
+    {
+      "id": 2,
+      "name": "Ann Example",
+      "email": "ann@example.com"
+    }
+  ]
+}

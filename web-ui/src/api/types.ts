@@ -389,6 +389,8 @@ export interface CreateTaskRequest {
   time_limit_s: number
   /** null = the project's default */
   suggest_facts: boolean | null
+  /** null = the farm's own author */
+  commit_author_id: number | null
 }
 export interface PreviewRequest {
   project_id: number
@@ -818,6 +820,44 @@ export interface GitAccountCreate {
 export interface GitAccountPatch {
   name?: string
   token?: string
+}
+// ---- commit authors and the pull request text (migration 0016) ----
+export interface CommitAuthor {
+  id: number
+  name: string
+  email: string
+}
+export interface CommitAuthors {
+  /** the farm's own author, used when none is chosen */
+  bot: { name: string; email: string }
+  authors: CommitAuthor[]
+}
+export interface CommitAuthorCreate {
+  name: string
+  email: string
+}
+/** GET /api/tasks/{id}/pr-text. `removed` names kinds ("secret", "address"), never values. */
+export interface PRText {
+  title: string
+  body: string
+  commit_message: string
+  /** a person wrote it */
+  edited: boolean
+  editable: boolean
+  author_id: number | null
+  /** false for a plain git or local repository: only the commit message is used */
+  has_pull_request: boolean
+  removed: string[]
+}
+export interface PRTextEdit {
+  title: string
+  body: string
+  commit_message: string
+}
+/** PUT /api/tasks/{id}/pr-text. text null changes the author only. */
+export interface PRTextUpdate {
+  author_id: number | null
+  text: PRTextEdit | null
 }
 export interface GitRepo {
   full_name: string

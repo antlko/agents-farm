@@ -421,24 +421,35 @@ func TestReportIsCutAndSourceChecked(t *testing.T) {
 
 func TestPRTextFromTheReportFile(t *testing.T) {
 	task := store.Task{ID: 7, Title: "Task title", Description: "Do the thing", DoneWhen: "tests pass"}
-	got := flow.BuildPRText(task, reportMD, "https://farm.example/")
+	got := flow.BuildPRText(task, reportMD)
 	if got.Title != "Added the card limit" {
 		t.Fatal(got.Title)
 	}
-	for _, want := range []string{"## Summary", "Limit is 10.", "## Decisions", "## Checks run", "## Not done", "https://farm.example/tasks/7"} {
-		if !strings.Contains(got.Body, want) {
-			t.Errorf("body misses %q:\n%s", want, got.Body)
+	want := "## Task\n\nTask title\n\nDo the thing\n\nDone when: tests pass\n\n## Summary\n\nLimit is 10.\n\nCreated by Agent Farm (task #7)."
+	if got.Body != want {
+		t.Fatalf("body:\n%s", got.Body)
+	}
+	for _, no := range []string{"Decisions", "Checks run", "Not done", "long text", "Details", "http"} {
+		if strings.Contains(got.Body, no) {
+			t.Errorf("the body has %q:\n%s", no, got.Body)
 		}
 	}
-	if strings.Contains(got.Body, "long text") || strings.Contains(got.Body, "Details") {
-		t.Error("Details never go into the pull request")
-	}
-	if !strings.HasPrefix(got.CommitMessage, "Added the card limit\n\n## Summary") {
+	if got.CommitMessage != "Added the card limit\n\n"+got.Body {
 		t.Fatal(got.CommitMessage)
 	}
-	plain := flow.BuildPRText(task, "", "")
-	if plain.Title != "Task title" || !strings.HasPrefix(plain.Body, "Do the thing\n\nDone when: tests pass") || plain.CommitMessage != "Task title\n\nCreated by Agent Farm (task #7)." {
+	plain := flow.BuildPRText(task, "")
+	if plain.Title != "Task title" || plain.Body != "## Task\n\nTask title\n\nDo the thing\n\nDone when: tests pass\n\nCreated by Agent Farm (task #7)." {
 		t.Fatalf("%+v", plain)
+	}
+	// the title that starts the description is not said twice
+	same := flow.BuildPRText(store.Task{ID: 8, Title: "Add limits", Description: "Add limits to cards"}, "")
+	if same.Body != "## Task\n\nAdd limits to cards\n\nCreated by Agent Farm (task #8)." {
+		t.Fatalf("%q", same.Body)
+	}
+	// a project function does not put its long text in
+	act := flow.BuildPRText(store.Task{ID: 9, Title: "Review", Description: "Long internal text", Action: "review"}, "")
+	if strings.Contains(act.Body, "internal") {
+		t.Fatalf("%q", act.Body)
 	}
 }
 

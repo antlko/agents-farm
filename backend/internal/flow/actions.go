@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -300,6 +301,11 @@ func (f *Flow) SendBack(ctx context.Context, taskID int64, text string) error {
 			return err
 		}
 		task.ApproveAt = nil
+		// the changes will be made again, so the text written for the old ones is gone;
+		// the choice of the commit author stays
+		if err := t.Q.SetPRText(ctx, task.ID, "", "", ""); err != nil {
+			return err
+		}
 		for i := range steps {
 			switch {
 			case i > target:
@@ -881,12 +887,16 @@ func (f *Flow) ProcessOpenPR(ctx context.Context) error {
 			branch := derefStr(task.Branch)
 			text, terr := f.PRTextFor(ctx, f.St.Q(), task)
 			if terr != nil {
-				return terr
+				// the text could not be made (for example a secret cannot be read): this step
+				// retries and then fails alone; the error may name a secret, so it is not shown
+				slog.Error("pull request text failed", "task", task.ID, "err", terr)
+				openErr = errors.New("the text of the pull request could not be made. Check the server log")
+			} else {
+				url, openErr = f.OpenPR(ctx, PRInput{
+					Repo: repo, Task: task, Branch: branch, Base: task.BaseBranch, Title: text.Title,
+					Body: text.Body,
+				})
 			}
-			url, openErr = f.OpenPR(ctx, PRInput{
-				Repo: repo, Task: task, Branch: branch, Base: task.BaseBranch, Title: text.Title,
-				Body: text.Body,
-			})
 		}
 		if openErr != nil {
 			f.prTries[st.ID]++

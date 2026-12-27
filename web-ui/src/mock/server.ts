@@ -38,6 +38,7 @@ import { agentProblems, applySpec, CANNOT_EDIT, checkSpec, filesOf, makeStep, pi
 import { promptPreview } from './prompt'
 import { detailExtras, QUESTIONS_TWO, REPORT_FILE } from './taskFixtures'
 import { Round2 } from './round2'
+import { MockAuthors } from './authors'
 import { MockCache } from './cache'
 import { MockServices } from './services'
 import { MockTexts } from './texts'
@@ -172,6 +173,7 @@ export class MockServer {
   farmFiles: MockFarmFiles
   cache: MockCache
   services: MockServices
+  authors: MockAuthors
   /** requests seen, for tests */
   calls: { method: string; path: string; body: unknown }[] = []
 
@@ -190,6 +192,7 @@ export class MockServer {
     this.farmFiles = new MockFarmFiles(this)
     this.cache = new MockCache(this)
     this.services = new MockServices(this)
+    this.authors = new MockAuthors(this)
     for (const [i, yaml] of [DEFAULT_YAML, QUICK_YAML, PLAN_YAML, FULL_YAML, RESEARCH_YAML].entries()) this.addPipeline(yaml, i + 1)
     const seed = opts.seed ?? 'full'
     if (seed !== 'empty') this.seedFull()
@@ -537,7 +540,7 @@ export class MockServer {
     }
     if (path === '/api/account/password' && method === 'POST') return b.current === 'correct-horse-battery' ? { status: 204 } : err(400, 'invalid', 'The current password is wrong.')
 
-    const part = this.agents.handle(method, path, b) ?? this.llm.handle(method, path, b) ?? this.texts.handle(method, path, b) ?? this.farmFiles.handle(method, path, b) ?? this.cache.handle(method, path, b) ?? this.services.handle(method, path, b) ?? this.r2.handle(method, path, q, b)
+    const part = this.agents.handle(method, path, b) ?? this.llm.handle(method, path, b) ?? this.texts.handle(method, path, b) ?? this.farmFiles.handle(method, path, b) ?? this.cache.handle(method, path, b) ?? this.services.handle(method, path, b) ?? this.authors.handle(method, path, b) ?? this.r2.handle(method, path, q, b)
     if (part) return part
     if (path === '/api/prompts/preview' && method === 'POST') return promptPreview(this, b)
 
@@ -860,6 +863,10 @@ export class MockServer {
     t.description = r.description
     t.done_when = r.done_when
     t.suggest_facts = r.suggest_facts ?? p.suggest_facts
+    if (r.commit_author_id !== null && r.commit_author_id !== undefined) {
+      if (!this.authors.hasAuthor(r.commit_author_id)) return { status: 400, body: { error: 'invalid', message: 'That author does not exist.', fields: { commit_author_id: 'That author does not exist.' } } }
+      this.authors.setAuthor(t.id, r.commit_author_id)
+    }
     this.tasks.unshift(t)
     this.recount()
     this.emit('task', { id: t.id })
@@ -951,6 +958,7 @@ export class MockServer {
         if (!need('send_back')) return wrong()
         if (!String(b.text ?? '').trim()) return { status: 400, body: { error: 'invalid', message: 'Say what to change.' } }
         t.status = 'queued'; t.human_reason = null; t.stage_label = 'Not started'; t.queue_reason = 'Starts when a worker is free'
+        this.authors.resetText(t.id)
         break
       case 'answer': {
         if (!need('answer')) return wrong()

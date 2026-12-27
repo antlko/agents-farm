@@ -347,7 +347,10 @@ func DropPartial(b []byte, secrets []string) []byte {
 
 // Text masks a complete text at once, apart from the stream. It reuses the
 // forms made by SetSecrets, so it is cheap to call for every line.
-func (m *Masker) Text(s string) string {
+func (m *Masker) Text(s string) string { return m.TextWith(s, Mask) }
+
+// TextWith is Text with another replacement for each hidden value.
+func (m *Masker) TextWith(s, mask string) string {
 	found := m.spans([]byte(s))
 	if len(found) == 0 {
 		return s
@@ -356,7 +359,7 @@ func (m *Masker) Text(s string) string {
 	at := 0
 	for _, x := range found {
 		b.WriteString(s[at:x.from])
-		b.WriteString(Mask)
+		b.WriteString(mask)
 		at = x.to
 	}
 	b.WriteString(s[at:])

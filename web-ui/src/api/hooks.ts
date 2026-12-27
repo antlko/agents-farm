@@ -9,6 +9,9 @@ import {
   type AgentInput,
   type AnswerRequest,
   type CreateProjectRequest,
+  type CommitAuthor,
+  type CommitAuthorCreate,
+  type CommitAuthors,
   type CreateTaskRequest,
   type EditResponse,
   type Fact,
@@ -37,6 +40,8 @@ import {
   type ProjectPatch,
   type PromptPreview,
   type PromptPreviewRequest,
+  type PRText,
+  type PRTextUpdate,
   type Proposal,
   type ProposalImportResult,
   type RepoCheckRequest,
@@ -89,6 +94,8 @@ export const keys = {
   pipeline: (id: number) => ['pipeline', id] as const,
   token: (id: number) => ['worker-token', id] as const,
   gitAccounts: ['git-accounts'] as const,
+  commitAuthors: ['commit-authors'] as const,
+  prText: (id: number) => ['pr-text', id] as const,
   gitRepos: (id: number) => ['git-repos', id] as const,
   skill: (projectId: number, name: string) => ['skill', projectId, name] as const,
   // round 2
@@ -381,6 +388,39 @@ export function useCreateGitAccount() {
     mutationFn: (b: GitAccountCreate) => api.post<GitAccount>('/api/git-accounts', b),
     onSuccess: () => void qc.invalidateQueries({ queryKey: keys.gitAccounts }),
   })
+}
+
+export const useCommitAuthors = () => useQuery({ queryKey: keys.commitAuthors, queryFn: () => api.get<CommitAuthors>('/api/commit-authors') })
+
+export function useCommitAuthorMutations() {
+  const qc = useQueryClient()
+  const done = () => void qc.invalidateQueries({ queryKey: keys.commitAuthors })
+  return {
+    add: useMutation({ mutationFn: (b: CommitAuthorCreate) => api.post<CommitAuthor>('/api/commit-authors', b), onSuccess: done }),
+    remove: useMutation({
+      mutationFn: (id: number) => api.del(`/api/commit-authors/${id}`),
+      onSuccess: () => {
+        done()
+        void qc.invalidateQueries({ queryKey: ['pr-text'] }) // a task that used it falls back to the farm's author
+      },
+    }),
+  }
+}
+
+/** The text of the pull request and the commit of a task, and who commits. Only for a task whose pipeline has a pull request step. */
+export const usePRText = (id: number, enabled = true) =>
+  useQuery({ queryKey: keys.prText(id), queryFn: () => api.get<PRText>(`/api/tasks/${id}/pr-text`), enabled, retry: false })
+
+export function usePRTextMutations(id: number) {
+  const qc = useQueryClient()
+  const done = (t: PRText) => {
+    qc.setQueryData(keys.prText(id), t)
+    void qc.invalidateQueries({ queryKey: keys.task(id) })
+  }
+  return {
+    save: useMutation({ mutationFn: (b: PRTextUpdate) => api.put<PRText>(`/api/tasks/${id}/pr-text`, b), onSuccess: done }),
+    reset: useMutation({ mutationFn: () => api.del<PRText>(`/api/tasks/${id}/pr-text`), onSuccess: done }),
+  }
 }
 
 export function useGitAccountMutations(id: number) {

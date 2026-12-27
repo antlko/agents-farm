@@ -18,7 +18,8 @@ const NO_BODY: Partial<Record<TaskAction, string>> = {
   cancel: 'cancel',
 }
 
-export function TaskActions({ task }: { task: TaskDetail }) {
+/** beforeApprove saves what the person edited on the page first; Approve goes on only when it answers true. */
+export function TaskActions({ task, beforeApprove }: { task: TaskDetail; beforeApprove?: () => Promise<boolean> }) {
   const m = useTaskAction(task.id)
   const [panel, setPanel] = useState<'send_back' | null>(null)
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -50,7 +51,11 @@ export function TaskActions({ task }: { task: TaskDetail }) {
                 variant="primary"
                 busy={m.isPending}
                 // '' = there are no changes: a plan, or a report
-                onClick={() => run('approve', { patch_sha256: task.patch_sha256 ?? '' })}
+                onClick={() => {
+                  const go = () => run('approve', { patch_sha256: task.patch_sha256 ?? '' })
+                  if (!beforeApprove) return go()
+                  void beforeApprove().then((ok) => ok && go())
+                }}
               >
                 {actionLabel(a, task)}
               </Button>

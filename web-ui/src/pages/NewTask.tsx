@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ApiError, errorText, stepIssues, type StepIssue } from '../api/client'
-import { useCreateTask, usePipelines, usePreview, useProjects, useWorkers } from '../api/hooks'
+import { useCommitAuthors, useCreateTask, usePipelines, usePreview, useProjects, useWorkers } from '../api/hooks'
 import type { NodeLostPolicy, Pipeline, Project, Spec } from '../api/types'
 import { Button, Dot, Empty, ErrorState, Field, HelpTip, LinkButton, Loading, PageTitle, ProjectMarker, type HelpId } from '../ui'
 import { hours } from '../lib/format'
@@ -40,6 +40,7 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
   const [params] = useSearchParams()
   const workers = useWorkers()
   const create = useCreateTask()
+  const authors = useCommitAuthors()
 
   const initial = projects.find((p) => p.id === Number(params.get('project'))) ?? projects[0]!
   const [projectId, setProjectId] = useState(initial.id)
@@ -66,6 +67,8 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
   const [repoFilter, setRepoFilter] = useState('')
   // null: the project's default (the box shows it). Set once the person touches the box.
   const [suggestFacts, setSuggestFacts] = useState<boolean | null>(null)
+  /** null = the farm's own author */
+  const [authorId, setAuthorId] = useState<number | null>(null)
 
   /** when the server refused the task: a newer preview knows better than that answer */
   const [refusedAt, setRefusedAt] = useState(0)
@@ -135,6 +138,9 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
 
   const provider = project.repositories.find((r) => r.id === repoId)?.provider ?? 'github'
   const pushOnly = isPushOnly(provider)
+  // the author matters only when a pull request step commits, and there is a choice
+  const authorList = authors.data?.authors ?? []
+  const showAuthor = !!spec?.steps.some((x) => x.type === 'pull_request') && authorList.length > 0
 
   function submit() {
     if (!spec || !repoId || !description.trim() || unfinished.length > 0) return
@@ -151,6 +157,7 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
         on_node_lost: policy,
         time_limit_s: limit,
         suggest_facts: suggestFacts,
+        commit_author_id: showAuthor ? authorId : null,
       },
       { onSuccess: (t) => nav(`/tasks/${t.id}`), onError: () => setRefusedAt(Date.now()) },
     )
@@ -316,6 +323,18 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
               ))}
             </select>
           </Field>
+          {showAuthor && (
+            <Field label="Commit author" htmlFor="task-author" help="newtask.commit_author" error={createErr?.fields.commit_author_id}>
+              <select id="task-author" value={authorId !== null && authorList.some((a) => a.id === authorId) ? authorId : ''} onChange={(e) => setAuthorId(e.target.value ? Number(e.target.value) : null)}>
+                <option value="">{authors.data?.bot.name} (bot)</option>
+                {authorList.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} ({a.email})
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
           <div className="label-row">
             <label className="check-row">
               <input type="checkbox" checked={suggestFacts ?? project.suggest_facts} onChange={(e) => setSuggestFacts(e.target.checked)} />

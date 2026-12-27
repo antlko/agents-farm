@@ -589,10 +589,15 @@ func (d *Dispatcher) lease(ctx context.Context, t *flow.Tx, c Candidate, repo st
 		if err != nil {
 			return a, false, err
 		}
-		a.Push = &protocol.Push{
-			Branch: flow.BranchName(task), Message: text.CommitMessage,
-			AuthorName: d.F.Set.CommitName, AuthorEmail: d.F.Set.CommitEmail,
+		branch, err := d.F.BranchFor(ctx, t.Q, task)
+		if err != nil {
+			return a, false, err
 		}
+		name, email, err := d.F.CommitAuthorFor(ctx, t.Q, task)
+		if err != nil {
+			return a, false, err
+		}
+		a.Push = &protocol.Push{Branch: branch, Message: text.CommitMessage, AuthorName: name, AuthorEmail: email}
 	}
 	if runsAgent {
 		in, err := d.promptInput(ctx, t, task, spec, step, c, comp)

@@ -140,6 +140,21 @@ type Task struct {
 	// project function id ('' = a normal task).
 	SuggestFacts bool   `db:"suggest_facts"`
 	Action       string `db:"action"`
+	// Migration 0016. The text a person edited for the pull request ("" = the
+	// server writes it) and the commit author chosen (nil = the farm's own).
+	// SaveTask never writes these columns: SetPRText and SetCommitAuthor do.
+	CommitAuthorID *int64 `db:"commit_author_id"`
+	PRTitle        string `db:"pr_title"`
+	PRBody         string `db:"pr_body"`
+	CommitMessage  string `db:"commit_message"`
+}
+
+// CommitAuthor is a row of commit_authors.
+type CommitAuthor struct {
+	ID        int64     `db:"id"`
+	CreatedAt time.Time `db:"created_at"`
+	Name      string    `db:"name"`
+	Email     string    `db:"email"`
 }
 
 type Step struct {

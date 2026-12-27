@@ -32,6 +32,10 @@ export const otherHelp = {
   'task.checks': { label: 'Checks', text: 'The farm measured these results itself. The remarks are written by the tester or the reviewer.', faq: 'task-page' },
   'task.screenshots': { label: 'Screenshots', text: 'Pictures the agent took while it worked, at most 10 for each run.', faq: 'task-page' },
 
+  'task.pr_text': { label: 'Pull request text', text: 'The farm writes this from the task and the report of the agent. You can change it until you approve. Secrets, addresses and emails are taken out.', faq: 'pr-text' },
+  'task.commit_author': { label: 'Commit author', text: 'The name and email on the commit. The pull request itself is opened by the account that owns the access token.', faq: 'commit-authors' },
+  'newtask.commit_author': { label: 'Commit author', text: 'The name and email on the commit. You can change it before you approve.', faq: 'commit-authors' },
+
   // project functions and agents
   'project.functions': { label: 'Project functions', text: 'Things the farm does with a whole project. Each one runs as a task on a worker, reads the repository and changes nothing in it.', faq: 'project-functions' },
   'project.setup': { label: 'Set up project', text: 'An agent studies the repository and suggests what is missing: rules, skills, helpers, a setup script. Rules files and skills that are there already are offered as copies. You approve each item.', faq: 'set-up-project' },
@@ -71,6 +75,7 @@ export const otherHelp = {
   'connections.name': { label: 'Name', text: 'Shown where you choose an account.', faq: 'git-accounts' },
   'connections.address': { label: 'GitLab address', text: 'https://gitlab.com, or the address of your own GitLab. An address with http:// works only for a private host.', faq: 'git-accounts' },
   'connections.token': { label: 'Access token', text: 'The farm checks the token before it saves it. It is stored encrypted and never shown again. A fine-grained token covers one organisation; for several use one account each, or a classic token.', faq: 'git-accounts' },
+  'connections.authors': { label: 'Commit authors', text: 'Names and emails the farm can put on a commit. The email is public in the git history. On GitHub you can use your noreply address.', faq: 'commit-authors' },
 } satisfies Record<string, HelpEntry>
 
 /** Files whose visible hints may be longer than 60 characters (app/help.test.ts). */

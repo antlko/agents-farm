@@ -140,6 +140,13 @@ import editRuleErrors from '../../../backend/internal/api/dto/testdata/edit_resp
 import approveRequestNoChanges from '../../../backend/internal/api/dto/testdata/approve_request_no_changes.json'
 import actionStartAnyWorker from '../../../backend/internal/api/dto/testdata/action_start_any_worker.json'
 import promptPreviewRequestDraft from '../../../backend/internal/api/dto/testdata/prompt_preview_request_draft.json'
+import commitAuthors from '../../../backend/internal/api/dto/testdata/commit_authors.json'
+import commitAuthorsEmpty from '../../../backend/internal/api/dto/testdata/commit_authors_empty.json'
+import commitAuthorCreate from '../../../backend/internal/api/dto/testdata/commit_author_create.json'
+import prText from '../../../backend/internal/api/dto/testdata/pr_text.json'
+import prTextGenerated from '../../../backend/internal/api/dto/testdata/pr_text_generated.json'
+import prTextUpdate from '../../../backend/internal/api/dto/testdata/pr_text_update.json'
+import prTextUpdateAuthorOnly from '../../../backend/internal/api/dto/testdata/pr_text_update_author_only.json'
 import type * as T from './types'
 
 type Leaf<V> = V extends string
@@ -352,6 +359,13 @@ describe('Go DTO golden files match the TypeScript types', () => {
     same<T.GitAccountCreate>()(gitAccountCreate)
     same<T.GitAccountPatch>()(gitAccountPatch)
     same<T.GitRepo>()(gitRepo)
+    same<T.CommitAuthors>()(commitAuthors)
+    same<T.CommitAuthorCreate>()(commitAuthorCreate)
+    same<T.PRText>()(prText)
+    same<T.PRTextUpdate>()(prTextUpdate)
+    expect(commitAuthorsEmpty.authors).toEqual([])
+    expect(prTextGenerated.author_id).toBeNull()
+    expect(prTextUpdateAuthorOnly.text).toBeNull()
     expect(gitAccountError.checked_at).toBeNull()
     expect(gitRepoUnknownPush.can_push).toBeNull()
     same<T.WorkerTokenCreated>()(workerTokenCreated)

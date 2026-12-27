@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft, Download, ExternalLink } from 'lucide-react'
 import { ApiError, errorText } from '../api/client'
@@ -9,6 +9,7 @@ import { failureHint, taskStatus } from '../lib/status'
 import { ago } from '../lib/format'
 import { TaskActions } from '../components/TaskActions'
 import { LogView } from '../components/LogView'
+import { PRTextCard, type PRTextHandle } from '../components/PRTextCard'
 import { QuestionCard } from '../components/QuestionCard'
 import { ResultTab } from '../components/ResultTab'
 import { Tracker } from '../components/Tracker'
@@ -185,6 +186,7 @@ export function TaskPage() {
   const [params, setParams] = useSearchParams()
   const q = useTask(id)
   const now = useNow()
+  const prText = useRef<PRTextHandle>(null)
 
   useEffect(() => {
     if (q.data) setPageTitle(`#${q.data.id} ${q.data.title}`)
@@ -235,11 +237,12 @@ export function TaskPage() {
             {subtitle && <span className="muted task-sub">{subtitle}</span>}
           </div>
         </div>
-        <TaskActions task={t} />
+        <TaskActions task={t} beforeApprove={() => (prText.current?.dirty() ? prText.current.save() : Promise.resolve(true))} />
       </header>
 
       {(t.actions.includes('answer') || (t.failure_code === 'blocked' && t.questions.length > 0)) && <QuestionCard task={t} />}
       <Callouts task={t} />
+      <PRTextCard task={t} handleRef={prText} />
       <Tracker task={t} selected={tab === 'log' ? params.get('step') : null} onOpenLog={(key) => openLog(key, null)} onOpenResult={() => setParams({ tab: 'result' })} />
       <p className="visually-hidden" role="status">
         {t.stage_label}

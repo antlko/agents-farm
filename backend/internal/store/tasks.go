@@ -26,14 +26,16 @@ type NewTask struct {
 	// project function id ('' = a normal task).
 	SuggestFacts bool
 	Action       string
+	// CommitAuthorID is the profile commits are made as (nil = the farm's own).
+	CommitAuthorID *int64
 }
 
 func (q Q) InsertTask(ctx context.Context, n NewTask, now time.Time) (Task, error) {
 	return one[Task](ctx, q.db, `INSERT INTO tasks (project_id, repository_id, created_by, title, description, done_when, base_branch,
-		worker_id, on_node_lost, time_limit_s, pipeline_name, pipeline, suggest_facts, action, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15) RETURNING `+cols[Task](),
+		worker_id, on_node_lost, time_limit_s, pipeline_name, pipeline, suggest_facts, action, commit_author_id, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$16,$15,$15) RETURNING `+cols[Task](),
 		n.ProjectID, n.RepositoryID, n.CreatedBy, n.Title, n.Description, n.DoneWhen, n.BaseBranch, n.WorkerID,
-		n.OnNodeLost, n.TimeLimitS, n.PipelineName, n.Pipeline, n.SuggestFacts, n.Action, now)
+		n.OnNodeLost, n.TimeLimitS, n.PipelineName, n.Pipeline, n.SuggestFacts, n.Action, now, n.CommitAuthorID)
 }
 
 func (q Q) InsertStep(ctx context.Context, s Step, now time.Time) (Step, error) {

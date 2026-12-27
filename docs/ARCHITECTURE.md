@@ -154,6 +154,17 @@ Seed at first start: pipelines `Default`, `Quick fix`, `Plan first` and `Researc
 ### Worker cache (migration `0014_worker_cache.sql`, protocol revision 8)
 `worker_cache(worker_id PK, report jsonb, reported_at)` holds the latest cache report of each worker; `cache_clears(id, worker_id, project_id, mirrors jsonb, steps jsonb, created_at)` holds the clears that the worker has not acknowledged yet. A clear is stored when the dashboard asks and removed only when a report of that worker names its id, so it survives a restart of the server and waits for an offline worker.
 
+### Commit authors and pull request text (migration `0016_commit_authors.sql`, no protocol change)
+`commit_authors(id, created_at, name, email, UNIQUE(name,email))`. `tasks` gains `commit_author_id` (FK, `ON DELETE SET NULL`: a deleted profile means the farm's own author), and `pr_title`, `pr_body`, `commit_message` (`''` = the server writes it; a task counts as edited when `pr_title` is not empty). `Q.SaveTask` never writes these columns, so a later save of the task cannot bring back an old value; `SetPRText` and `SetCommitAuthor` write them.
+
+Text rules (`internal/flow/prtext.go`, `internal/redact`):
+- **Title:** the title of the report file of the newest agent step that kept changes, else the task title; one line, at most 256 characters.
+- **Body:** `## Task` (task title unless the description starts with it, description, `Done when: ...`), then `## Summary` of the report when it has one, then `Created by Agent Farm (task #N).`. No Decisions, Checks, Not done, Details or other part of the report, and no link: `PUBLIC_URL` is an address. A project function puts only its title in the task part.
+- **Commit message:** title, an empty line, body. Body and commit message are clipped to 60000 characters (GitHub refuses 65536).
+- **Redaction:** `redact.Clean(text, Known)` returns the text with each match replaced by `[removed]` and the sorted kinds found (`secret`, `login`, `address`, `email`, `token`, `password`), never values. It is idempotent. `Known` comes from the hook `Flow.KnownFor` (set in `api.New`, `api/prknown.go`; nil in tests = patterns only): project secrets (decrypted), secrets and logins/hosts of the project's services and of the worker services it switched on, the repository token, the git account token and user name, and the host of `PUBLIC_URL`. A value that cannot be decrypted fails the call. Known secrets (at least 6 characters) are hidden in every form the log masker hides (`masker.TextWith`); logins and addresses are whole words of at least 3 characters, except generic ones (`postgres`, `root`, `localhost`, ...). Patterns: private keys, token shapes (`ghp_`, `github_pat_`, `glpat-`, `sk-`, `AKIA`, `xox?-`, JWT, `Bearer`), `password|token|secret|api_key` assignments (after `=` always; after `:` only a value with a digit or symbol), URLs with a user name or password, URLs whose host is an IP, has no dot or ends in `.local .lan .internal .home.arpa .test`, those host names, IPv4 (not `127.0.0.1`, `0.0.0.0`), IPv6, and email addresses (not `git@host`, not `pkg@v1.2.3`). Best effort.
+- **Use:** at claim (`dispatch/claim.go`, inside the transaction that locks the task) and in `ProcessOpenPR`: the stored edit, else the written text, both cleaned again. The branch name `farm/task-<id>-<slug>` is made from the cleaned title (`Flow.BranchFor`). The commit author is the chosen profile, else `COMMIT_AUTHOR_NAME` / `COMMIT_AUTHOR_EMAIL`.
+- **Editing:** allowed while the task is not `canceled` or `completed` and the `pull_request` step is `pending`, `queued` or `error` (a failed step, so Retry uses the edit). Check and write are one flow transaction that locks the task, like Approve and the claim. `SendBack` clears the text and keeps the author; Retry keeps both. A text with something redact would remove is refused (400, field names the kind, never the value).
+
 ### Services (migration `0015_services.sql`, protocol revision 9)
 A service is something an agent may use, owned by a project or by a worker (exactly one). Two types: `external` (already running; the farm only passes its address and login as variables) and `started` (the worker starts it next to the step, from a Compose text).
 
@@ -474,6 +485,20 @@ Event `llm_node` `{id}`. A worker profile whose pinned model is not in the serve
 
 A secret's `value` is always `""` in answers; `has_value` says one is saved. A saved secret is never shown again: a field that stops being secret needs its value typed again.
 
+### 6.4e Commit authors and pull request text (session, same origin rules)
+
+| Route | Meaning |
+|---|---|
+| `GET /api/commit-authors` | `{bot: {name, email}, authors: [{id, name, email}]}`; `bot` is `COMMIT_AUTHOR_NAME` / `COMMIT_AUTHOR_EMAIL` |
+| `POST /api/commit-authors` | `{name, email}`; 201 with the author. 400 `invalid` with `fields.name` (1 to 100 characters, at least one letter or digit, no control characters, no `<` `>`) or `fields.email` (basic shape, at most 254, no spaces or `<` `>`), or a duplicate |
+| `DELETE /api/commit-authors/{id}` | 204; tasks that used it have no author then |
+| `POST /api/tasks` | gains optional `commit_author_id` (unknown id: 400 `fields.commit_author_id`) |
+| `GET /api/tasks/{id}/pr-text` | `{title, body, commit_message, edited, editable, author_id, has_pull_request, removed: kinds}`. 404 when the pipeline has no `pull_request` step. `has_pull_request` is false for a plain git or local repository (only the commit message is used) |
+| `PUT /api/tasks/{id}/pr-text` | `{author_id: id\|null, text: null\|{title, body, commit_message}}`; `text` null changes the author only. `author_id` null or absent means the farm's own author (the call sets the author every time, it does not keep the old one). Title 1 to 256 characters on one line, body at most 60000, commit message 1 to 60000, no NUL. 400 with `fields.title`/`body`/`commit_message`/`author_id`; 409 `wrong_state` when not editable |
+| `DELETE /api/tasks/{id}/pr-text` | back to the written text; the author stays |
+
+The three text calls answer with the `PRText`. Each change writes a timeline line and a `task` event.
+
 ### 6.5 Live updates
 `GET /api/events` is SSE with a comment ping every 20 s. Events are hints; the client invalidates queries.
 - `task` `{"id":127}`; `worker` `{"id":3}`; `project` `{"id":1}`; `pipeline` `{"id":1}`
@@ -654,15 +679,15 @@ Tokens, spacing, copy and components: follow `docs/research/ui-mockup.md`. Light
 |---|---|
 | `/setup`, `/login` | The setup code hint shows the command `docker compose logs server` |
 | `/` | Control room as in the mock. Zero workers: "Connect your first worker", then create a project, then a task; each step checks itself off from real data |
-| `/tasks/new` | Mock, minus deferred controls. Repository is a single choice. The side panel uses `preview` |
-| `/tasks/:id` | Header with the server's `actions`; pipeline strip; tabs Diff (tests listed separately), Log (live, attempt picker), Details. Primary button named by effect; after approval "Creating PR in 8 s" + `Undo` |
+| `/tasks/new` | Mock, minus deferred controls. Repository is a single choice. The side panel uses `preview`. The select Commit author shows when the pipeline has a pull request step and a profile exists |
+| `/tasks/:id` | Header with the server's `actions`; pipeline strip; tabs Diff (tests listed separately), Log (live, attempt picker), Details. Primary button named by effect; after approval "Creating PR in 8 s" + `Undo` The card Pull request (title, description, commit message, author; save, reset) shows while the task waits for approval or its pull request step failed; Approve saves unsaved edits first |
 | `/projects`, `/projects/new`, `/projects/:id` | Settings: Repositories, Workers, Commands, Instructions, Secrets (+ access log), Limits |
 | `/workers/:id` | Slots, memory, disk, profiles, problems with fixes, running steps with "last output 9 s ago", Pause, Rename, Remove |
 | `/pipelines`, `/pipelines/:id` | Round 3: a numbered list of steps, the settings of the selected step beside it and the YAML as a third pane that can be hidden; errors at their fields |
 | `/projects/:id` (Overview), `/memory`, `/agents`, `/agents/:name`, `/skills`, `/settings` | Round 2: the project's tabs. Overview has "Needs you", the tasks and the project functions; Memory has suggestions, rules, facts, finished tasks and repository copies |
 | `/agents`, `/agents/:name`, `/agents/new`, `/agents/texts` | Components and helpers of the farm, as a form and as a file side by side; the shared texts |
 | `/pipelines/files`, `/alerts`, `/faq` | Round 3: the farm as files (download, compare, apply); every alert by worker; the FAQ, whose texts are `web-ui/src/faq/*.md` |
-| `/connections` | Git accounts (`/git-accounts` redirects here) |
+| `/connections` | Git accounts (`/git-accounts` redirects here) and Commit authors (add, delete) |
 
 - **Connect worker dialog:** requirements (Linux, macOS or Windows with WSL2; Docker; Tailscale); per-OS tabs; copy button; "Works once, expires in 59 min"; then live "Waiting for the worker..." until "build-server is connected", with a link to it. The Windows tab says to open Ubuntu in WSL2.
 - Claude and Codex columns: `Ready`, `Sign-in required`, `Limit reached, resets in 2 h`, `Not used`. Header note: "Agent sign-in".

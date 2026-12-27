@@ -1,0 +1,13 @@
+{
+  "title": "Add limits",
+  "body": "## Task\n\nAdd limits\n\nCreated by Agent Farm (task #7).",
+  "commit_message": "Add limits\n\n## Task\n\nAdd limits",
+  "edited": true,
+  "editable": true,
+  "author_id": 2,
+  "has_pull_request": true,
+  "removed": [
+    "address",
+    "email"
+  ]
+}

@@ -30,7 +30,7 @@ A server restart does not lose running work: at start it extends the lease of ev
 | `TRUST_FORWARDED_FOR` | `false` | `true` makes the client address for login limits the last `X-Forwarded-For` entry (the one your own reverse proxy appends). Leave it off unless a proxy you control is the only way in |
 | `LEASE_SECONDS` | `60` | A step whose worker is silent this long is treated as lost |
 | `UNDO_SECONDS` | `10` | Time after **Approve** or **Create PR** in which Undo works |
-| `COMMIT_AUTHOR_NAME`, `COMMIT_AUTHOR_EMAIL` | `Agent Farm`, `agent-farm@localhost` | Author of pushed commits |
+| `COMMIT_AUTHOR_NAME`, `COMMIT_AUTHOR_EMAIL` | `Agent Farm`, `agent-farm@localhost` | Author of pushed commits when a task has no chosen author (see Connections, Commit authors) |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `APP_TAG` | `latest` | Tag of the image |
 
@@ -173,6 +173,10 @@ What changes for you:
 - Project secrets in the Compose text (`${NAME}`) need a worker of revision 10, like the farm release that added them (no migration). A step whose services use a secret waits for such a worker ("Update this worker"); service steps without secrets still run on revision 9.
 - Services need nothing else on the worker than Docker. The images of started services are downloaded on first use and stay in Docker; remove them with `docker rmi` when you do not need them. A service takes memory on top of the slots of its step.
 - Services are not in the farm files and not in a backup of files: they are in the database, with their secrets encrypted by the `MASTER_KEY`.
+
+### Upgrading to the commit authors release (migration 0016)
+- **Order:** the server only. The migration adds a table and four columns and is quick; no protocol change, so workers need no update. It is forward-only: back up the database first.
+- Existing tasks keep the farm's own author and a written text. From now on the pull request text holds the task and the Summary of the report, not Decisions, checks or a link to the farm.
 
 ### Upgrading to the alerts release (migration 0013)
 - The server creates the table `read_alerts` (alerts marked as read). Nothing else to do; workers need no update. Going back means restoring the backup, as with every migration.

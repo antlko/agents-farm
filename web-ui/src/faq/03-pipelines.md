@@ -95,12 +95,36 @@ The step makes one commit from all kept changes of the task and pushes it to a n
 
 On GitHub and GitLab the farm then opens a pull request (GitLab calls it a merge request) into the branch the task started from. On other git servers it only pushes the branch.
 
-Title and text come from the report: Summary, Decisions, Checks run and Not done.
+The title and the text are written by the farm itself, from the task and the report of the agent (see [the text of a pull request](#pr-text)). The pull request is opened by the account that owns the access token. The commit gets the [author](#commit-authors) you choose.
 
 - A pipeline can have one pull request step, and an agent step has to stand before it.
 - Steps may follow it. What they change is not added to the pull request.
 - Without changes the step is skipped, and the task goes on.
 - **Without an approval before it, the branch is pushed without asking you.** The same is true for changes that an agent makes after your last approval. The editor and New task [warn you](#warnings) in both cases.
+
+## The text of a pull request {#pr-text}
+
+The server writes the title, the description and the commit message. No extra model is used. They are made like this:
+
+- **Title:** the title of the agent's report, or the title of the task when there is no report file.
+- **Description:** the task (its title, text and "Done when"), the **Summary** of the report, and a line that says the farm made it. Decisions, checks, the rest of the report and the address of the farm are not included.
+- **Commit message:** the title, an empty line and the description.
+
+Before the text is used, the farm takes out what must not be public: the values of the project's secrets and services, access tokens and passwords, private keys, logins, private addresses and IP addresses, and email addresses. They are replaced by `[removed]`. This is best effort, not a guarantee. Read the text.
+
+While the task waits for approval, the card **Pull request** on the page of the task shows the text. You can change it and press **Save**, or press **Approve**, which saves it first. A text that holds something the farm would remove is refused, and the message names the kind (for example "email"), never the value. **Reset** brings the written text back.
+
+You can change the text until the pull request step starts. If that step failed, you can change it before **Retry**. **Send back** drops your text, because the changes will be made again; the chosen author stays.
+
+A pipeline without an approval before the pull request step gives you no chance to change the text. For a plain git repository there is no pull request, so the card shows only the commit message and the author.
+
+## Commit authors {#commit-authors}
+
+Without a choice, commits are made as the farm's own author (`COMMIT_AUTHOR_NAME` and `COMMIT_AUTHOR_EMAIL` in the server settings). On **Connections**, under **Commit authors**, you can add names and emails, for example your own. The email is public in the git history of the repository. On GitHub you can use your noreply address, which you find in your email settings.
+
+On **New task** the select **Commit author** shows when the pipeline has a pull request step and there is at least one author. You can change it on the card **Pull request** until the step starts. Deleting an author does not change commits that were pushed; tasks that used it go back to the farm's own author.
+
+This is only the author of the commit. The pull request itself is opened under the account that owns the access token, so on GitHub it shows that account as its creator.
 
 ## Going back {#loops}
 

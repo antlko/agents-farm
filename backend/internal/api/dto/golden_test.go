@@ -131,7 +131,7 @@ func TestGoldenOverviewAndTasks(t *testing.T) {
 		EarlierReports: []dto.Report{{Title: "What we have", Body: "## Summary\nRead.", Details: "", Source: "file", StepKey: "research", Attempt: 1, At: t0}},
 	})
 	golden(t, "create_task_request", dto.CreateTaskRequest{ProjectID: 1, RepositoryID: 5, BaseBranch: "main", Description: "Add limits", DoneWhen: "",
-		PipelineName: "Default", Pipeline: spec(), WorkerID: ptr(int64(3)), OnNodeLost: "ask", TimeLimitS: 7200, SuggestFacts: ptr(false)})
+		PipelineName: "Default", Pipeline: spec(), WorkerID: ptr(int64(3)), OnNodeLost: "ask", TimeLimitS: 7200, SuggestFacts: ptr(false), CommitAuthorID: ptr(int64(2))})
 	golden(t, "create_task_request_default_facts", dto.CreateTaskRequest{ProjectID: 1, RepositoryID: 5, BaseBranch: "main", Description: "Add limits",
 		PipelineName: "Default", Pipeline: spec(), OnNodeLost: "ask", TimeLimitS: 7200})
 	golden(t, "preview_request", dto.PreviewRequest{ProjectID: 1, RepositoryID: 5, Pipeline: spec(), WorkerID: ptr(int64(3))})
@@ -229,6 +229,15 @@ func TestGoldenWorkersAndEvents(t *testing.T) {
 	golden(t, "worker_outdated", dto.Worker{ID: 5, Name: "round1-vm", Status: "idle", StatusText: "Ready for a task", SlotsTotal: 2, OS: "linux", Arch: "arm64", NodeVersion: "0.2.0",
 		Capabilities: []string{"docker"}, Profiles: []dto.ProfileInfo{}, Problems: []dto.Problem{}, Running: []dto.RunningStep{}, Instructions: []dto.WorkerInstruction{},
 		Outdated: true, OutdatedText: "An update is available. Until then this worker does not run steps with special file rights, such as Research.", UpdateCommand: "curl -fsSL https://farm.example.ts.net/install.sh | sh"})
+	golden(t, "commit_authors", dto.CommitAuthors{Bot: dto.CommitAuthorBot{Name: "Agent Farm", Email: "agent-farm@example.com"},
+		Authors: []dto.CommitAuthor{{ID: 2, Name: "Ann Example", Email: "ann@example.com"}}})
+	golden(t, "commit_authors_empty", dto.CommitAuthors{Bot: dto.CommitAuthorBot{Name: "Agent Farm", Email: "agent-farm@example.com"}, Authors: []dto.CommitAuthor{}})
+	golden(t, "commit_author_create", dto.CommitAuthorCreate{Name: "Ann Example", Email: "ann@example.com"})
+	golden(t, "pr_text", dto.PRText{Title: "Add limits", Body: "## Task\n\nAdd limits\n\nCreated by Agent Farm (task #7).", CommitMessage: "Add limits\n\n## Task\n\nAdd limits",
+		Edited: true, Editable: true, AuthorID: ptr(int64(2)), HasPullRequest: true, Removed: []string{"address", "email"}})
+	golden(t, "pr_text_generated", dto.PRText{Title: "Add limits", Body: "", CommitMessage: "Add limits", Edited: false, Editable: false, AuthorID: nil, HasPullRequest: false, Removed: []string{}})
+	golden(t, "pr_text_update", dto.PRTextUpdate{AuthorID: ptr(int64(2)), Text: &dto.PRTextEdit{Title: "Add limits", Body: "Body", CommitMessage: "Add limits\n\nBody"}})
+	golden(t, "pr_text_update_author_only", dto.PRTextUpdate{AuthorID: nil, Text: nil})
 	golden(t, "git_account", dto.GitAccount{ID: 2, Provider: "gitlab", BaseURL: "https://gitlab.example.com", Name: "work gitlab", Username: "ann",
 		CheckedAt: &t0, CheckError: "", Repositories: 3})
 	golden(t, "git_account_error", dto.GitAccount{ID: 3, Provider: "github", BaseURL: "https://github.com", Name: "personal", Username: "ann",
