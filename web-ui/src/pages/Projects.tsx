@@ -166,7 +166,7 @@ export function NewProjectPage() {
         secrets: secrets.filter((s) => s.name && s.value).map((s) => ({ name: s.name, value: s.value })),
         worker_ids: v.all_workers ? [] : v.worker_ids,
       },
-      { onSuccess: (p) => nav(`/tasks/new?project=${p.id}`) },
+      { onSuccess: (p) => nav(`/projects/${p.id}`) },
     )
   }
 

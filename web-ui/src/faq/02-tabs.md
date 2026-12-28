@@ -14,7 +14,7 @@ The page updates by itself.
 
 ## Projects {#tab-projects}
 
-Every task belongs to one project. Memory, skills, secrets and repositories of a project are never used in another one. Workers, pipelines, agents and shared texts belong to the whole farm.
+Every task belongs to one project. Memory, skills, secrets and repositories of a project are never used in another one. Workers, pipelines, agents and shared texts belong to the whole farm. When you create a project, its Overview opens.
 
 | Tab | What is there | What it changes |
 |---|---|---|

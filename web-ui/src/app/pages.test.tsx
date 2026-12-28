@@ -73,7 +73,7 @@ describe('Projects', () => {
     renderApp('/projects', { seed: 'empty' })
     expect(await screen.findByText('No projects yet')).toBeInTheDocument()
   })
-  it('creates a project: needs a name and a repository, checks access, then opens New task', async () => {
+  it('creates a project: needs a name and a repository, checks access, then opens the page of the project', async () => {
     const user = userEvent.setup()
     const { server } = renderApp('/projects/new', { seed: 'empty' })
     const create = await screen.findByRole('button', { name: 'Create project' })
@@ -94,7 +94,9 @@ describe('Projects', () => {
     expect(screen.getByRole('link', { name: 'fine-grained token' })).toHaveAttribute('href', expect.stringContaining('github.com'))
     await user.click(screen.getByRole('button', { name: 'Create project' }))
     await waitFor(() => expect(server.projects.some((p) => p.name === 'shop')).toBe(true))
-    expect(await screen.findByLabelText('What should be done, and why?')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'shop' })).toBeInTheDocument()
+    expect(within(screen.getByRole('navigation', { name: 'Project' })).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByLabelText('What should be done, and why?')).not.toBeInTheDocument()
   })
   it('explains the setup script behind its "?", and warns as soon as it gets a secret', async () => {
     const user = userEvent.setup()
