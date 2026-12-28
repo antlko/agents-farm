@@ -1,6 +1,7 @@
 # build output
 /bin/
 /dist/
+/backend/cmd/farm-llm/*.syso
 web-ui/node_modules/
 web-ui/dist/
 web-ui/*.tsbuildinfo

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"agent-farm/internal/api/dto"
+	"agent-farm/internal/llmnode"
 	"agent-farm/internal/protocol"
 	"agent-farm/internal/store"
 )
@@ -556,14 +557,18 @@ func TestLLMInstallScriptAndDownload(t *testing.T) {
 			t.Errorf("install-llm.ps1 has no %q", must)
 		}
 	}
-	// farm-llm setup owns the shortcut and the start; the script passes the flag on
-	for _, must := range []string{"--no-autostart", "run.lock"} {
+	// the script makes the shortcut and starts the node; farm-llm starts no program (it
+	// only removes the shortcut, so the folder and the name must be the ones it knows)
+	for _, must := range []string{"--no-autostart", "'--no-start'", "run.lock", `Microsoft\Windows\Start Menu\Programs\Startup`, "'" + llmnode.ShortcutName + "'", "'" + llmnode.LegacyShortcutName + "'"} {
 		if !strings.Contains(script, must) {
 			t.Errorf("install-llm.ps1 has no %q", must)
 		}
 	}
-	if strings.Contains(script, "CreateShortcut") {
-		t.Errorf("the installer must not make a second Startup shortcut")
+	if n := strings.Count(script, "CreateShortcut"); n != 1 {
+		t.Errorf("the installer makes one Startup shortcut, not %d", n)
+	}
+	if n := strings.Count(script, "Start-Process -FilePath"); n != 1 {
+		t.Errorf("the installer starts the node in one place, not %d", n)
 	}
 	if strings.Contains(script, "RunAsAdministrator") || strings.Contains(script, "Register-ScheduledTask") {
 		t.Errorf("the LLM installer must not need administrator rights")

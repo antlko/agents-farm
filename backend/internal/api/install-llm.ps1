@@ -7,9 +7,8 @@
 # memory this PC uses and which models your local model server has (Strata,
 # Ollama, LM Studio, llama.cpp, vLLM, Basalt or another OpenAI-compatible
 # one), and, for Strata and Ollama, loads the model you choose in the dashboard. It takes no tasks. This script downloads it,
-# checks its SHA-256 sum, stops a running copy and connects it to the farm.
-# farm-llm itself then adds the minimized shortcut to your Startup folder and
-# starts the node. Run this script again with no token to update the program: the
+# checks its SHA-256 sum, stops a running copy, connects it to the farm, adds a
+# minimized shortcut to your Startup folder and starts the node. Run this script again with no token to update the program: the
 # connection is kept and the node is started again.
 #
 #   -Name NAME       the name shown in the dashboard (default: this computer's name)
@@ -34,7 +33,19 @@ function Install-FarmLLM {
     $file = 'farm-llm-windows-amd64.exe'
     $dir = Join-Path $env:LOCALAPPDATA 'FarmLLM'
     $exe = Join-Path $dir 'farm-llm.exe'
-    $lock = Join-Path $dir 'run.lock'
+    # The data (connection, key, lock) is in the same folder, or in FARM_LLM_HOME. The
+    # shortcut and the start below run the same thing: a data folder of your own goes
+    # into the arguments, because a sign-in may not have the variable.
+    $data = $dir
+    $runArgs = 'run'
+    if ($env:FARM_LLM_HOME) {
+        $data = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($env:FARM_LLM_HOME)
+        $env:FARM_LLM_HOME = $data # farm-llm would read a relative path from another folder
+        $quoted = $data
+        if ($quoted.EndsWith('\')) { $quoted += '\' } # else the backslash would escape the quote
+        $runArgs = 'run --home "' + $quoted + '"'
+    }
+    $lock = Join-Path $data 'run.lock'
     # Windows PowerShell 5.1 draws a progress bar that makes downloads very slow
     $ProgressPreference = 'SilentlyContinue'
 
@@ -98,41 +109,58 @@ function Install-FarmLLM {
         Remove-Item -LiteralPath $tmpExe, $tmpSums -Force -ErrorAction SilentlyContinue
     }
 
-    # 4. Connect to the farm and start. farm-llm setup owns the Startup shortcut
-    # and starts the node; this script only passes the options on.
+    # 4. Connect to the farm. This script, not farm-llm, makes the Startup shortcut
+    # and starts the node: a program that does that by itself alarms antivirus programs.
     Step 'Connecting'
     if ($Token) {
-        $setup = @('setup', '--server', $farm, '--token', $Token)
+        $setup = @('setup', '--no-start', '--server', $farm, '--token', $Token)
         if ($ModelApp) { $setup += @('--model-app', $ModelApp) }
         if ($ModelPort -gt 0) { $setup += @('--model-port', "$ModelPort") }
         if ($Name) { $setup += @('--name', $Name) }
         if ($NoAutostart) { $setup += '--no-autostart' }
         & $exe @setup
         if ($LASTEXITCODE -ne 0) { throw "farm-llm setup failed (exit code $LASTEXITCODE). The lines above say why. If they say the token is still good, run the same command again; a token lasts one hour." }
+        if ($NoAutostart) {
+            Say 'No autostart (-NoAutostart).'
+        } else {
+            Step 'Autostart'
+            try {
+                if (-not $env:APPDATA) { throw 'APPDATA is not set.' }
+                # the same folder and name as in farm-llm, whose uninstall removes it
+                $startup = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup'
+                New-Item -ItemType Directory -Force -Path $startup | Out-Null
+                $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $startup 'Agent Farm LLM node.lnk'))
+                $lnk.TargetPath = $exe
+                $lnk.Arguments = $runArgs
+                $lnk.WorkingDirectory = $dir
+                $lnk.WindowStyle = 7 # minimized
+                $lnk.Description = 'Agent Farm LLM node'
+                $lnk.Save()
+                # a shortcut of an earlier version of this script would start a second copy
+                Remove-Item -LiteralPath (Join-Path $startup 'Farm LLM.lnk') -Force -ErrorAction SilentlyContinue
+                Say 'It starts minimized when you sign in.'
+            } catch {
+                Say "Could not make the Startup shortcut: $($_.Exception.Message)"
+                Say "Start it yourself after sign-in: & '$exe' run"
+            }
+        }
     } else {
         $legacy = Join-Path ([Environment]::GetFolderPath('Startup')) 'Farm LLM.lnk'
         # a shortcut of an earlier version of this script would start a second copy
         Remove-Item -LiteralPath $legacy -Force -ErrorAction SilentlyContinue
-        if (-not ((Test-Path -LiteralPath (Join-Path $dir 'config.json')) -and (Test-Path -LiteralPath (Join-Path $dir 'node.key')))) {
+        if (-not ((Test-Path -LiteralPath (Join-Path $data 'config.json')) -and (Test-Path -LiteralPath (Join-Path $data 'node.key')))) {
             throw 'This machine is not connected to the farm yet. Run this again with -Token lreg_... (create one in the dashboard: Connect a machine, Only a model).'
         }
         Say 'No token given: the program was updated and keeps its connection.'
-        Step 'Starting'
-        Start-Process -FilePath $exe -ArgumentList 'run' -WorkingDirectory $dir -WindowStyle Minimized
     }
 
-    # 5. Make sure it runs (setup starts it; if that did not work, start it here)
-    Step 'Checking that it runs'
-    $up = $false
-    for ($try = 1; $try -le 10 -and -not $up; $try++) {
-        if (@(Get-FarmLLM).Count -gt 0) { $up = $true } else { Start-Sleep -Seconds 1 }
-    }
-    if (-not $up) {
-        Say 'It is not running yet; starting it.'
-        Start-Process -FilePath $exe -ArgumentList 'run' -WorkingDirectory $dir -WindowStyle Minimized
-        Start-Sleep -Seconds 2
-        if (@(Get-FarmLLM).Count -eq 0) { throw "farm-llm did not stay running. Run it in this window to see why: & '$exe' run" }
-    }
+    # 5. Start it and make sure it stays up
+    Step 'Starting'
+    Start-Process -FilePath $exe -ArgumentList $runArgs -WorkingDirectory $dir -WindowStyle Minimized
+    # an antivirus may hold a new program for some seconds before it runs
+    for ($try = 1; $try -le 10 -and @(Get-FarmLLM).Count -eq 0; $try++) { Start-Sleep -Seconds 1 }
+    Start-Sleep -Seconds 2
+    if (@(Get-FarmLLM).Count -eq 0) { throw "farm-llm did not stay running. Run it in this window to see why: & '$exe' run" }
     Step 'Done'
     Say 'The program runs in a minimized window. It shows up in the dashboard within a few seconds.'
     Say "Check it with: & '$exe' check"

@@ -28,7 +28,7 @@ func (c *cliRig) exec(args ...string) int {
 	c.errb.Reset()
 	env := Env{
 		Getenv: func(string) string { return "" }, Stdin: strings.NewReader(c.stdin), Stdout: &c.out, Stderr: &c.errb,
-		Exe: func() (string, error) { return filepath.Join(c.home, "farm-llm.exe"), nil }, Now: time.Now,
+		Now:      time.Now,
 		Hostname: func() (string, error) { return "gaming-pc", nil }, Autostart: false,
 		NewContext: func() (context.Context, context.CancelFunc) {
 			return context.WithTimeout(context.Background(), 20*time.Second)
@@ -196,13 +196,7 @@ func TestVersionHelpAndUnknown(t *testing.T) {
 	}
 }
 
-func TestRunArgsAndStartupFolder(t *testing.T) {
-	if got := RunArgs(`C:\x`, true); got != "run" {
-		t.Error(got)
-	}
-	if got := RunArgs(`D:\my data\farm`, false); got != `run --home "D:\my data\farm"` {
-		t.Error(got)
-	}
+func TestStartupFolderAndShortcuts(t *testing.T) {
 	got := StartupFolder(func(k string) string {
 		if k == "APPDATA" {
 			return "base"
@@ -215,11 +209,53 @@ func TestRunArgsAndStartupFolder(t *testing.T) {
 	if StartupFolder(func(string) string { return "" }) != "" {
 		t.Error("no APPDATA, no folder")
 	}
-	// the scripts take every path from the environment, never from their text
-	for _, s := range []string{shortcutScript, startScript} {
-		if strings.Contains(s, `C:\`) || !strings.Contains(s, "$env:FARM_LLM_") {
-			t.Errorf("script: %s", s)
+	dir := t.TempDir()
+	for _, n := range []string{ShortcutName, LegacyShortcutName, "Other.lnk"} {
+		if err := os.WriteFile(filepath.Join(dir, n), nil, 0o600); err != nil {
+			t.Fatal(err)
 		}
+	}
+	for range 2 { // the second time there is nothing to remove
+		if err := RemoveShortcuts(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	left, _ := os.ReadDir(dir)
+	if len(left) != 1 || left[0].Name() != "Other.lnk" {
+		t.Errorf("only the farm's own shortcuts go: %v", left)
+	}
+}
+
+// An unsigned program that starts PowerShell is what antivirus programs react to:
+// the installer makes the shortcut and starts the node, the program starts nothing.
+func TestTheProgramStartsNoOtherProgram(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil || len(files) == 0 {
+		t.Fatal(files, err)
+	}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, bad := range []string{`"os/exec"`, "StartProcess", "powershell"} {
+			if strings.Contains(string(b), bad) {
+				t.Errorf("%s has %s", f, bad)
+			}
+		}
+	}
+}
+
+func TestSetupLeavesTheStartToTheInstaller(t *testing.T) {
+	c := newCLI(t)
+	if c.setup("--no-start") != 0 || strings.Contains(c.out.String(), "farm-llm run") {
+		t.Errorf("with --no-start the installer starts it: %s%s", c.out.String(), c.errb.String())
+	}
+	if c.setup() != 0 || !strings.Contains(c.out.String(), "Start it with: farm-llm run") {
+		t.Errorf("by hand it says how to start: %s%s", c.out.String(), c.errb.String())
 	}
 }
 

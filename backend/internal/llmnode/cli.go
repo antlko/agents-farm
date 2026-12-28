@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -33,16 +32,15 @@ type Env struct {
 	Stdin      io.Reader
 	Stdout     io.Writer
 	Stderr     io.Writer
-	Exe        func() (string, error)
 	Now        func() time.Time
 	Hostname   func() (string, error)
-	Autostart  bool // false: never touch the Startup folder or start a process (tests)
+	Autostart  bool // false: never touch the Startup folder or the console (tests)
 	NewContext func() (context.Context, context.CancelFunc)
 }
 
 // DefaultEnv is the real machine.
 func DefaultEnv(stdout, stderr io.Writer) Env {
-	return Env{Getenv: os.Getenv, Stdin: os.Stdin, Stdout: stdout, Stderr: stderr, Exe: os.Executable, Now: time.Now,
+	return Env{Getenv: os.Getenv, Stdin: os.Stdin, Stdout: stdout, Stderr: stderr, Now: time.Now,
 		Hostname: os.Hostname, Autostart: true,
 		NewContext: func() (context.Context, context.CancelFunc) {
 			return signal.NotifyContext(context.Background(), os.Interrupt)
@@ -58,7 +56,7 @@ Usage:
   farm-llm setup --server URL --token TOKEN   connect this machine (token from the dashboard)
                  [--model-app strata|ollama|openai] [--model-port N]
                                                without them setup looks for the server itself
-  farm-llm run                                report to the farm (on Windows setup starts it for you)
+  farm-llm run                                report to the farm (on Windows the installer starts it for you)
   farm-llm check                              test the model server, the farm and sharing, change nothing
   farm-llm status                             show what this node is doing
   farm-llm uninstall                          remove the Windows autostart shortcut and the saved key
@@ -122,18 +120,9 @@ func (a *app) flags(name string) (*flag.FlagSet, *string) {
 	return fs, home
 }
 
-func (a *app) paths(flagHome string) (Paths, bool, error) {
+func (a *app) paths(flagHome string) (Paths, error) {
 	h, err := ResolveHome(flagHome, a.env.Getenv)
-	if err != nil {
-		return Paths{}, false, err
-	}
-	def, _ := ResolveHome("", func(k string) string {
-		if k == HomeEnv {
-			return ""
-		}
-		return a.env.Getenv(k)
-	})
-	return Paths{Home: h}, h == def, nil
+	return Paths{Home: h}, err
 }
 
 func (a *app) printf(f string, args ...any) { fmt.Fprintf(a.env.Stdout, f, args...) }
@@ -154,8 +143,8 @@ func (a *app) setup(args []string) error {
 	modelPort := fs.Int("model-port", 0, "port of the model server on this machine; default: found by looking")
 	sharePort := fs.Int("share-port", 0, "port other machines use to reach the model server (default: the model port plus one for Strata, else the model port)")
 	shareURL := fs.String("share-url", "", "address other machines use for sharing, when it cannot be found by itself")
-	noAuto := fs.Bool("no-autostart", false, "do not start at sign-in")
-	noStart := fs.Bool("no-start", false, "do not start it now")
+	noAuto := fs.Bool("no-autostart", false, "remove the Windows Startup shortcut, if there is one (the installer makes it)")
+	noStart := fs.Bool("no-start", false, "do not say how to start it (the installer starts it)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -190,7 +179,7 @@ func (a *app) setup(args []string) error {
 			return usageError("--share-url: " + err.Error() + ".")
 		}
 	}
-	p, def, err := a.paths(*home)
+	p, err := a.paths(*home)
 	if err != nil {
 		return err
 	}
@@ -209,7 +198,7 @@ func (a *app) setup(args []string) error {
 	defer cancel()
 	// the model server is looked for BEFORE the farm is asked: a token works once,
 	// so a failure here must not use it up
-	a.printf("[1/4] Looking for the model server\n")
+	a.printf("[1/2] Looking for the model server\n")
 	app, mport, err := resolveHost(ctx, *modelApp, *modelPort)
 	if err != nil {
 		return err
@@ -223,7 +212,7 @@ func (a *app) setup(args []string) error {
 	if spt == 0 {
 		spt = shareDefault(app, mport)
 	}
-	a.printf("[2/4] Registering with %s\n", base)
+	a.printf("[2/2] Registering with %s\n", base)
 	resp, err := NewFarm(base, "", a.version).Register(ctx, protocol.LLMRegisterRequest{
 		Token: *token, Name: nm, OS: runtime.GOOS, Arch: runtime.GOARCH, Version: a.version})
 	if err != nil {
@@ -239,43 +228,13 @@ func (a *app) setup(args []string) error {
 		return fmt.Errorf("the farm accepted this machine, but the old %s could not be removed: %v. Delete it and run farm-llm run", p.State(), err)
 	}
 	a.printf("      registered as %q (the key is saved in %s)\n", resp.Name, p.Home)
-	exe, exeErr := a.env.Exe()
-	lnk := ""
-	if sf := StartupFolder(a.env.Getenv); sf != "" {
-		lnk = filepath.Join(sf, ShortcutName)
-	}
-	args2 := RunArgs(p.Home, def)
-	a.printf("[3/4] Autostart\n")
-	switch {
-	case *noAuto:
-		a.printf("      skipped (--no-autostart)\n")
-		if lnk != "" && a.env.Autostart && runtime.GOOS == "windows" {
-			if err := removeShortcuts(lnk); err != nil {
-				a.printf("      could not remove the old Startup shortcut: %v\n", err)
-			}
-		}
-	case !a.env.Autostart || runtime.GOOS != "windows":
-		a.printf("      none on this system: after a restart, start it with: farm-llm run\n")
-	case exeErr != nil || lnk == "":
-		a.printf("      skipped: cannot find the program or the Startup folder\n")
-	default:
-		if err := InstallShortcut(lnk, exe, args2); err != nil {
-			a.printf("      could not make the Startup shortcut: %v\n      Start it yourself after sign-in: farm-llm run\n", err)
-		} else {
-			_ = RemoveShortcut(filepath.Join(filepath.Dir(lnk), LegacyShortcutName)) // else two copies start
-			a.printf("      it starts minimized when you sign in (remove with: farm-llm uninstall)\n")
+	if sf := StartupFolder(a.env.Getenv); *noAuto && sf != "" && a.env.Autostart {
+		if err := RemoveShortcuts(sf); err != nil {
+			a.printf("      could not remove the old Startup shortcut: %v\n", err)
 		}
 	}
-	a.printf("[4/4] Start\n")
-	switch {
-	case *noStart || !a.env.Autostart || runtime.GOOS != "windows" || exeErr != nil || lnk == "":
-		a.printf("      Run it now in this window: farm-llm run\n")
-	default:
-		if err := StartNow(lnk, exe, args2); err != nil {
-			a.printf("      could not start it: %v\n      Run it now in this window: farm-llm run\n", err)
-		} else {
-			a.printf("      started in a minimized window\n")
-		}
+	if !*noStart {
+		a.printf("Start it with: farm-llm run\n")
 	}
 	a.printf("Done. Check it with: farm-llm check\n")
 	return nil
@@ -302,15 +261,6 @@ func registerError(err error, base string) error {
 		return errors.New(ae.Error())
 	}
 	return fmt.Errorf("cannot reach the farm at %s: %v", base, err)
-}
-
-// removeShortcuts deletes the Startup shortcut and the one an early installer
-// script made under another name.
-func removeShortcuts(lnk string) error {
-	if err := RemoveShortcut(lnk); err != nil {
-		return err
-	}
-	return RemoveShortcut(filepath.Join(filepath.Dir(lnk), LegacyShortcutName))
 }
 
 func capitalize(s string) string {
@@ -375,7 +325,7 @@ func (a *app) run(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	p, _, err := a.paths(*home)
+	p, err := a.paths(*home)
 	if err != nil {
 		return err
 	}
@@ -415,7 +365,7 @@ func (a *app) check(args []string) error {
 	if err := checkApp(*app); err != nil {
 		return err
 	}
-	p, _, err := a.paths(*home)
+	p, err := a.paths(*home)
 	if err != nil {
 		return err
 	}
@@ -561,7 +511,7 @@ func (a *app) status(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	p, _, err := a.paths(*home)
+	p, err := a.paths(*home)
 	if err != nil {
 		return err
 	}
@@ -593,19 +543,16 @@ func (a *app) uninstall(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	p, _, err := a.paths(*home)
+	p, err := a.paths(*home)
 	if err != nil {
 		return err
 	}
 	if p.Running(a.env.Now()) {
 		return errors.New("farm-llm is running. Close its window first")
 	}
-	lnk := ""
-	if sf := StartupFolder(a.env.Getenv); sf != "" {
-		lnk = filepath.Join(sf, ShortcutName)
-	}
+	startup := StartupFolder(a.env.Getenv)
 	a.printf("This removes the saved key and settings in %s", p.Home)
-	if lnk != "" {
+	if startup != "" {
 		a.printf(" and the Startup shortcut")
 	}
 	a.printf(".\n")
@@ -617,8 +564,8 @@ func (a *app) uninstall(args []string) error {
 			return nil
 		}
 	}
-	if lnk != "" && a.env.Autostart {
-		if err := removeShortcuts(lnk); err != nil {
+	if startup != "" && a.env.Autostart {
+		if err := RemoveShortcuts(startup); err != nil {
 			return err
 		}
 	}

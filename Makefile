@@ -5,6 +5,8 @@ SHELL := /bin/bash
 VERSION  ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS  := -s -w -X main.version=$(VERSION)
 GOENV    := CGO_ENABLED=0
+# name, version and publisher of farm-llm.exe; made for the build and removed after it
+LLM_SYSO := cmd/farm-llm/rsrc_windows_amd64.syso
 NODE_TARGETS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
 DEV_PG_PORT ?= 55432
 
@@ -45,7 +47,8 @@ node-dist: ## Cross-compile farm-node and farm-llm (Linux/macOS, amd64 and arm64
 	    -o ../dist/downloads/farm-llm-$$os-$$arch ./cmd/farm-llm); \
 	done
 	@echo "farm-llm-windows-amd64.exe"
-	cd backend && GOOS=windows GOARCH=amd64 $(GOENV) go build -trimpath -ldflags "$(LDFLAGS)" -o ../dist/downloads/farm-llm-windows-amd64.exe ./cmd/farm-llm
+	@cd backend && trap 'rm -f $(LLM_SYSO)' EXIT && go run ./internal/winres/gen -version "$(VERSION)" -o $(LLM_SYSO) && \
+	  GOOS=windows GOARCH=amd64 $(GOENV) go build -trimpath -ldflags "$(LDFLAGS)" -o ../dist/downloads/farm-llm-windows-amd64.exe ./cmd/farm-llm
 	cd dist/downloads && shasum -a 256 farm-node-* farm-llm-* > SHA256SUMS
 
 ##@ Check

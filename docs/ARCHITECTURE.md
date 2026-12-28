@@ -706,6 +706,7 @@ backend/internal/{config,store,auth,crypt,api,nodeapi,flow,dispatch,prompt,event
 backend/internal/{catalog,agents,actions}/   model list, built-in components and helpers, project functions
 backend/internal/{texts,farmfiles,gitlab}/   shared texts; the farm as files (round 3); GitLab client
 backend/internal/{llmapi,llmnode}/   LLM node: server side (/api/llm/*), the Windows program (farm-llm)
+backend/internal/winres/      version resource (name, version, publisher) of farm-llm.exe, made at build time
 backend/internal/node/{cli,config,state,client,runner,container,gitx,harness,doctor,service,masker}/     worker
 web-ui/src/{api,app,pages,components,ui,styles,lib,help,faq,mock}/
 deploy/  scripts/  test/e2e/  docs/  Dockerfile  docker-compose.yml  Makefile  .env.example  README.md

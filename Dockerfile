@@ -18,7 +18,8 @@ COPY --from=web /web/dist ./internal/webui/dist
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
       -ldflags="-s -w -X main.version=${VERSION}" -o /server ./cmd/server
 # The worker binaries the farm serves at /dl/ (always built for the four targets), and
-# the model machine program (farm-llm) for the same four targets and for Windows (farm-llm.exe).
+# the model machine program (farm-llm) for the same four targets and for Windows (farm-llm.exe,
+# with its name, version and publisher in it).
 RUN set -e; mkdir /downloads; \
     for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do \
       os=${t%/*}; arch=${t#*/}; \
@@ -27,6 +28,7 @@ RUN set -e; mkdir /downloads; \
       CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
         -ldflags="-s -w -X main.version=${VERSION}" -o /downloads/farm-llm-$os-$arch ./cmd/farm-llm; \
     done; \
+    go run ./internal/winres/gen -version "$VERSION" -o cmd/farm-llm/rsrc_windows_amd64.syso; \
     CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath \
       -ldflags="-s -w -X main.version=${VERSION}" -o /downloads/farm-llm-windows-amd64.exe ./cmd/farm-llm; \
     cd /downloads && sha256sum farm-node-* farm-llm-* > SHA256SUMS
