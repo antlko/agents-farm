@@ -348,8 +348,8 @@ func TestSetupInteractiveReadsTTYNotStdin(t *testing.T) {
 	fake := nodetest.New()
 	defer fake.Close()
 	h.env.Stdin = strings.NewReader("stdin must never be read\n") // the curl | sh pipe
-	// answers: server, token, agents, sign in claude now?, install service?
-	h.ask(fake.URL, "reg_good", "claude", "n", "n")
+	// answers: server, token, agents, browser?, sign in claude now?, install service?
+	h.ask(fake.URL, "reg_good", "claude", "n", "n", "n")
 	code := h.run("setup", "--runner-image", "my-small-image:1")
 	if code != 0 {
 		t.Fatalf("exit %d\n%s\n%s\ntty:\n%s", code, h.out, h.errb, h.tty.out.String())

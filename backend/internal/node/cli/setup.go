@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -52,11 +53,14 @@ Run it again with a new token to reconnect after the worker was removed in the d
 Questions are asked on the terminal (/dev/tty), so "curl ... | sh" works. For no questions at all
 use --yes with the flags below; then agents are not signed in (do that later with: farm-node login).
 
-Agents: claude, codex, or NAME=/absolute/path/to/script for the script harness (used in tests),
-for example --agents claude,demo=/home/me/agent.sh
+Agents: claude, codex, opencode, or NAME=/absolute/path/to/script for the script harness (used in tests).
+Separate several with commas: --agents claude,opencode. Run it again to add one later (--agents codex);
+the agents that are there stay. opencode runs on your own model server: setup asks for its address, or
+give it with --local-url (the profile is then named opencode). Steps on a model machine need no address.
 
-Browser: tests that look at a web page need Chromium. It is off until you ask for it with --browser,
-which builds one more image on top of the runner image (about 1.1 GB, once). --no-browser turns it off.
+Browser: agents need Chromium to look at a web page and take screenshots. The first setup asks whether to
+add it (one more image on top of the runner image, about 1.1 GB, once). With --yes it is off until you
+ask for it with --browser. --no-browser turns it off.
 
 Local model: --local-url adds an agent profile that runs on a model served on a URL by any local model server (Ollama, LM Studio, llama.cpp, vLLM, Strata, ...).
 The URL is the one a container sees: http://host.docker.internal:PORT for a model on this machine
@@ -68,6 +72,7 @@ Code sends a large system prompt, so use 64K or more). If the server wants a key
 It works on a worker that is already connected, without a token; other agents stay.`,
 		Example: `  farm-node setup --server https://farm.example.ts.net --token reg_abc123
   farm-node setup --slots 1 --agents claude,codex
+  farm-node setup --agents opencode --local-url http://host.docker.internal:11434
   farm-node setup --browser
   farm-node setup --local-url http://host.docker.internal:8080 --local-harness opencode
   farm-node setup --yes --no-service --server http://127.0.0.1:8080 --token reg_abc123 \
@@ -82,7 +87,7 @@ It works on a worker that is already connected, without a token; other agents st
 	f.StringVar(&o.token, "token", "", "one-time registration token (reg_...) from the dashboard")
 	f.StringVar(&o.name, "name", "", "name of this worker (default: the machine's host name)")
 	f.StringVar(&o.slots, "slots", "", `starting number of steps to run at once for a new registration, or "auto" (default auto). Slots are changed on the worker's page in the dashboard`)
-	f.StringVar(&o.agents, "agents", "", "agents to use: claude, codex, NAME=/path/to/script (comma separated)")
+	f.StringVar(&o.agents, "agents", "", "agents to use: claude, codex, opencode, NAME=/path/to/script (comma separated)")
 	f.BoolVarP(&o.yes, "yes", "y", false, "do not ask questions; take the defaults and the flags")
 	f.BoolVar(&o.noService, "no-service", false, "do not install the background service")
 	f.BoolVar(&o.allowLocal, "allow-local-repos", false, "let projects use file:// repositories on this machine")
@@ -93,7 +98,7 @@ It works on a worker that is already connected, without a token; other agents st
 	f.StringVar(&o.localHarness, "local-harness", "", "agent program for the local model: opencode (default), claude or codex")
 	f.StringVar(&o.localModel, "local-model", "", "model on the server, or auto (the first one it lists before each step); default: the first one it lists now, kept")
 	f.IntVar(&o.localContext, "local-context", 0, "context window of the model in tokens (default 65536)")
-	f.StringVar(&o.localName, "local-name", "", "profile name of the local model (default local)")
+	f.StringVar(&o.localName, "local-name", "", "profile name of the local model (default local, or opencode with --agents opencode)")
 	f.IntVar(&o.minFree, "min-free-disk-gb", 0, "stop taking tasks below this much free disk (default 10)")
 	return cmd
 }
@@ -129,7 +134,7 @@ func (o *setupOpts) validate() error {
 		}
 	}
 	if o.agents != "" {
-		if _, err := parseAgents(o.agents); err != nil {
+		if _, _, err := parseAgents(o.agents); err != nil {
 			return usageErr(capitalize(err.Error())+".", "Example: farm-node setup --agents claude,codex")
 		}
 	}
@@ -390,8 +395,13 @@ func (a *app) registerError(err error, url string) error {
 
 var scriptName = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 
-// parseAgents turns "claude,codex,demo=/abs/agent.sh" into profiles.
-func parseAgents(list string) (map[string]config.Profile, error) {
+// agentList is the choice of agents as errors and questions name it.
+const agentList = "claude, codex, opencode"
+
+// parseAgents turns "claude,codex,demo=/abs/agent.sh" into profiles. OpenCode gets
+// no profile here, because it needs the address of a model server: openCode says
+// that it was named. "Open Code" and "Claude" are understood too.
+func parseAgents(list string) (profiles map[string]config.Profile, openCode bool, err error) {
 	out := map[string]config.Profile{}
 	for _, item := range strings.Split(list, ",") {
 		item = strings.TrimSpace(item)
@@ -399,31 +409,95 @@ func parseAgents(list string) (map[string]config.Profile, error) {
 			continue
 		}
 		if name, path, ok := strings.Cut(item, "="); ok {
-			if !scriptName.MatchString(name) || name == "claude" || name == "codex" {
-				return nil, fmt.Errorf("%q is not a valid script agent name (lowercase letters, digits, - and _; not claude or codex)", name)
+			if !scriptName.MatchString(name) || validAgent(name) || name == protocol.HarnessOpenCode {
+				return nil, false, fmt.Errorf("%q is not a valid script agent name (lowercase letters, digits, - and _; not claude, codex or opencode)", name)
 			}
 			if !filepath.IsAbs(path) {
-				return nil, fmt.Errorf("the script for %q must be an absolute path, got %q", name, path)
+				return nil, false, fmt.Errorf("the script for %q must be an absolute path, got %q", name, path)
 			}
 			fi, err := os.Stat(path)
 			if err != nil {
-				return nil, fmt.Errorf("the script %s does not exist", path)
+				return nil, false, fmt.Errorf("the script %s does not exist", path)
 			}
 			if fi.Mode()&0o111 == 0 {
-				return nil, fmt.Errorf("the script %s is not executable. Run: chmod +x %s", path, path)
+				return nil, false, fmt.Errorf("the script %s is not executable. Run: chmod +x %s", path, path)
 			}
 			out[name] = config.Profile{Harness: protocol.HarnessScript, Path: path}
 			continue
 		}
-		if !validAgent(item) {
-			return nil, fmt.Errorf("unknown agent %q. Use claude, codex or NAME=/absolute/path/to/script", item)
+		name := strings.ToLower(strings.ReplaceAll(item, " ", ""))
+		switch {
+		case name == protocol.HarnessOpenCode:
+			openCode = true
+		case validAgent(name):
+			out[name] = config.Profile{Harness: name, MaxConcurrent: 2}
+		default:
+			return nil, false, fmt.Errorf("unknown agent %q. Use %s or NAME=/absolute/path/to/script, separated by commas", item, agentList)
 		}
-		out[item] = config.Profile{Harness: item, MaxConcurrent: 2}
 	}
-	if len(out) == 0 {
-		return nil, errors.New("--agents is empty. Use claude, codex or NAME=/absolute/path/to/script")
+	if len(out) == 0 && !openCode {
+		return nil, false, errors.New("--agents is empty. Use " + agentList + " or NAME=/absolute/path/to/script")
 	}
-	return out, nil
+	return out, openCode, nil
+}
+
+// askAgents asks which agents the worker runs, again after a typo: the one-time
+// token is used by now, so a typo must not end setup.
+func askAgents(p *prompter) string {
+	p.Say("      Agents: %s. Separate several with commas, for example claude,opencode.\n", agentList)
+	p.Say("      opencode runs on your own model server. Add an agent later: farm-node setup --agents codex\n")
+	for {
+		ans, err := p.Ask("Agents for this worker", "claude")
+		if err != nil {
+			return "claude"
+		}
+		if _, _, err := parseAgents(ans); err != nil {
+			p.Say("      %s.\n", capitalize(err.Error()))
+			continue
+		}
+		return ans
+	}
+}
+
+// askModelServer asks for the address OpenCode needs ("" = skipped).
+func askModelServer(p *prompter) string {
+	p.Say("      OpenCode needs the address of a model server, for example http://host.docker.internal:11434 (Ollama on this machine).\n")
+	p.Say("      Press Enter to skip if you use a model machine.\n")
+	for {
+		ans, err := p.Ask("Model server address", "")
+		if err != nil || ans == "" {
+			return ""
+		}
+		u, err := config.ValidateEndpoint(ans)
+		if err != nil {
+			p.Say("      %s.\n", capitalize(err.Error()))
+			continue
+		}
+		if pu, err := url.Parse(u); err == nil && config.IsLocalHost(pu.Hostname()) {
+			p.Say("      In a container %s is the container itself. For this machine use host.docker.internal.\n", pu.Hostname())
+			continue
+		}
+		return u
+	}
+}
+
+// applyOpenCode gives the worker its own OpenCode profile when it has none and an
+// address is known. Without one there is nothing to set up: a step on a model
+// machine brings its address, and the worker builds OpenCode on the first one.
+func (a *app) applyOpenCode(p *prompter, cfg *config.Config) error {
+	if doctor.UsesOpenCode(*cfg) {
+		return nil
+	}
+	addr := ""
+	if p.Interactive() {
+		addr = askModelServer(p)
+	}
+	if addr == "" {
+		a.println("      opencode: no address, so only for steps on a model machine (it is built on the first one).")
+		a.println("      To give it a model server: farm-node setup --agents opencode --local-url http://HOST:PORT")
+		return nil
+	}
+	return a.applyLocal(cfg, &setupOpts{localURL: addr, localHarness: protocol.HarnessOpenCode, localName: protocol.HarnessOpenCode})
 }
 
 func profileNames(cfg config.Config) []string {
@@ -439,6 +513,7 @@ func profileNames(cfg config.Config) []string {
 }
 
 func (a *app) applySettings(p *prompter, cfg *config.Config, o *setupOpts) error {
+	first := len(cfg.Profiles) == 0 // also after a setup that stopped at the questions
 	if o.slots != "" {
 		sl, err := config.ParseSlots(o.slots)
 		if err != nil {
@@ -461,25 +536,31 @@ func (a *app) applySettings(p *prompter, cfg *config.Config, o *setupOpts) error
 	if o.noBrowser {
 		cfg.Runner.Browser = false
 	}
+	list := o.agents
+	if _, openCode, err := parseAgents(list); err == nil && openCode && o.localURL != "" && o.localName == "" &&
+		firstOf(o.localHarness, protocol.HarnessOpenCode) == protocol.HarnessOpenCode {
+		o.localName = protocol.HarnessOpenCode // the same name as when setup asks for the address
+	}
 	if err := a.applyLocal(cfg, o); err != nil {
 		return err
 	}
-	list := o.agents
 	if list == "" && len(cfg.Profiles) == 0 {
 		list = "claude"
 		if p.Interactive() {
-			ans, err := p.Ask("Which agents will this worker run? (claude, codex, or claude,codex)", "claude")
-			if err == nil && strings.TrimSpace(ans) != "" {
-				list = ans
-			}
+			list = askAgents(p)
 		} else {
-			a.println("      no --agents given, using claude (change it later: farm-node setup --agents claude,codex)")
+			a.println("      no --agents given, using claude (add more later: farm-node setup --agents codex)")
 		}
 	}
 	if list != "" {
-		profiles, err := parseAgents(list)
+		profiles, openCode, err := parseAgents(list)
 		if err != nil {
 			return usageErr(capitalize(err.Error())+".", "Example: farm-node setup --agents claude,codex")
+		}
+		if openCode {
+			if err := a.applyOpenCode(p, cfg); err != nil {
+				return err
+			}
 		}
 		for n, pr := range profiles {
 			if old, ok := cfg.Profiles[n]; ok {
@@ -490,6 +571,11 @@ func (a *app) applySettings(p *prompter, cfg *config.Config, o *setupOpts) error
 			}
 			cfg.Profiles[n] = pr
 		}
+	}
+	if first && !o.browser && !o.noBrowser && !cfg.Runner.Browser && p.Interactive() {
+		// an image of the user's own may not be Debian or Ubuntu with Node, so no is the default there
+		yes, err := p.Confirm("Add a browser, so agents can open pages and take screenshots? About 1.1 GB", cfg.Runner.Image == "")
+		cfg.Runner.Browser = err == nil && yes
 	}
 	return cfg.Validate()
 }
@@ -537,7 +623,7 @@ const browserSizeText = "This adds Chromium, about 1.1 GB."
 
 // ensureBrowser builds the browser image when the worker is set up for the
 // browser and the image is missing. Nothing is downloaded unless the user asked
-// for the browser (--browser, now or earlier).
+// for the browser (--browser or a yes to the question, now or earlier).
 func (a *app) ensureBrowser(ctx context.Context, s *session, o *setupOpts) error {
 	if !s.cfg.Runner.Browser {
 		if o.noBrowser {

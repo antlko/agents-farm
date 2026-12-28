@@ -8,7 +8,7 @@ connect-worker
 
 A worker is a machine with Docker that runs the program `farm-node`: Linux, macOS, or [Windows with WSL2](#windows).
 
-**To add one,** press Connect worker on the Control room (it opens on the Linux tab; choose macOS or Windows for those) and run the command on that machine. It installs the program, checks Docker, and signs in your agents. No port has to be open, because the worker asks the server for work. On another machine than the server it needs the server at an `https` address: a private network such as Tailscale, a Cloudflare Tunnel (the sign-in page is then public) or your own proxy.
+**To add one,** press Connect worker on the Control room (it opens on the Linux tab; choose macOS or Windows for those) and run the command on that machine. It installs the program, checks Docker, asks which [agents](#sign-in) to use, and signs them in. No port has to be open, because the worker asks the server for work. On another machine than the server it needs the server at an `https` address: a private network such as Tailscale, a Cloudflare Tunnel (the sign-in page is then public) or your own proxy.
 
 A worker runs as many steps at the same time as its [slots](#slots) allow. A subscription runs one agent at a time.
 
@@ -54,6 +54,8 @@ A task that waits says why on its page, for example "Starts when pve or office i
 **The 60 seconds.** The worker reports every 10 seconds. If the farm hears nothing for 60 seconds, the step counts as lost, and [the setting of the task](#worker-disappears) decides. A result that comes from a run that was replaced meanwhile is refused.
 
 ## Signing in {#sign-in}
+
+**Which agents.** Setup asks for them: `claude`, `codex`, `opencode`, several separated by commas, for example `claude,opencode`. To add one later, run `farm-node setup --agents codex` on the machine; the others stay. OpenCode has no sign-in. It runs on your own model server, so setup asks for its address and makes a [local model](#local-model) named `opencode`. Press Enter to skip the address if you use a [model machine](#model-machine): its steps need nothing on the worker.
 
 Each worker signs in to Claude Code and Codex by itself, on the machine: `farm-node login claude` or `farm-node login codex`. A [local model](#local-model) has no sign-in, only an optional key: `farm-node login local`. The server learns whether it is signed in, and what the runs showed about its [usage limits](#usage-limits).
 
@@ -163,11 +165,13 @@ The percent that Claude sends may be a fraction (0.42) or a percent (42). The wo
 
 ## Browser {#browser}
 
-A test in a browser needs a larger image, about 1.1 GB. It is not installed by itself. Run this on the machine that should do such tests:
+With a browser, agents can open pages and take screenshots. It needs a larger image, about 1.1 GB. The first setup of a worker asks whether to add it, and Enter means yes. To add it later, run this on the machine:
 
 ```
 farm-node setup --browser
 ```
+
+`farm-node setup --no-browser` turns it off. A setup without questions (`--yes`) adds it only with `--browser`.
 
 Every step with an agent has **Tools**, **Browser** in the pipeline editor (`needs: [browser]`): ticked, only a worker with a browser takes the step. Without it, an agent step that may change files, and a test with a prompt, still get the browser when the worker that takes them has one; nothing else changes about which worker is chosen. Planners, reviewers and project functions get it only with the checkbox; a ticked planner or reviewer can attach screenshots too. The agent is told how to drive a Chromium without a window, to save a screenshot of what a user sees, and where to save it.
 

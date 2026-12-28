@@ -161,3 +161,48 @@ func TestSetupHelpMentionsTheBrowserFlags(t *testing.T) {
 		t.Errorf("%s", help)
 	}
 }
+
+func TestFirstSetupAsksForTheBrowser(t *testing.T) {
+	const question = "Add a browser, so agents can open pages and take screenshots? About 1.1 GB"
+	for _, tc := range []struct {
+		name, answer, def string
+		args              []string
+		asked, on         bool
+	}{
+		{"enter means yes", "", "(Y/n)", nil, true, true},
+		{"no", "n", "(Y/n)", nil, true, false},
+		{"own image: enter means no", "", "(y/N)", []string{"--runner-image", "my-small-image:1"}, true, false},
+		{"--browser asks nothing", "", "", []string{"--browser"}, false, true},
+		{"--no-browser asks nothing", "", "", []string{"--no-browser"}, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newTH(t)
+			bin, calls, _ := browserDockerBin(t, false)
+			h.env.Docker = &container.Docker{Bin: bin}
+			fake := nodetest.New()
+			defer fake.Close()
+			answers := []string{"claude"}
+			if tc.asked {
+				answers = append(answers, tc.answer)
+			}
+			h.ask(append(answers, "n")...) // the last one: sign in claude now?
+			if code := h.run(append([]string{"setup", "--server", fake.URL, "--token", "reg_good", "--no-service"}, tc.args...)...); code != 0 {
+				t.Fatalf("exit %d\n%s\n%s", code, h.out, h.errb)
+			}
+			if got := strings.Contains(h.tty.out.String(), question+" "+tc.def); got != tc.asked {
+				t.Errorf("asked %v:\n%s", got, h.tty.out.String())
+			}
+			if on := loadCfg(t, h).Runner.Browser; on != tc.on || (buildCount(t, calls) == 1) != tc.on {
+				t.Errorf("browser %v, builds %d", on, buildCount(t, calls))
+			}
+			// a later setup keeps the answer and does not ask
+			h.ask("n")
+			if code := h.run("setup", "--no-service"); code != 0 {
+				t.Fatalf("exit %d\n%s\n%s", code, h.out, h.errb)
+			}
+			if strings.Contains(h.tty.out.String(), question) || loadCfg(t, h).Runner.Browser != tc.on {
+				t.Errorf("the answer must stay:\n%s", h.tty.out.String())
+			}
+		})
+	}
+}

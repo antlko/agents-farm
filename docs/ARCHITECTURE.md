@@ -647,7 +647,7 @@ type Harness interface {
 ### 7.6 Commands
 | Command | Does |
 |---|---|
-| `setup --server URL --token reg_... [--name] [--slots] [--agents claude,codex] [--yes] [--no-service]` | first run |
+| `setup --server URL --token reg_... [--name] [--slots] [--agents claude,codex,opencode] [--yes] [--no-service]` | first run |
 | `run` | run in the foreground |
 | `status [--json]`, `logs <task> [-f]`, `doctor [--json]` | as in the plan |
 | `pause`, `resume`, `stop <task>`, `clean [--yes]`, `set-server <url>` | as in the plan |

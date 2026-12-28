@@ -105,7 +105,7 @@ func (p Profile) ContextTokens() int {
 type Runner struct {
 	Image string `yaml:"image"`
 	// Browser adds Chromium on top of the runner image for steps that need a
-	// browser (set by `farm-node setup --browser`). Off by default; nothing is
+	// browser (set by `farm-node setup`: its question or --browser). Off until then; nothing is
 	// downloaded until the user asks for it.
 	Browser bool `yaml:"browser,omitempty"`
 }

@@ -61,7 +61,7 @@ curl -fsSL https://farm.example.ts.net/install.sh | sh -s -- --token reg_... \
 
 `--slots` is only the starting value for a new registration. After that the number of slots is changed on the worker's page in the dashboard; it reaches the worker with its next heartbeat and running steps are not stopped when it goes down. A worker that was never given a number starts with 1 (`auto` means "let the farm decide", and the farm starts at 1). The dashboard warns when the number is more than the machine's Docker CPUs and memory allow.
 
-Flags of `farm-node setup`: `--server`, `--token`, `--name`, `--slots N|auto`, `--agents claude,codex,NAME=/abs/script`, `--min-free-disk-gb`, `--runner-image IMAGE`, `--allow-local-repos`, `--browser`, `--no-browser`, `--no-service` (saved as `no_service: true` in `config.yaml`; `doctor` then reports "Service: none" as fine), `--yes`. With `--yes` agents are not signed in; do it with `farm-node login`.
+Flags of `farm-node setup`: `--server`, `--token`, `--name`, `--slots N|auto`, `--agents claude,codex,opencode,NAME=/abs/script`, `--min-free-disk-gb`, `--runner-image IMAGE`, `--allow-local-repos`, `--browser`, `--no-browser`, `--no-service` (saved as `no_service: true` in `config.yaml`; `doctor` then reports "Service: none" as fine), `--yes`. With `--yes` agents are not signed in; do it with `farm-node login`.
 
 ## Commands
 
@@ -115,7 +115,9 @@ Exit codes: `0` ok, `1` error, `2` wrong usage, `3` needs attention, `4` server 
 
 **Switching accounts.** `farm-node login claude` again replaces the stored sign-in; `farm-node logout claude` only forgets it (it does not revoke the token at the provider). Either one also drops the old account's usage limit, and a running worker picks the change up without a restart. A step already running keeps the old credential. `claude setup-token` issues a token for the account you sign in with there, so sign in with the other subscription first.
 
-`setup --agents` (or `farm-node login`) decides which agents the worker offers. Each is a **profile** the pipeline can name (`profile: claude`).
+`setup` asks which agents the worker offers: `claude`, `codex`, `opencode`, several separated by commas (`claude,opencode`); a typo is asked again. Each is a **profile** the pipeline can name (`profile: claude`). To add one later run `farm-node setup --agents codex`; the others stay.
+
+**OpenCode** has no sign-in: it needs the address of a [model server](#local-model-optional). `setup` asks for it and makes a profile named `opencode` (without questions: `--agents opencode --local-url URL`). Skip the address if you only use a [model machine](MODEL-SWITCHING.md): no profile is made then, and none is needed.
 
 - **API key (recommended).** `farm-node login claude` asks for a key. Create a dedicated key with a spending cap. For scripts: `printf %s "$KEY" | farm-node login claude --key-from-stdin`. `--key-from-stdin` reads all of stdin. The menu says an API key starts with `sk-ant-api` and a subscription token with `sk-ant-oat`; `login` goes by the prefix: a token given to option 1 is explained and then goes through the same notice and typed `yes` as option 2 (on `no` nothing is stored and you can paste an API key), and an API key given to option 2 is stored as an API key. `--key-from-stdin` with a subscription token fails and asks you to run the interactive `login` and choose option 2.
 - **Subscription.** Claude: run `claude setup-token` yourself and paste the token. Codex: `farm-node login codex` runs `codex login --device-auth` in the runner image. Both ask you to type `yes` after a notice, and the profile runs one step at a time. **Whether an unattended queue on a personal subscription is allowed by the vendor's terms is not settled. It is your decision.**
@@ -182,7 +184,7 @@ farm-node doctor               # asks the server from inside a container
 | `--local-harness` | `opencode` (default), `claude` or `codex` |
 | `--local-model` | Default: the first id from `<url>/v1/models`, asked from inside a container (the path steps use) |
 | `--local-context` | Context window in tokens, default 65536. Claude Code's system prompt is large: 64K or more |
-| `--local-name` | The profile name, default `local` (not `claude` or `codex`) |
+| `--local-name` | The profile name, default `local`, or `opencode` with `--agents opencode` (not `claude` or `codex`) |
 
 It works on a worker that is already connected, without a token, and keeps the other profiles. Run it again with other flags to change the profile.
 
@@ -240,7 +242,7 @@ farm-llm run | check | status | uninstall
 
 ## Browser (optional)
 
-A test that needs to look at a web page asks for `needs: [browser]` (only a worker with a browser takes it). An agent step that may change files, and a check with a prompt, also get the browser when their worker has it, even without the checkbox, so they can save screenshots. Nothing is downloaded until you ask:
+A test that needs to look at a web page asks for `needs: [browser]` (only a worker with a browser takes it). An agent step that may change files, and a check with a prompt, also get the browser when their worker has it, even without the checkbox, so they can save screenshots. The first `setup` asks whether to add it, and Enter means yes (no with your own `--runner-image`). Later runs keep the answer. With `--yes` nothing is asked and it stays off without `--browser`. To change it:
 
 ```bash
 farm-node setup --browser       # builds agent-farm-runner:<hash>-browser, about 1.1 GB, once
