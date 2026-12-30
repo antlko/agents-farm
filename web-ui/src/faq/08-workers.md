@@ -155,10 +155,10 @@ Several models can be loaded at once in Strata.
 
 ## Usage limits {#usage-limits}
 
-On a worker with a Claude **subscription**, the Claude cell of the Workers table shows how much of the **session** (the short window) and of the **week** is used, with a thin bar: grey below 60%, amber below 80%, red from 80%. Click the cell to see every window, when it resets, the usage credits and how old the numbers are. The same is on the page of the worker.
+On a worker with a Claude **subscription**, the Claude cell of the Workers table shows how much of the **session** (the short window) and of the **week** is used, with a thin bar: grey below 60%, amber below 80%, red from 80%. Click the cell to see every window with its bar from 0 to 100%, the percent and when it resets, the usage credits and how old the numbers are. The same is on the page of the worker.
 
 - **Only from this farm's runs.** The farm asks the provider for nothing and runs no task to read the limit. A number is as old as the last run of that sign-in, and "As of" says how old. A window that has reset is dropped.
-- **After an upgrade.** An older `farm-node` misses the percent in normal use and shows only the reset time or nothing. Run the install command on the worker again, without a token; the numbers appear after the next Claude run.
+- **After an upgrade.** An older `farm-node` misses the percent in normal use and shows only the reset time or nothing; the dialog then tells you to update the worker. Run the install command on the worker again, without a token; the numbers appear after the next Claude run.
 - **Claude may leave things out.** A window with no number says "No number reported"; then the cell shows when the window resets. With no data at all (no Claude run on this worker yet) the cell stays "Ready" and the dialog says why.
 - **Offline worker.** The cell says **Offline**, not "Ready". The numbers of its last run stay until their window resets.
 - **Usage credits** are paid use beyond the plan. Their cap is **monthly**, not daily, so the dialog shows what was spent of it, or "no cap reported".

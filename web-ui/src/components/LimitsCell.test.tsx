@@ -95,6 +95,33 @@ describe('LimitsCell', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
 
+  it('puts the reset and the percent on one line, with the bar under it', async () => {
+    const user = userEvent.setup()
+    show(profile({ limits: { observed_at: at(-4), extra: null, windows: [{ kind: 'session', label: '', percent: 32, status: 'ok', resets_at: at(120) }] } }))
+    await user.click(screen.getByRole('button'))
+    const d = screen.getByRole('dialog')
+    expect(d.querySelector('.limit-head')).toHaveTextContent(/^SessionResets in 2 h, .*32%$/)
+    expect(within(d).getByRole('img', { name: 'Session 32%' }).querySelector('i')).toHaveStyle({ width: '32%' })
+    expect(d).not.toHaveTextContent('Update this worker')
+  })
+
+  it('tells to update an older worker that sends no number, and only then', async () => {
+    const user = userEvent.setup()
+    const limits = (percent: number | null) => ({ observed_at: at(-4), extra: null, windows: [{ kind: 'session' as const, label: '', percent, status: 'ok' as const, resets_at: at(120) }] })
+    const open = async (p: ProfileInfo, outdated: boolean) => {
+      const v = show(p, { ...worker([p]), outdated } as Worker)
+      await user.click(screen.getByRole('button'))
+      const said = screen.getByRole('dialog').textContent!.includes('Update this worker to see how much is used')
+      v.unmount()
+      return said
+    }
+    expect(await open(profile({ limits: limits(null) }), true)).toBe(true)
+    expect(await open(profile(), true)).toBe(true)
+    expect(await open(profile({ limits: limits(null) }), false)).toBe(false)
+    expect(await open(profile({ limits: limits(32) }), true)).toBe(false)
+    expect(await open(profile({ auth: 'api_key' }), true)).toBe(false)
+  })
+
   it('an API key says it has no plan limit; a sign-in problem is plain text, not a button', () => {
     show(profile({ auth: 'api_key' }))
     expect(screen.getByRole('button')).toBeInTheDocument()

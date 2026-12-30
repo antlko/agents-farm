@@ -66,6 +66,8 @@ export function LimitsCell({ worker, profile, now }: { worker: Worker; profile: 
 
 export function LimitsDialog({ worker, profile, now, onClose }: { worker: Worker; profile: ProfileInfo; now: Date; onClose: () => void }) {
   const l: ProfileLimits | null = profile.limits
+  // an older farm-node does not read the numbers Claude sends in normal use
+  const missing = profile.harness === 'claude' && profile.auth === 'subscription' && !l?.windows.some((w) => w.percent != null && !hasReset(w, now))
   const costed = worker.cost.last_24h_usd > 0 || worker.cost.last_7d_usd > 0
   return (
     <Dialog title={`${harnessLabel(profile.harness)} on ${worker.name}`} onClose={onClose}>
@@ -83,12 +85,14 @@ export function LimitsDialog({ worker, profile, now, onClose }: { worker: Worker
               <li key={`${w.kind}:${w.label}`}>
                 <div className="limit-head">
                   <span className="strong">{windowName(w)}</span>
-                  <span>{w.percent == null ? <span className="muted">No number reported</span> : percentText(w.percent)}</span>
+                  <span className="limit-now">
+                    <span className="muted">{resetText(w.resets_at, now)}</span>
+                    {w.percent != null && <span className="limit-pct">{percentText(w.percent)}</span>}
+                  </span>
                 </div>
                 {w.percent != null && <LimitBar percent={w.percent} label={`${windowName(w)} ${percentText(w.percent)}`} />}
-                <div className="sub">
-                  {[statusText(w.status), resetText(w.resets_at, now)].filter(Boolean).join('. ')}
-                </div>
+                {w.percent == null && <div className="sub">No number reported</div>}
+                {statusText(w.status) && <div className="sub">{statusText(w.status)}</div>}
               </li>
             ))}
           </ul>
@@ -100,6 +104,9 @@ export function LimitsDialog({ worker, profile, now, onClose }: { worker: Worker
             <span className="strong">Usage credits, monthly cap</span>
             <span>{creditsText(l.extra)}</span>
           </div>
+        )}
+        {missing && (worker.outdated || worker.update_required) && (
+          <p className="limit-asof">Update this worker to see how much is used: an older one misses the number. The command is on its page.</p>
         )}
         {l && (
           <p className="sub limit-asof">

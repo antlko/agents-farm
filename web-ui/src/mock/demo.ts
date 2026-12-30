@@ -163,7 +163,7 @@ export function seedDemo(s: MockServer): void {
   s.gitAccounts.push({ id: 501, provider: 'github', base_url: 'https://github.com', name: 'acme', username: 'acme-bot', checked_at: s.startedAt.toISOString(), check_error: '', repositories: 0 })
   s.gitRepos.set(501, ['farm', 'farm-same', 'farm-errors', 'payments'].map((n) => ({ full_name: `acme/${n}`, owner: 'acme', url: `https://github.com/acme/${n}`, default_branch: 'main', private: true, can_push: n === 'payments' })))
 
-  s.workers.push({ ...s.workers[0]!, id: 6, name: 'old-nas', status: 'idle', status_text: 'Ready for a task', slots_used: 0, running: [], node_version: '0.3.0', outdated: true, update_command: 'curl -fsSL https://farm.example.ts.net/install.sh | sh', outdated_text: 'An update is available. Until then this worker does not run steps with special file rights, such as Research.' })
+  s.workers.push({ ...s.workers[0]!, id: 6, name: 'old-nas', status: 'idle', status_text: 'Ready for a task', slots_used: 0, running: [], node_version: '0.3.0', profiles: s.workers[0]!.profiles.map((p) => (p.limits ? { ...p, limits: { ...p.limits, extra: null, windows: p.limits.windows.filter((w) => w.kind === 'session').map((w) => ({ ...w, percent: null })) } } : p)), outdated: true, update_command: 'curl -fsSL https://farm.example.ts.net/install.sh | sh', outdated_text: 'An update is available. Until then this worker does not run steps with special file rights, such as Research.' })
 
   seedTasks(s, ids)
   s.recount()

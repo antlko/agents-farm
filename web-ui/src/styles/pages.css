@@ -1136,6 +1136,7 @@ li.model-grid + li.model-grid {
   min-height: 32px;
   padding: 2px 6px;
   margin: -2px -6px;
+  max-width: calc(100% + 12px);
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -1143,6 +1144,9 @@ li.model-grid + li.model-grid {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+.limit-cell .profile-cell {
+  white-space: normal;
 }
 .limit-cell:hover {
   background: var(--bg-hover-button);
@@ -1154,7 +1158,8 @@ li.model-grid + li.model-grid {
 }
 .limit-line {
   display: grid;
-  grid-template-columns: 44px 56px 34px;
+  grid-template-columns: 44px minmax(16px, 56px) 34px;
+  max-width: 100%;
   align-items: center;
   gap: 6px;
   font-size: 12px;
@@ -1212,13 +1217,22 @@ li.model-grid + li.model-grid {
   gap: 4px;
 }
 .limit-list .limit-bar {
-  height: 6px;
-  border-radius: 3px;
+  height: 8px;
+  border-radius: 4px;
 }
 .limit-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
+}
+.limit-now {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+.limit-now .limit-pct {
+  min-width: 36px;
 }
 .limit-credits {
   display: flex;
