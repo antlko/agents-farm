@@ -40,6 +40,7 @@ import validateRequest from '../../../backend/internal/api/dto/testdata/validate
 import validateErrors from '../../../backend/internal/api/dto/testdata/validate_response_errors.json'
 import validateOk from '../../../backend/internal/api/dto/testdata/validate_response_ok.json'
 import worker from '../../../backend/internal/api/dto/testdata/worker.json'
+import retryRequest from '../../../backend/internal/api/dto/testdata/retry_request.json'
 import workerLostRequest from '../../../backend/internal/api/dto/testdata/worker_lost_request.json'
 import workerLocalModelInput from '../../../backend/internal/api/dto/testdata/worker_local_model_input.json'
 import alertsRead from '../../../backend/internal/api/dto/testdata/alerts_read.json'
@@ -209,6 +210,7 @@ describe('Go DTO golden files match the TypeScript types', () => {
     same<T.ApproveRequest>()(approveRequest)
     same<T.TextRequest>()(textRequest)
     same<T.WorkerLostRequest>()(workerLostRequest)
+    same<T.RetryRequest>()(retryRequest)
     same<T.TaskDiff>()(taskDiff)
   })
 

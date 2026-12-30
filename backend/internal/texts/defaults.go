@@ -148,7 +148,7 @@ var All = []Text{
 			"- Use only the addresses and accounts named in \"What to test\" or in the list of services. Do not buy, send, publish or delete anything unless \"What to test\" says so."},
 	{Key: KeyTestScript, Group: groupTests, Title: "After the script", When: "Checks with a prompt and a script.",
 		Default: "- The step's script has already run and succeeded. Its output, and the output of anything it left running, is in " + protocol.ContainerHome + "/script.log."},
-	{Key: KeyTestBrowser, Group: groupTests, Title: "Browser", When: "Steps that run with the browser: ones that ask for it, and agents that may change files on a worker that has one.",
+	{Key: KeyTestBrowser, Group: groupTests, Title: "Browser", When: "Steps that run an agent on a worker that has a browser, unless the step switches it off.",
 		Default: "- A headless Chromium is installed. Drive it with the command playwright-cli; read /opt/farm/browser/SKILL.md first, or run playwright-cli --help. " +
 			"Run it from outside " + protocol.ContainerWorkspace + ", for example after cd /tmp. Save screenshots with: playwright-cli screenshot --filename=" + artifactsDir + "/<name>.png. " +
 			"A page without a favicon logs one 404 console error; ignore it. If the change affects what a user sees, open it and save a screenshot of the result.",

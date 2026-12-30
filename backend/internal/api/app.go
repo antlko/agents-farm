@@ -163,7 +163,7 @@ func (a *App) coreRoutes() []Route {
 		ses("POST /api/tasks/preview", plain(a.previewTask)),
 		ses("GET /api/tasks/{id}", plain(a.getTask)),
 		ses("POST /api/tasks/{id}/approve", plain(a.approve)),
-		ses("POST /api/tasks/{id}/retry", plain(a.taskAction(a.F.Retry))),
+		ses("POST /api/tasks/{id}/retry", plain(a.retry)),
 		ses("POST /api/tasks/{id}/cancel", plain(a.taskAction(a.F.Cancel))),
 		ses("POST /api/tasks/{id}/try-again", plain(a.tryAgain)),
 		ses("POST /api/tasks/{id}/send-back", plain(a.taskText(a.F.SendBack))),

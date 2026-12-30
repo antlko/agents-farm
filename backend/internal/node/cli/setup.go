@@ -59,8 +59,9 @@ the agents that are there stay. opencode runs on your own model server: setup as
 give it with --local-url (the profile is then named opencode). Steps on a model machine need no address.
 
 Browser: agents need Chromium to look at a web page and take screenshots. The first setup asks whether to
-add it (one more image on top of the runner image, about 1.1 GB, once). With --yes it is off until you
-ask for it with --browser. --no-browser turns it off.
+add it (one more image on top of the runner image, about 1.1 GB, once). With --yes the first setup adds
+it too, unless you give --no-browser or your own --runner-image. A later setup never changes the choice
+by itself: --browser adds it, --no-browser turns it off.
 
 Local model: --local-url adds an agent profile that runs on a model served on a URL by any local model server (Ollama, LM Studio, llama.cpp, vLLM, Strata, ...).
 The URL is the one a container sees: http://host.docker.internal:PORT for a model on this machine
@@ -576,6 +577,10 @@ func (a *app) applySettings(p *prompter, cfg *config.Config, o *setupOpts) error
 		// an image of the user's own may not be Debian or Ubuntu with Node, so no is the default there
 		yes, err := p.Confirm("Add a browser, so agents can open pages and take screenshots? About 1.1 GB", cfg.Runner.Image == "")
 		cfg.Runner.Browser = err == nil && yes
+	} else if first && !o.browser && !o.noBrowser && !cfg.Runner.Browser && !p.Interactive() && cfg.Runner.Image == "" {
+		// no questions: the first setup turns the browser on too, except with an image of the
+		// user's own (it may not be Debian or Ubuntu with Node). A later setup never decides it.
+		cfg.Runner.Browser = true
 	}
 	return cfg.Validate()
 }
@@ -622,8 +627,8 @@ func (a *app) ensureImage(ctx context.Context, s *session) error {
 const browserSizeText = "This adds Chromium, about 1.1 GB."
 
 // ensureBrowser builds the browser image when the worker is set up for the
-// browser and the image is missing. Nothing is downloaded unless the user asked
-// for the browser (--browser or a yes to the question, now or earlier).
+// browser and the image is missing. Nothing is downloaded when the browser is off
+// (--no-browser, a no to the question, or your own runner image without --browser).
 func (a *app) ensureBrowser(ctx context.Context, s *session, o *setupOpts) error {
 	if !s.cfg.Runner.Browser {
 		if o.noBrowser {

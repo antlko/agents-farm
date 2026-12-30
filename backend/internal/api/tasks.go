@@ -1,9 +1,11 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -1190,6 +1192,31 @@ func (a *App) taskAction(fn func(context.Context, int64) error) func(http.Respon
 	}
 }
 
+// retry has an optional body ({"browser": true|false}); an empty one is the plain retry.
+func (a *App) retry(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r, "id")
+	if !ok {
+		return
+	}
+	var req dto.RetryRequest
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<10))
+	if err != nil {
+		httpx.Err(w, dto.ErrInvalid, "The request body is not valid JSON for this call.", nil)
+		return
+	}
+	if len(bytes.TrimSpace(raw)) > 0 {
+		if err := json.Unmarshal(raw, &req); err != nil {
+			httpx.Err(w, dto.ErrInvalid, "The request body is not valid JSON for this call.", nil)
+			return
+		}
+	}
+	if err := a.F.RetryWith(r.Context(), id, req.Browser); err != nil {
+		httpx.FromError(w, err)
+		return
+	}
+	a.respondTask(w, r, id)
+}
+
 func (a *App) taskText(fn func(context.Context, int64, string) error) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(w, r, "id")
@@ -1263,7 +1290,7 @@ func (a *App) workerLost(w http.ResponseWriter, r *http.Request) {
 	if !httpx.Read(w, r, &req, 4<<10) {
 		return
 	}
-	if err := a.F.WorkerLost(r.Context(), id, req.Action); err != nil {
+	if err := a.F.WorkerLostWith(r.Context(), id, req.Action, req.Browser); err != nil {
 		httpx.FromError(w, err)
 		return
 	}

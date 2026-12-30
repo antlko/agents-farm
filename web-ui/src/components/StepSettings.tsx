@@ -162,8 +162,6 @@ function largestWorker(workers: Worker[], project: Project | null): Worker | nul
 }
 
 /** The programs a step on a model machine can run with. */
-/** The tools a step can ask for: one checkbox each, its name is a value of `needs`. Another tool is one more line here (and its help tip). */
-const TOOLS: { name: string; label: string; help: 'step.browser' }[] = [{ name: 'browser', label: 'Browser', help: 'step.browser' }]
 const toggled = (needs: string[], name: string, on: boolean): string[] => (on ? [...needs.filter((n) => n !== name), name] : needs.filter((n) => n !== name))
 
 const USUAL_LEVELS: Effort[] = ['low', 'medium', 'high']
@@ -311,9 +309,9 @@ export function StepSettings({ spec, step, onChange, project, profiles, harnesse
   on(showMachine, 'machine')
   on(showWorker, 'worker')
   // the tools a step may ask for: any step that runs an agent, and any step whose `needs` has a problem
-  const showTools = runs || issues.some((i) => i.field === 'needs')
+  const showTools = runs || issues.some((i) => i.field === 'needs' || i.field === 'browser')
   on(isCheck, 'run', 'prompt', 'blocking')
-  on(showTools, 'needs')
+  on(showTools, 'needs', 'browser')
   on(runs, 'prompt')
   on(goesBack, 'on_fail', 'on_reject')
   on(hasHelpers, 'subagents')
@@ -601,18 +599,29 @@ export function StepSettings({ spec, step, onChange, project, profiles, harnesse
         {showTools && (
           <div className="field" role="group" aria-label="Tools">
             <span className="field-label">Tools</span>
-            {TOOLS.map((t) => (
-              <div className="label-row" key={t.name}>
+            <div className="label-row">
+              <label className="check-row">
+                <input
+                  type="checkbox"
+                  checked={step.browser !== false}
+                  onChange={(e) => set(e.target.checked ? { browser: undefined } : { browser: false, needs: toggled(step.needs, 'browser', false) })}
+                />
+                <span>Browser</span>
+              </label>
+              <HelpTip id="step.browser" />
+            </div>
+            {step.browser !== false && (
+              <div className="label-row">
                 <label className="check-row">
-                  <input type="checkbox" checked={step.needs.includes(t.name)} onChange={(e) => set({ needs: toggled(step.needs, t.name, e.target.checked) })} />
-                  <span>{t.label}</span>
+                  <input type="checkbox" checked={step.needs.includes('browser')} onChange={(e) => set({ needs: toggled(step.needs, 'browser', e.target.checked) })} />
+                  <span>Only on a worker with a browser</span>
                 </label>
-                <HelpTip id={t.help} />
+                <HelpTip id="step.browser_only" />
               </div>
-            ))}
-            {errorOf('needs') && (
+            )}
+            {errorOf('needs', 'browser') && (
               <div className="field-error" role="alert">
-                {errorOf('needs')}
+                {errorOf('needs', 'browser')}
               </div>
             )}
           </div>

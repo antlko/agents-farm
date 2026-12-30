@@ -384,7 +384,7 @@ func encodeItem(n *yaml.Node, prefix string) ([]string, bool) {
 }
 
 // keyOrder is the order keys are written in when a step gets a new one.
-var keyOrder = []string{"id", "type", "component", "name", "profile", "worker", "machine", "prompt", "run", "slots", "needs", "secrets", "model", "effort", "asks", "skills", "subagents", "blocking", "on_fail"}
+var keyOrder = []string{"id", "type", "component", "name", "profile", "worker", "machine", "prompt", "run", "slots", "needs", "secrets", "model", "effort", "asks", "skills", "subagents", "blocking", "browser", "on_fail"}
 
 func keyRank(k string) int {
 	if k == "on_reject" {
@@ -605,6 +605,13 @@ func patchStep(n *yaml.Node, cs, ws Step) {
 	}
 	if cs.IsBlocking() != ws.IsBlocking() {
 		m.set("blocking", boolNode(ws.IsBlocking()))
+	}
+	if cs.UsesBrowser() != ws.UsesBrowser() {
+		if ws.UsesBrowser() {
+			m.del("browser")
+		} else {
+			m.set("browser", boolNode(false))
+		}
 	}
 	patchOnFail(m, cs, ws)
 	m.finish()

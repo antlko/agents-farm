@@ -211,6 +211,12 @@ func (s *Step) limits() (int, int) {
 	return cpus, mem
 }
 
+// memoryText is the memory limit of the step for a person: "4 GB" or "9.4 GB".
+func (s *Step) memoryText() string {
+	_, mb := s.limits()
+	return strings.TrimSuffix(strconv.FormatFloat(float64(mb)/1024, 'f', 1, 64), ".0") + " GB"
+}
+
 func (s *Step) user() string { return strconv.Itoa(s.r.UID) + ":" + strconv.Itoa(s.r.GID) }
 
 func (s *Step) labels() map[string]string {
@@ -525,6 +531,11 @@ func (s *Step) classify(ctx context.Context, st container.State, tail [][]byte) 
 		s.r.Now().Unix()-s.row.RunStartedUnix >= int64(a.TimeoutS) {
 		timedOut = true
 	}
+	if st.OOMKilled && exit == 0 {
+		// Docker sets the flag when any process of the container was killed, for example a
+		// test or a browser tab. The step itself went on and ended well, so its result counts.
+		s.log.Line("[farm] A program in this step was stopped because the step reached its memory limit of " + s.memoryText() + ". The step went on.")
+	}
 	res := protocol.ResultRequest{ExitCode: intp(exit)}
 	switch {
 	case timedOut:
@@ -532,9 +543,10 @@ func (s *Step) classify(ctx context.Context, st container.State, tail [][]byte) 
 		f := s.fail(protocol.ReasonTimeout, fmt.Sprintf("The step ran over its time limit of %d minutes and was stopped.", (a.TimeoutS+59)/60))
 		f.res.ExitCode = intp(exit)
 		return f
-	case st.OOMKilled:
-		s.log.Line("[farm] The step ran out of memory.")
-		f := s.fail(protocol.ReasonOutOfMemory, "The step ran out of memory. Give Docker more memory or run it with more slots.")
+	case st.OOMKilled && exit != 0:
+		limit := s.memoryText()
+		s.log.Line("[farm] The step ran out of memory. Its limit is " + limit + ".")
+		f := s.fail(protocol.ReasonOutOfMemory, "It reached its limit of "+limit+".")
 		f.res.ExitCode = intp(exit)
 		return f
 	case exit == setupFailedExit:
@@ -674,7 +686,7 @@ func (s *Step) classifyAgentOutcome(ctx context.Context, exit int, out harness.O
 	outDir := filepath.Join(s.dir, "out")
 	if a.Step.Type == "reviewer" {
 		f := s.classifyReview(outDir, out, res, "reviewer")
-		// a reviewer with a browser (the checkbox) takes screenshots like a test does
+		// a reviewer that has the browser takes screenshots like a test does
 		if usesBrowser(a) && (f.res.Outcome == protocol.OutcomePassed || f.res.Outcome == protocol.OutcomeRejected) {
 			s.uploadArtifacts(ctx, outDir)
 		}

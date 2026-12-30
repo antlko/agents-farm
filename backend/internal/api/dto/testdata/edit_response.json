@@ -35,7 +35,8 @@
           "researcher",
           "adviser"
         ],
-        "blocking": true
+        "blocking": true,
+        "browser": false
       },
       {
         "id": "review",

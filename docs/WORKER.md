@@ -243,7 +243,7 @@ farm-llm run | check | status | uninstall
 
 ## Browser (optional)
 
-A test that needs to look at a web page asks for `needs: [browser]` (only a worker with a browser takes it). An agent step that may change files, and a check with a prompt, also get the browser when their worker has it, even without the checkbox, so they can save screenshots. The first `setup` asks whether to add it, and Enter means yes (no with your own `--runner-image`). Later runs keep the answer. With `--yes` nothing is asked and it stays off without `--browser`. To change it:
+Every step that runs an agent (plan, agent, reviewer, check with a prompt) gets the browser when its worker has one, unless the step says `browser: false`. `needs: [browser]` in a pipeline makes the step wait for a worker that has one; without it any worker may take the step. The first `setup` adds the browser: it asks, and Enter means yes (no with your own `--runner-image`). With `--yes` nothing is asked and the first setup adds it too, unless `--no-browser` is given or there is a `--runner-image` of your own. Later runs never change the choice by themselves. To change it:
 
 ```bash
 farm-node setup --browser       # builds agent-farm-runner:<hash>-browser, about 1.1 GB, once

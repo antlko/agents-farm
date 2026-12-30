@@ -13,6 +13,7 @@ import (
 	"agent-farm/internal/agents"
 	"agent-farm/internal/api/dto"
 	"agent-farm/internal/catalog"
+	"agent-farm/internal/compose"
 	"agent-farm/internal/flow"
 	"agent-farm/internal/pipeline"
 	"agent-farm/internal/prompt"
@@ -523,7 +524,7 @@ func (d *Dispatcher) lease(ctx context.Context, t *flow.Tx, c Candidate, repo st
 	slots := ResolveSlots(step.Slots, v.Total())
 	needs := append([]string{}, c.Spec.Needs...)
 	browser := slices.Contains(needs, protocol.NeedBrowser)
-	if !browser && !isAction && usesBrowserHere(c.Spec, files, v.Info.Capabilities) {
+	if !browser && !isAction && usesBrowserHere(c.Spec, v.Info.Capabilities) {
 		needs = append(needs, protocol.NeedBrowser)
 		browser = true
 	}
@@ -534,7 +535,7 @@ func (d *Dispatcher) lease(ctx context.Context, t *flow.Tx, c Candidate, repo st
 		StepID: step.ID, Attempt: step.Attempt, TaskID: task.ID, TaskTitle: task.Title, Project: c.Project.Name,
 		Step:    protocol.AssignmentStep{Key: step.Key, Type: step.Type, Name: step.Name},
 		Profile: c.Spec.Profile, Slots: slots,
-		Limits:   protocol.Limits{CPUs: d.F.Set.SlotCPUs * slots, MemoryMB: d.F.Set.SlotMemoryMB * slots},
+		Limits:   protocol.Limits{CPUs: d.F.Set.SlotCPUs * slots, MemoryMB: stepMemoryMB(d.F.Set.SlotMemoryMB, slots, v.Total(), v.Info.DockerMemoryMB, svcs.Run)},
 		TimeoutS: max(task.TimeLimitS-used, 1),
 		Repo: protocol.AssignmentRepo{URL: repo.URL, BaseBranch: task.BaseBranch, BaseSHA: task.BaseSHA,
 			NeedsCredential: len(repo.TokenEnc) > 0 || repo.GitAccountID != nil},
@@ -639,16 +640,33 @@ func (d *Dispatcher) lease(ctx context.Context, t *flow.Tx, c Candidate, repo st
 	return a, true, nil
 }
 
-// usesBrowserHere reports whether a step that did not tick the Browser tool still
-// gets the browser on this worker: the worker has one (the capability means the
-// browser image exists), and the step runs an agent whose screenshots are kept and
-// whose workspace is writable (an agent step that may change files, or a test with
-// a prompt). Eligibility is not affected: only the checkbox restricts the worker.
-func usesBrowserHere(sp pipeline.Step, files string, caps []string) bool {
-	if !slices.Contains(caps, protocol.CapBrowser) || files == agents.FilesRead {
-		return false
+// stepMemoryMB is the memory limit of a step's container. SLOT_MEMORY_MB is the least a
+// slot gets; a worker with more memory than its slots need shares all of it between them,
+// so that a step does not run out of memory on a machine that has plenty. One eighth (at
+// least 1 GB) stays for the system, and the step's own services come out of its share.
+func stepMemoryMB(slotMB, slots, total, dockerMB int, services []protocol.Service) int {
+	least := slotMB * slots
+	if dockerMB <= 0 || total < 1 {
+		return least // the worker did not say what it has
 	}
-	return sp.Type == pipeline.TypeAgent || (sp.Type == pipeline.TypeCheck && sp.RunsAgent())
+	share := (dockerMB - max(dockerMB/8, 1024)) / total * slots
+	for _, s := range services {
+		mb := s.MemoryMB
+		if mb <= 0 {
+			mb = compose.DefaultMemoryMB
+		}
+		share -= mb
+	}
+	return max(least, share)
+}
+
+// usesBrowserHere reports whether a step that did not tick "only on a worker with a
+// browser" still gets the browser on this worker: the worker has one (the capability
+// means the browser image exists), and the step runs an agent (plan, agent of any file
+// mode, reviewer, a test with a prompt) that does not say browser: false. Eligibility is
+// not affected: only needs: [browser] restricts the worker.
+func usesBrowserHere(sp pipeline.Step, caps []string) bool {
+	return slices.Contains(caps, protocol.CapBrowser) && sp.RunsAgent() && sp.UsesBrowser()
 }
 
 // addHelpers puts the step's helpers into the assignment, as files for the program

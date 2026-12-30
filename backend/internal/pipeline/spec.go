@@ -135,7 +135,15 @@ type Step struct {
 	// goes on. Normalize sets nil to true, so API and stored JSON always carry
 	// a boolean; a copy stored before round 2 has none, which means true.
 	Blocking *bool `json:"blocking"`
+	// Browser (steps that run an agent): nil = the step gets the browser of
+	// its worker when it has one; false = it never does. true is the same as
+	// nil, so Normalize clears it and stored JSON never carries it.
+	Browser *bool `json:"browser,omitempty"`
 }
+
+// UsesBrowser reports whether the step may get the browser of its worker (a
+// missing value means yes).
+func (s Step) UsesBrowser() bool { return s.Browser == nil || *s.Browser }
 
 // IsBlocking reports whether a failed check stops the task (a missing value
 // means true).
@@ -211,6 +219,11 @@ func (s Spec) Normalize() Spec {
 		c.Subagents = append([]string{}, st.Subagents...)
 		b := st.IsBlocking()
 		c.Blocking = &b
+		c.Browser = nil
+		if st.Browser != nil && !*st.Browser {
+			f := false
+			c.Browser = &f
+		}
 		if st.OnFail != nil {
 			o := *st.OnFail
 			c.OnFail = &o

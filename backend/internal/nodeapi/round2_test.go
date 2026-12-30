@@ -10,7 +10,7 @@ import (
 	"agent-farm/internal/store"
 )
 
-func TestScreenshotsFromATesterButNotFromAScriptCheckOrAReviewer(t *testing.T) {
+func TestScreenshotsFromATesterButNotFromAScriptCheckOrAStepWithoutTheBrowser(t *testing.T) {
 	e := setup(t)
 	p, r := e.k.Project("shop", nil)
 	spec := e.k.Spec(`name: T
@@ -19,6 +19,7 @@ steps:
   - {id: test, type: check, run: make test}
   - {id: look, type: check, profile: claude, prompt: Open the page.}
   - {id: review, type: reviewer, profile: claude}
+  - {id: review2, type: reviewer, profile: claude, browser: false}
   - {id: approve, type: approval}
   - {id: pr, type: pull_request}
 `)
@@ -43,8 +44,13 @@ steps:
 	}
 	e.k.Pass(e.w, look)
 	review := e.k.MustClaim(e.w)
-	if c := put(review); c != 400 {
-		t.Fatalf("a reviewer: %d", c)
+	if c := put(review); c != 204 {
+		t.Fatalf("a reviewer that may have the browser: %d", c)
+	}
+	e.k.Pass(e.w, review)
+	review2 := e.k.MustClaim(e.w)
+	if c := put(review2); c != 400 {
+		t.Fatalf("a reviewer with browser: false: %d", c)
 	}
 }
 

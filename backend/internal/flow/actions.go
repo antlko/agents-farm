@@ -2,9 +2,11 @@ package flow
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -377,7 +379,11 @@ func (f *Flow) answer(ctx context.Context, taskID int64, text string, answers []
 }
 
 // Retry queues the failed step again (not for round_limit or time_limit).
-func (f *Flow) Retry(ctx context.Context, taskID int64) error {
+func (f *Flow) Retry(ctx context.Context, taskID int64) error { return f.RetryWith(ctx, taskID, nil) }
+
+// RetryWith is Retry with the choice of the browser for the step that is queued again
+// (nil = leave it as it is). See setBrowser.
+func (f *Flow) RetryWith(ctx context.Context, taskID int64, browser *bool) error {
 	return f.Run(ctx, func(t *Tx) error {
 		task, steps, err := t.load(ctx, taskID)
 		if err != nil {
@@ -406,14 +412,26 @@ func (f *Flow) Retry(ctx context.Context, taskID int64) error {
 				return err
 			}
 		}
-		return t.queueStep(ctx, &task, st, "Retry: "+st.Name+" queued again", false)
+		note, err := t.setBrowser(ctx, &task, *st, browser)
+		if err != nil {
+			return err
+		}
+		return t.queueStep(ctx, &task, st, "Retry: "+st.Name+" queued again"+note, false)
 	})
 }
 
 // WorkerLost applies the user's choice for a lost step.
 func (f *Flow) WorkerLost(ctx context.Context, taskID int64, action string) error {
+	return f.WorkerLostWith(ctx, taskID, action, nil)
+}
+
+// WorkerLostWith is WorkerLost with the choice of the browser for a retry.
+func (f *Flow) WorkerLostWith(ctx context.Context, taskID int64, action string, browser *bool) error {
 	if action != dto.WorkerLostWait && action != dto.WorkerLostRetry {
 		return invalid("action", "action must be wait or retry.")
+	}
+	if browser != nil && action != dto.WorkerLostRetry {
+		return invalid("browser", "The browser can be chosen only when the step is retried.")
 	}
 	return f.Run(ctx, func(t *Tx) error {
 		task, steps, err := t.load(ctx, taskID)
@@ -432,7 +450,11 @@ func (f *Flow) WorkerLost(ctx context.Context, taskID int64, action string) erro
 			}
 			return t.setTask(ctx, &task, dto.TaskRunning, "", st.Key, "Waiting for "+t.workerName(ctx, st.WorkerID)+" to come back")
 		}
-		return t.queueStep(ctx, &task, st, "Retrying "+st.Name+" on another worker", false)
+		note, err := t.setBrowser(ctx, &task, *st, browser)
+		if err != nil {
+			return err
+		}
+		return t.queueStep(ctx, &task, st, "Retrying "+st.Name+" on another worker"+note, false)
 	})
 }
 
@@ -992,4 +1014,52 @@ func modelReady(rep protocol.LLMReportRequest, model string) bool {
 		}
 	}
 	return false
+}
+
+// setBrowser applies the browser choice of a retry to the step that is queued again, in
+// the task's own pipeline copy only: false = browser: false and no needs: [browser]; true =
+// the field removed, needs unchanged. It returns the words for the timeline line when
+// the value differs from what the step had ("" when it does not).
+func (t *Tx) setBrowser(ctx context.Context, task *store.Task, step store.Step, browser *bool) (string, error) {
+	if browser == nil {
+		return "", nil
+	}
+	spec, err := specOf(*task)
+	if err != nil {
+		return "", err
+	}
+	if step.Position < 0 || step.Position >= len(spec.Steps) {
+		return "", nil
+	}
+	sp := &spec.Steps[step.Position]
+	if !sp.RunsAgent() {
+		return "", invalid("browser", "%s does not run an agent, so it has no browser.", step.Name)
+	}
+	had := sp.UsesBrowser()
+	needs := sp.Needs
+	if *browser {
+		sp.Browser = nil
+	} else {
+		f := false
+		sp.Browser = &f
+		sp.Needs = slices.DeleteFunc(slices.Clone(sp.Needs), func(n string) bool { return n == protocol.NeedBrowser })
+	}
+	if had == *browser && len(needs) == len(sp.Needs) {
+		return "", nil
+	}
+	b, err := json.Marshal(spec)
+	if err != nil {
+		return "", err
+	}
+	if err := t.Q.SetTaskPipeline(ctx, task.ID, b, t.now); err != nil {
+		return "", err
+	}
+	task.Pipeline = b
+	switch {
+	case had == *browser:
+		return "", nil
+	case *browser:
+		return ", with the browser", nil
+	}
+	return ", without the browser", nil
 }

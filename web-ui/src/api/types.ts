@@ -61,6 +61,8 @@ export interface PipelineStep {
   subagents: SubagentName[]
   /** check steps: false = the step only reports and the task goes on. Always a boolean (true on other steps). */
   blocking: boolean
+  /** steps that run an agent: false = the step never gets the browser. Absent = it gets the browser of its worker when there is one (true is never stored). */
+  browser?: boolean
 }
 /** Where a step sits in the YAML text. index is 0-based, start and end are 1-based and inclusive. */
 export interface StepRange {
@@ -439,6 +441,12 @@ export interface TextRequest {
 }
 export interface WorkerLostRequest {
   action: 'wait' | 'retry'
+  /** only with retry: whether the step that runs again gets the browser (this task's copy of the pipeline only) */
+  browser?: boolean
+}
+/** The optional body of POST /api/tasks/{id}/retry; an empty body is the plain retry. */
+export interface RetryRequest {
+  browser?: boolean
 }
 export interface DiffFile {
   path: string

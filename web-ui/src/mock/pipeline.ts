@@ -10,7 +10,7 @@ const TYPES: StepType[] = ['plan', 'agent', 'check', 'reviewer', 'approval', 'pu
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 const ASKS = ['never', 'once', 'unless_planned']
 const NAME: Record<StepType, string> = { plan: 'Plan', agent: 'Code', check: 'Tests', reviewer: 'Review', approval: 'Approve', pull_request: 'Pull request' }
-const STEP_KEYS = ['id', 'type', 'component', 'name', 'profile', 'worker', 'machine', 'prompt', 'run', 'slots', 'needs', 'secrets', 'model', 'effort', 'asks', 'skills', 'subagents', 'blocking', 'on_fail', 'on_reject']
+const STEP_KEYS = ['id', 'type', 'component', 'name', 'profile', 'worker', 'machine', 'prompt', 'run', 'slots', 'needs', 'secrets', 'model', 'effort', 'asks', 'skills', 'subagents', 'blocking', 'browser', 'on_fail', 'on_reject']
 const NAME_RE = /^[a-z][a-z0-9-]{0,63}$/
 export const CANNOT_EDIT = 'This YAML cannot be edited from the form. Edit the text instead.'
 
@@ -128,6 +128,12 @@ export function readPipeline(src: string): Read {
           if (e.value.kind === 'scalar' && tagOf(e.value) === 'bool') st.blocking = /^t/i.test(e.value.text)
           else add(e.value.line, "'blocking' must be true or false.")
           break
+        case 'browser':
+          if (e.value.kind === 'scalar' && tagOf(e.value) === 'bool') {
+            if (/^t/i.test(e.value.text)) delete st.browser
+            else st.browser = false
+          } else add(e.value.line, "'browser' must be true or false.")
+          break
         case 'on_fail': case 'on_reject': {
           if (st.on_fail) {
             add(e.line, "Use either 'on_fail' (check) or 'on_reject' (review), not both.")
@@ -244,6 +250,10 @@ export function checkSpec(s: Spec, p: Positions | null = null): PipelineError[] 
     }
     if (!check && st.run) add('run', `'run' is only for check steps; step '${id}' is a ${st.type} step. Agents and reviewers take a 'prompt'.`)
     if (!check && (!st.blocking || wrote(p, i, 'blocking'))) add('blocking', `'blocking' is only for check steps; step '${id}' is a ${st.type} step.`)
+    if (st.browser === false || wrote(p, i, 'browser')) {
+      if (!runs) add('browser', `'browser' is only for steps that run an agent; step '${id}' is a ${st.type} step.`)
+      else if (st.browser === false && st.needs.includes('browser')) add('browser', `'browser: false' and 'needs: [browser]' cannot be used together on step '${id}'. Remove one of them.`)
+    }
     if (check && !st.blocking && st.on_fail) add('on_fail', `The step '${id}' only reports (blocking: false), so 'on_fail' has no effect. Remove one of them.`)
     if (st.machine) {
       if (!runs) add('machine', check ? `'machine' is used only with a 'prompt'; the check step '${id}' has none.` : `'machine' is only for steps that run an agent; step '${id}' is a ${st.type} step.`)
@@ -402,6 +412,7 @@ function stepKeys(st: PipelineStep, flow: boolean): [string, string | Block][] {
   list('skills', st.skills)
   list('subagents', st.subagents)
   if (!st.blocking) kv.push(['blocking', 'false'])
+  if (st.browser === false) kv.push(['browser', 'false'])
   if (st.on_fail) kv.push([st.type === 'reviewer' ? 'on_reject' : 'on_fail', `{goto: ${st.on_fail.goto || '""'}, max: ${st.on_fail.max}}`])
   return kv
 }

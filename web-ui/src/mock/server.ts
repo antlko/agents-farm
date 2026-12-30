@@ -964,6 +964,7 @@ export class MockServer {
       }
       case 'retry':
         if (!need('retry')) return wrong()
+        if (typeof b.browser === 'boolean') this.setBrowser(t, b.browser)
         t.status = 'queued'; t.failure_code = null; t.failure_message = null; t.stage_label = 'Not started'
         break
       case 'cancel':
@@ -971,6 +972,7 @@ export class MockServer {
         t.status = 'canceled'; t.human_reason = null; t.stage_label = 'Canceled'
         break
       case 'worker-lost':
+        if (b.action === 'retry' && typeof b.browser === 'boolean') this.setBrowser(t, b.browser)
         t.status = 'queued'; t.human_reason = null; t.stage_label = 'Not started'
         break
       default:
@@ -981,6 +983,18 @@ export class MockServer {
     this.recount()
     this.emit('task', { id })
     return { status: 200, body: t }
+  }
+
+  /** a retry's choice of the browser: the task's own copy of the step that runs again */
+  private setBrowser(t: TaskDetail, on: boolean) {
+    const key = t.steps.find((s) => s.status === 'error' || s.status === 'lost')?.key
+    const st = t.pipeline.steps.find((s) => s.id === key)
+    if (!st) return
+    if (on) delete st.browser
+    else {
+      st.browser = false
+      st.needs = st.needs.filter((n) => n !== 'browser')
+    }
   }
 
   private log(taskId: number, stepId: number, offset: number): MockResponse {

@@ -29,6 +29,7 @@ export const otherHelp = {
   'newtask.pipeline': { label: 'Pipeline', text: 'Choose a step to see and change its settings. Changes count for this task only; the saved pipeline stays as it is.', faq: 'new-task' },
   'task.time_limit': { label: 'Time limit', text: 'Counts only the time steps run, not the time they wait. When it is over, the task fails.', faq: 'task-states' },
   'task.branch': { label: 'Branch', text: 'The work starts from this branch, and a pull request goes into it. The farm never pushes to it directly.', faq: 'pull-request' },
+  'task.retry_browser': { label: 'Browser on retry', text: 'The step that runs again gets the browser when its worker has one. This choice counts for this task only; the saved pipeline stays as it is. To add a browser to a worker, run farm-node setup --browser on that machine.', faq: 'browser' },
   'task.send_back': { label: 'Send back', text: 'The agent works again. It gets your note and the work done so far.', faq: 'approval' },
   'task.report': { label: 'Written by the agent', text: 'These are the words of the agent. What the farm measured itself stands under Checks.', faq: 'task-page' },
   'task.checks': { label: 'Checks', text: 'The farm measured these results itself. The remarks are written by the tester or the reviewer.', faq: 'task-page' },

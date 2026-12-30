@@ -213,15 +213,15 @@ func TestSecretsHandOutTheAccountCredential(t *testing.T) {
 	}
 }
 
-// A reviewer or planner takes screenshots only when the Browser tool is ticked on it.
+// A reviewer or planner takes screenshots unless it says browser: false.
 func TestAReviewerWithABrowserMayUploadScreenshots(t *testing.T) {
 	e := setup(t)
-	w := e.k.Worker("browser", 2, func(i *store.WorkerInfo) { i.Capabilities = append(i.Capabilities, protocol.CapBrowser) })
+	w := e.k.Worker("browser", 4, func(i *store.WorkerInfo) { i.Capabilities = append(i.Capabilities, protocol.CapBrowser) })
 	auth := map[string]string{"Authorization": "Bearer fnk_browser"}
 	for _, tc := range []struct {
 		needs string
 		want  int
-	}{{"", 400}, {", needs: [browser]", 204}} {
+	}{{"", 204}, {", needs: [browser]", 204}, {", browser: false", 400}} {
 		p, r := e.k.Project("shop"+strings.ReplaceAll(tc.needs, " ", ""), nil)
 		e.k.Task(p, r, e.k.Spec("name: R\nsteps:\n  - {id: code, type: agent, profile: claude}\n  - {id: review, type: reviewer, profile: claude"+tc.needs+"}\n  - {id: approve, type: approval}\n"), nil)
 		code := e.k.MustClaim(w)

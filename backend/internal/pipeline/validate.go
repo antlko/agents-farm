@@ -221,6 +221,14 @@ func validate(s Spec, p *positions) []Error {
 		if !isCheck && ((st.Blocking != nil && !*st.Blocking) || p.has(i, "blocking")) {
 			e.add(p.stepLine(i, "blocking"), i, "blocking", "'blocking' is only for check steps; step '%s' is a %s step.", id, st.Type)
 		}
+		if st.Browser != nil || p.has(i, "browser") {
+			switch {
+			case !st.RunsAgent():
+				e.add(p.stepLine(i, "browser"), i, "browser", "'browser' is only for steps that run an agent; step '%s' is a %s step.", id, st.Type)
+			case st.Browser != nil && !*st.Browser && slices.Contains(st.Needs, "browser"):
+				e.add(p.stepLine(i, "browser"), i, "browser", "'browser: false' and 'needs: [browser]' cannot be used together on step '%s'. Remove one of them.", id)
+			}
+		}
 		if isCheck && st.Blocking != nil && !*st.Blocking && st.OnFail != nil {
 			e.add(p.stepLine(i, "on_fail"), i, "on_fail", "The step '%s' only reports (blocking: false), so 'on_fail' has no effect. Remove one of them.", id)
 		}

@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"regexp"
-	"slices"
 	"strings"
 
 	"agent-farm/internal/api/dto"
@@ -71,7 +70,7 @@ func (a *API) putArtifact(w http.ResponseWriter, r *http.Request, wk store.Worke
 		return
 	}
 	if step.Type != pipeline.TypeAgent && !a.runsPromptCheck(task, step) && !a.asksForBrowser(task, step) {
-		httpx.Err(w, dto.ErrInvalid, "Only an agent step, a test with a prompt, or a step with the Browser tool can upload screenshots.", nil)
+		httpx.Err(w, dto.ErrInvalid, "Only an agent step, a test with a prompt, or a step that has the browser can upload screenshots.", nil)
 		return
 	}
 	sumRaw := sha256.Sum256(body)
@@ -148,13 +147,14 @@ func (a *API) runsPromptCheck(task store.Task, step store.Step) bool {
 	return err == nil && step.Position < len(spec.Steps) && spec.Steps[step.Position].RunsAgent()
 }
 
-// asksForBrowser is true for a step that runs an agent and has the Browser tool ticked:
-// a reviewer or a planner with a browser takes screenshots like an agent step does.
+// asksForBrowser is true for a step that runs an agent and may have the browser (it does not
+// say browser: false): a reviewer or a planner on a worker with a browser takes screenshots
+// like an agent step does.
 func (a *API) asksForBrowser(task store.Task, step store.Step) bool {
 	spec, err := flow.SpecOf(task)
 	if err != nil || step.Position >= len(spec.Steps) {
 		return false
 	}
 	sp := spec.Steps[step.Position]
-	return sp.RunsAgent() && slices.Contains(sp.Needs, protocol.NeedBrowser)
+	return sp.RunsAgent() && sp.UsesBrowser()
 }

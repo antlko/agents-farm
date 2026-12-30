@@ -61,7 +61,7 @@ curl -fsSL https://farm.example.ts.net/install.sh | sh -s -- --token reg_...
 What happens, in order:
 
 1. `install.sh` downloads `farm-node` from your farm, checks its SHA-256 against the farm's list, and installs it to `~/.local/bin` without sudo. If that folder is not on your `PATH` it adds it in your shell startup file and prints the line to run in the current terminal. `farm-node uninstall` removes the worker again.
-2. `farm-node setup` runs in the same terminal and walks through seven numbered steps: check Docker and git, register with the one-time token, choose the agents and whether to add a browser, build the runner image (about 1.5 GB, with the browser 1.1 GB more, 5 to 15 minutes the first time; `tail -f` of the log is shown), sign in the agents, install the background service, run `doctor`.
+2. `farm-node setup` runs in the same terminal and walks through seven numbered steps: check Docker and git, register with the one-time token, choose the agents and whether to add a browser (Enter means yes), build the runner image (about 1.5 GB, with the browser 1.1 GB more, 5 to 15 minutes the first time; `tail -f` of the log is shown), sign in the agents, install the background service, run `doctor`.
 3. The dialog turns green and the worker appears under **Workers**.
 
 Choose the **API key** option when asked to sign in an agent (the default). A subscription login asks you to type `yes` after a notice about the vendor's terms; read it. You can skip sign-in and do it later with `farm-node login claude`.

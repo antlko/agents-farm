@@ -239,7 +239,7 @@ export function failureHint(code: string | null): string {
     case 'service_failed':
       return 'A service did not start. Check its Compose text in the settings, then retry.'
     case 'out_of_memory':
-      return 'Give the step more slots, or use a worker with more memory, then retry.'
+      return 'Lower the slots of the worker, so that each step gets more memory, or use a worker with more, then retry.'
     case 'usage_limit':
     case 'sign_in_required':
       return 'Sign in again on the worker (farm-node login), then retry.'

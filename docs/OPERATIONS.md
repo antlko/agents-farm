@@ -26,7 +26,7 @@ A server restart does not lose running work: at start it extends the lease of ev
 | `POSTGRES_PASSWORD` | required | Letters and digits only |
 | `ADMIN_SETUP_TOKEN` | random, logged at start | First-admin code |
 | `HOST_PORT` | `8080` | Published on `127.0.0.1` only |
-| `SLOT_CPUS`, `SLOT_MEMORY_MB` | `2`, `4096` | Farm-wide slot size |
+| `SLOT_CPUS`, `SLOT_MEMORY_MB` | `2`, `4096` | Farm-wide slot size. The memory is the least a slot gets; a worker with more memory shares all of it but one eighth (at least 1 GB) between its slots |
 | `TRUST_FORWARDED_FOR` | `false` | `true` makes the client address for login limits the last `X-Forwarded-For` entry (the one your own reverse proxy appends). Leave it off unless a proxy you control is the only way in |
 | `LEASE_SECONDS` | `60` | A step whose worker is silent this long is treated as lost |
 | `COMMIT_AUTHOR_NAME`, `COMMIT_AUTHOR_EMAIL` | `Agent Farm`, `agent-farm@localhost` | Author of pushed commits when a task has no chosen author (see Connections, Commit authors) |
@@ -133,7 +133,7 @@ Round 2 adds project memory, the Agents page, tests with a prompt, project funct
 2. Update the server (`git pull`, `docker compose up -d --build`). Running tasks continue; the server extends their leases at start. Migration `0004_round2` runs at start. It adds columns with constant defaults and new tables, so it is quick. The only rows it rewrites are the built-in pipelines you never edited. It is forward-only like the others: to go back, restore the backup into an empty database and start the tagged image.
 3. On the first start the server builds a summary for each finished task in the background (`BackfillSummaries`; safe to repeat). Every finished task gets one and the Memory tab of a project lists them under "Finished tasks", but only the summaries of tasks whose changes you approved are given to agents. Look at the server log if the Memory tab stays empty for a project with finished tasks.
 4. Workers are not required to update. A worker still on protocol revision 2 keeps getting every step it can run correctly (plan, agent, script checks, reviewer, pull request). It is not given a test with a prompt or a project function, and its page shows "An update is available" with the command. Update each worker when it suits you with `curl -fsSL <PUBLIC_URL>/install.sh | sh`.
-5. For browser tests run `farm-node setup --browser` on one worker (about 1.1 GB, built once, after you ask).
+5. A worker set up before the browser was on by itself has none: run `farm-node setup --browser` on it (about 1.1 GB, built once) so that steps with an agent can open pages. A later `setup` never turns it on by itself; a first one without questions does.
 6. Open a project and run "Set up project" once (it needs an updated worker, see step 4). It imports the repository's rules, skills and helpers and suggests what is missing; you approve each item.
 
 What changes for you:

@@ -86,7 +86,7 @@ You see only the buttons that are possible now:
 | Create PR, Push branch, Approve | The next step starts at once |
 | Send back | An earlier agent or plan step works again, with your note. Also offered when the push was refused |
 | Send answer | The agent gets your answer and goes on |
-| Retry | The failed step runs again, with the reason of the failure. Not offered in an archived project, and neither is Send back |
+| Retry | The failed step runs again, with the reason of the failure. For a step with an agent, a box **Browser** next to the button chooses the browser for this step, in this task only. Not offered in an archived project, and neither is Send back |
 | Keep waiting, Retry on another worker | Your decision when a worker is gone. Keep waiting is not offered when you removed that worker |
 | Download patch | The changes as a file, when the pipeline has no pull request |
 | Cancel task | Stops the task for good. A branch or a pull request that exists already stays |

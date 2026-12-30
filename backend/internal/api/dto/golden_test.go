@@ -66,6 +66,8 @@ func spec() pipeline.Spec {
 	s.Steps[0].Skills = []string{"style-guide"}
 	s.Steps[0].Model, s.Steps[0].Effort, s.Steps[0].Asks = "opus", "high", "once"
 	s.Steps[0].Component = "coder-2"
+	no := false
+	s.Steps[0].Browser = &no
 	return *s
 }
 
@@ -147,7 +149,8 @@ func TestGoldenOverviewAndTasks(t *testing.T) {
 	golden(t, "question_minimal", dto.Question{Title: "How long?", Details: "", Options: []string{}, Recommended: nil})
 	golden(t, "report", dto.Report{Title: "Added card limits", Body: "## Summary\nDone.", Details: "", Source: "file", StepKey: "code", Attempt: 2, At: t0})
 	golden(t, "artifact", dto.Artifact{ID: 7, Name: "after.png", ContentType: "image/png", Size: 2048, StepKey: "code", Attempt: 1})
-	golden(t, "worker_lost_request", dto.WorkerLostRequest{Action: "wait"})
+	golden(t, "worker_lost_request", dto.WorkerLostRequest{Action: "retry", Browser: ptr(false)})
+	golden(t, "retry_request", dto.RetryRequest{Browser: ptr(false)})
 	golden(t, "task_diff", dto.TaskDiff{BaseSHA: "0123abc", PatchSHA256: "ab12", Files: []dto.DiffFile{
 		{Path: "a_test.go", OldPath: ptr("old_test.go"), Status: "renamed", Additions: 3, Deletions: 1, IsTest: true, Binary: false, Patch: "@@ -1 +1 @@\n", Truncated: true}}})
 }
@@ -297,7 +300,7 @@ func fullStep() pipeline.Step {
 	f := false
 	return pipeline.Step{ID: "look", Type: "check", Component: "tester-2", Name: "Look at the site", Profile: "claude", Worker: "macbook", Machine: "gaming-pc", Prompt: "Open the site.", Run: "./deploy.sh", Slots: 1,
 		Needs: []string{"browser"}, Secrets: []string{"TEST_USER"}, OnFail: &pipeline.OnFail{Goto: "code", Max: 2},
-		Model: "claude-sonnet-5-6", Effort: "medium", Skills: []string{"style-guide"}, Subagents: []string{"db-expert"}, Blocking: &f}
+		Model: "claude-sonnet-5-6", Effort: "medium", Skills: []string{"style-guide"}, Subagents: []string{"db-expert"}, Blocking: &f, Browser: &f}
 }
 
 func TestGoldenRound2(t *testing.T) {

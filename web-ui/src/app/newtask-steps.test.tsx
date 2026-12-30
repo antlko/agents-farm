@@ -175,30 +175,51 @@ describe('New task: the steps', () => {
 })
 
 describe('the step editor: tools', () => {
-  it('every step that runs an agent has a Browser tool; an approval has none', async () => {
+  it('every step that runs an agent has the Browser ticked; an approval has none', async () => {
     const user = userEvent.setup()
     const { server } = renderApp('/tasks/new?project=1')
     const list = await screen.findByRole('list', { name: 'Pipeline steps' })
     const group = () => screen.queryByRole('group', { name: 'Tools' })
-    // Code: ticking it asks for a worker with a browser, and the card says so
-    expect(within(group()!).getByRole('checkbox', { name: 'Browser' })).not.toBeChecked()
-    await user.click(screen.getByRole('checkbox', { name: 'Browser' }))
+    // Code: the browser is on, and any worker may take the step
+    expect(within(group()!).getByRole('checkbox', { name: 'Browser' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Only on a worker with a browser' })).not.toBeChecked()
+    // ticking the second box asks for a worker with a browser, and the card says so
+    await user.click(screen.getByRole('checkbox', { name: 'Only on a worker with a browser' }))
     expect(within(list.querySelector('[data-step="code"]') as HTMLElement).getByText('browser')).toBeInTheDocument()
-    // Review: the same field, its own value
+    // Review: the same fields, its own values
     await user.click(within(list).getByRole('button', { name: /^Review/ }))
+    expect(screen.getByRole('checkbox', { name: 'Browser' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Only on a worker with a browser' })).not.toBeChecked()
+    // unticking the browser removes the second box and writes browser: false
+    await user.click(screen.getByRole('checkbox', { name: 'Browser' }))
     expect(screen.getByRole('checkbox', { name: 'Browser' })).not.toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: 'Only on a worker with a browser' })).not.toBeInTheDocument()
     // Approve runs no agent
     await user.click(within(list).getByRole('button', { name: /^Approve/ }))
     expect(group()).not.toBeInTheDocument()
+    // Code: unticking removes the worker rule too, ticking again brings the box back without it
     await user.click(within(list).getByRole('button', { name: /^Code/ }))
-    expect(screen.getByRole('checkbox', { name: 'Browser' })).toBeChecked()
+    await user.click(screen.getByRole('checkbox', { name: 'Browser' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Browser' }))
+    expect(screen.getByRole('checkbox', { name: 'Only on a worker with a browser' })).not.toBeChecked()
     await user.type(screen.getByLabelText('What should be done, and why?'), 'Look at the page')
     await screen.findByText('Starts right away')
     await user.click(panel().getByRole('button', { name: 'Start task' }))
     await waitFor(() => expect(server.calls.some((c) => c.method === 'POST' && c.path === '/api/tasks')).toBe(true))
     const sent = (server.calls.find((c) => c.method === 'POST' && c.path === '/api/tasks')!.body as { pipeline: Spec }).pipeline.steps
-    expect(sent.find((x) => x.id === 'code')!.needs).toEqual(['browser'])
-    expect(sent.find((x) => x.id === 'review')!.needs).toEqual([])
+    expect(sent.find((x) => x.id === 'code')).toMatchObject({ needs: [] })
+    expect(sent.find((x) => x.id === 'code')!.browser).toBeUndefined()
+    expect(sent.find((x) => x.id === 'review')).toMatchObject({ needs: [], browser: false })
+  })
+
+  it('unticking the Browser removes the worker rule from needs', async () => {
+    const user = userEvent.setup()
+    renderApp('/tasks/new?project=1')
+    const list = await screen.findByRole('list', { name: 'Pipeline steps' })
+    await user.click(screen.getByRole('checkbox', { name: 'Only on a worker with a browser' }))
+    expect(within(list.querySelector('[data-step="code"]') as HTMLElement).getByText('browser')).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Browser' }))
+    expect(within(list.querySelector('[data-step="code"]') as HTMLElement).queryByText('browser')).not.toBeInTheDocument()
   })
 })
 
@@ -236,7 +257,7 @@ describe('the step editor: the test step and the component', () => {
     const { user, server } = await addCheck()
     const list = screen.getByRole('list', { name: 'Pipeline steps' })
     await user.type(screen.getByLabelText('What to test'), 'Look at it')
-    await user.click(screen.getByRole('checkbox', { name: 'Browser' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Only on a worker with a browser' }))
     const fail = screen.getByLabelText('If it finds problems')
     expect(within(fail).getAllByRole('option').map((o) => o.textContent)).toEqual([
       'Back to Code',

@@ -566,9 +566,9 @@ steps:
 	}
 }
 
-// The browser is used when the worker has one: an agent that may change files and a test
-// with a prompt get the browser image and the browser rules without the checkbox; a
-// step that only reads gets them only with it. The checkbox alone restricts the worker.
+// The browser is used when the worker has one: every step that runs an agent (plan, agent
+// of any file mode, reviewer, a test with a prompt) gets the browser image and the browser
+// rules, unless it says browser: false. Only needs: [browser] restricts the worker.
 func TestAStepGetsTheBrowserOfItsWorkerWithoutTheCheckbox(t *testing.T) {
 	cases := []struct {
 		name, step string
@@ -577,8 +577,15 @@ func TestAStepGetsTheBrowserOfItsWorkerWithoutTheCheckbox(t *testing.T) {
 	}{
 		{"agent that keeps changes", "{id: s, type: agent, profile: claude}", true, true},
 		{"agent on a worker without a browser", "{id: s, type: agent, profile: claude}", false, false},
-		{"agent that only reads (analyst)", "{id: s, type: agent, component: analyst, profile: claude}", true, false},
-		{"reviewer", "{id: s, type: reviewer, profile: claude}", true, false},
+		{"agent that only reads (analyst)", "{id: s, type: agent, component: analyst, profile: claude}", true, true},
+		{"reviewer", "{id: s, type: reviewer, profile: claude}", true, true},
+		{"plan", "{id: s, type: plan, profile: claude}", true, true},
+		{"plan on a worker without a browser", "{id: s, type: plan, profile: claude}", false, false},
+		{"agent that says false", "{id: s, type: agent, profile: claude, browser: false}", true, false},
+		{"analyst that says false", "{id: s, type: agent, component: analyst, profile: claude, browser: false}", true, false},
+		{"reviewer that says false", "{id: s, type: reviewer, profile: claude, browser: false}", true, false},
+		{"plan that says false", "{id: s, type: plan, profile: claude, browser: false}", true, false},
+		{"test that says false", "{id: s, type: check, profile: claude, prompt: Look at it., browser: false}", true, false},
 		{"test with a prompt", "{id: s, type: check, profile: claude, prompt: Look at it.}", true, true},
 		{"test with a script only", "{id: s, type: check, run: make test}", true, false},
 		{"reviewer that asks for it", "{id: s, type: reviewer, profile: claude, needs: [browser]}", true, true},

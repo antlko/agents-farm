@@ -70,7 +70,7 @@ But the step **fails with "no changes"** in these cases, so an agent that did no
 - An earlier step has changed files already.
 - A check or a review sent the work back, and the agent changed nothing.
 
-Then you can press Retry, or Send back with a note.
+Then you can press Retry, or Send back with a note. Next to Retry there is a box **Browser** (only when the failed step runs an agent): it starts as the step has it, and it counts for this task only. See [Browser](#browser).
 
 Without a pull request step the changes are not pushed. The page of the task offers them as a patch.
 
@@ -144,7 +144,11 @@ A step after the pull request cannot send the task back to a step before it.
 
 ## Slots {#slots}
 
-A slot is a share of a worker: 2 processors and 4 GB of memory, unless the server is set up with other values (`SLOT_CPUS` and `SLOT_MEMORY_MB`). A container gets as much as its step has slots, and not more.
+A slot is a share of a worker: 2 processors and at least 4 GB of memory, unless the server is set up with other values (`SLOT_CPUS` and `SLOT_MEMORY_MB`). A container gets as much as its step has slots, and not more.
+
+**Memory.** A worker with more memory than its slots need shares all of it between them. One eighth, at least 1 GB, stays for the system, and the [services](#services) of a step come out of its share. A worker with 12 GB and one slot gives a step about 10 GB, with two slots about 5 GB each. So fewer slots mean more memory for each step.
+
+**"The step ran out of memory"** means the step reached its own limit, not that the machine was full. The message names the limit. Lower the slots of the worker or use a machine with more memory, then retry. When only one program in the step was stopped, such as a test or a browser tab, and the step still ended well, its result counts and the log has a line about it.
 
 - **A worker** has 1 to 64 slots. You set the number on its page. The page also says how many the machine has room for.
 - **A step** takes 1 slot unless the pipeline says more. `all` means the whole worker: the step waits until the machine is free and then runs alone.
@@ -260,6 +264,7 @@ steps:
 | `slots` | steps that run something | 1 to 64, or `all` for the whole worker. Without it: 1 |
 | `secrets` | steps that run something | Names of [secrets](#secrets) of the project. Only this step gets their values. Services have no key: every agent and check step gets the [services](#services) of its project, and a secret and a service must not use the same variable name |
 | `needs` | not in an approval | What the worker must have: `browser`, `docker` or `local_repos` |
+| `browser` | steps that run an agent | `false` = the step never gets the browser. Without the line it gets the [browser](#browser) of its worker when there is one. `true` is the same as no line; `false` together with `needs: [browser]` is an error |
 
 A key the farm does not know is an error that names its line, so a typing mistake never passes silently.
 

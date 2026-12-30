@@ -33,7 +33,8 @@
           "researcher",
           "adviser"
         ],
-        "blocking": true
+        "blocking": true,
+        "browser": false
       },
       {
         "id": "review",
@@ -131,7 +132,8 @@
         "subagents": [
           "db-expert"
         ],
-        "blocking": false
+        "blocking": false,
+        "browser": false
       }
     ]
   },

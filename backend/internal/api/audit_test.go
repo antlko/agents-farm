@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"agent-farm/internal/api/dto"
+	"agent-farm/internal/flow"
 	"agent-farm/internal/protocol"
 )
 
@@ -89,5 +90,32 @@ func TestDiffOfATaskWhosePatchFileWasChangedIsRefused(t *testing.T) {
 		if r := e.browser("GET", u, nil); r.StatusCode != 409 || !strings.Contains(string(r.Body), "no longer match") {
 			t.Fatalf("%s: %d %s", u, r.StatusCode, r.Body)
 		}
+	}
+}
+
+// The retry body is optional: none is the plain retry, {"browser": false} also
+// switches the browser off for the step in the task's own copy, a wrong body is refused.
+func TestRetryBodyIsOptionalAndTakesTheBrowser(t *testing.T) {
+	e := newEnv(t)
+	e.signUp()
+	n := e.newWorker("vm")
+	task := s1Task(e, s1Project(e, "shop"), "Default")
+	url := fmt.Sprintf("/api/tasks/%d/retry", task.ID)
+	reason := protocol.ReasonHarnessFailed
+	fail := func() {
+		a := *n.claim().Assignment
+		e.mustStatus(n.result(a, protocol.ResultRequest{Outcome: "error", ReasonCode: &reason, Message: ptr("boom"), DurationS: 1}), 200)
+	}
+	fail()
+	e.mustStatus(e.browser("POST", url, nil), 200)
+	fail()
+	if r := e.browser("POST", url, map[string]any{"browser": "yes"}); r.StatusCode != 400 {
+		t.Fatalf("a wrong body: %d %s", r.StatusCode, r.Body)
+	}
+	e.mustStatus(e.browser("POST", url, dto.RetryRequest{Browser: ptr(false)}), 200)
+	row, err := e.k.St.Q().TaskByID(e.k.Ctx, task.ID)
+	e.k.Must(err)
+	if got, err := flow.SpecOf(row); err != nil || got.Steps[0].UsesBrowser() {
+		t.Fatalf("the task's copy: %v %s", err, row.Pipeline)
 	}
 }

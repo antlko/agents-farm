@@ -193,7 +193,8 @@ export function runsAgent(s: PipelineStep): boolean {
 
 /** A check without a prompt cannot have an agent's settings: the parser refuses them alone (spec 8.6). */
 export function clearAgentSettings(s: PipelineStep): PipelineStep {
-  return { ...s, component: '', profile: '', machine: '', model: '', effort: '', asks: '', skills: [], subagents: [], needs: s.needs.filter((n) => n !== 'browser') }
+  const { browser: _browser, ...rest } = s
+  return { ...rest, component: '', profile: '', machine: '', model: '', effort: '', asks: '', skills: [], subagents: [], needs: s.needs.filter((n) => n !== 'browser') }
 }
 
 /** The text of a check's prompt changed. Going from none to some gives it a profile; clearing it clears the rest. */
@@ -334,6 +335,7 @@ function stepField(k: keyof PipelineStep, type: StepType): string {
     case 'run':
       return 'Script'
     case 'needs':
+    case 'browser':
       return 'Tools'
     case 'on_fail':
     case 'blocking':

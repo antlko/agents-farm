@@ -171,15 +171,17 @@ Claude Code sends the numbers with its answers but does not document them, so a 
 
 ## Browser {#browser}
 
-With a browser, agents can open pages and take screenshots. It needs a larger image, about 1.1 GB. The first setup of a worker asks whether to add it, and Enter means yes. To add it later, run this on the machine:
+With a browser, agents can open pages and take screenshots. It needs a larger image, about 1.1 GB. The first setup of a worker adds it: it asks, and Enter means yes. A first setup without questions (`--yes`) adds it too. Only with your own runner image, or with `--no-browser`, it stays off. A later setup never changes the choice by itself. To add it later, run this on the machine:
 
 ```
 farm-node setup --browser
 ```
 
-`farm-node setup --no-browser` turns it off. A setup without questions (`--yes`) adds it only with `--browser`.
+`farm-node setup --no-browser` turns it off.
 
-Every step with an agent has **Tools**, **Browser** in the pipeline editor (`needs: [browser]`): ticked, only a worker with a browser takes the step. Without it, an agent step that may change files, and a test with a prompt, still get the browser when the worker that takes them has one; nothing else changes about which worker is chosen. Planners, reviewers and project functions get it only with the checkbox; a ticked planner or reviewer can attach screenshots too. The agent is told how to drive a Chromium without a window, to save a screenshot of what a user sees, and where to save it.
+Every step that runs an agent (plan, agent, reviewer, a test with a prompt) gets the browser when the worker that takes it has one. Under **Tools** in the pipeline editor the box **Browser** is ticked; untick it for a step that never needs one (`browser: false`). The box **Only on a worker with a browser** below it (`needs: [browser]`) makes the step wait for such a worker; without it any worker may take the step, and a worker without a browser runs it without one. Project functions get no browser by themselves. The agent is told how to drive a Chromium without a window, to save a screenshot of what a user sees, and where to save it. Screenshots of every such step are kept.
+
+On a task that failed, **Retry** has a box **Browser** next to it. It starts as the step has it, and the choice counts for this task only; the saved pipeline stays as it is.
 
 The browser runs without its own protection inside the container. Test only sites you trust.
 

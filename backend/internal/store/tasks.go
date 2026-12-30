@@ -77,6 +77,12 @@ func (q Q) SaveTask(ctx context.Context, t Task, now time.Time) error {
 	return err
 }
 
+// SetTaskPipeline replaces the task's own copy of its pipeline (never the saved one).
+func (q Q) SetTaskPipeline(ctx context.Context, id int64, pipeline []byte, now time.Time) error {
+	_, err := exec(ctx, q.db, `UPDATE tasks SET pipeline=$2, updated_at=$3 WHERE id=$1`, id, pipeline, now)
+	return err
+}
+
 func (q Q) StepsOfTask(ctx context.Context, taskID int64) ([]Step, error) {
 	return many[Step](ctx, q.db, `SELECT `+cols[Step]()+` FROM steps WHERE task_id=$1 ORDER BY position`, taskID)
 }

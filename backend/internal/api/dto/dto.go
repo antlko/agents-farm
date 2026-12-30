@@ -402,9 +402,18 @@ type AnswerRequest struct {
 	Answers []string `json:"answers,omitempty"`
 }
 
-// WorkerLostRequest is POST /api/tasks/{id}/worker-lost.
+// WorkerLostRequest is POST /api/tasks/{id}/worker-lost. Browser is optional: see
+// RetryRequest (only with action retry).
 type WorkerLostRequest struct {
-	Action string `json:"action"`
+	Action  string `json:"action"`
+	Browser *bool  `json:"browser,omitempty"`
+}
+
+// RetryRequest is the optional body of POST /api/tasks/{id}/retry (an empty body is
+// fine). Browser, when given, sets whether the step that is queued again gets the
+// browser: in the task's own pipeline copy only.
+type RetryRequest struct {
+	Browser *bool `json:"browser,omitempty"`
 }
 
 // DiffFile is one changed file. Patch is truncated to MaxDiffBytesPerFile.

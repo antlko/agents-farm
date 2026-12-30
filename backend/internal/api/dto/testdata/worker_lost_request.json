@@ -1,3 +1,4 @@
 {
-  "action": "wait"
+  "action": "retry",
+  "browser": false
 }

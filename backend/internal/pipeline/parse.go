@@ -20,7 +20,7 @@ var unsupportedKeys = map[string]string{
 	"nodes":       "'nodes' is not set in the pipeline. Choose workers in the project settings, or pick one worker when you create a task.",
 }
 
-var stepKeys = []string{"id", "type", "component", "name", "profile", "worker", "machine", "prompt", "run", "slots", "needs", "secrets", "model", "effort", "asks", "skills", "subagents", "blocking", "on_fail", "on_reject"}
+var stepKeys = []string{"id", "type", "component", "name", "profile", "worker", "machine", "prompt", "run", "slots", "needs", "secrets", "model", "effort", "asks", "skills", "subagents", "blocking", "browser", "on_fail", "on_reject"}
 var topKeys = []string{"name", "description", "on_node_lost", "steps"}
 
 var yamlLineRe = regexp.MustCompile(`line (\d+): (.*)`)
@@ -344,6 +344,13 @@ func (p *parser) readStep(n *yaml.Node) Step {
 				st.Blocking = &b
 			} else {
 				p.add(v.Line, "'blocking' must be true or false.")
+			}
+		case "browser":
+			var b bool
+			if v.Kind == yaml.ScalarNode && v.ShortTag() == "!!bool" && v.Decode(&b) == nil {
+				st.Browser = &b
+			} else {
+				p.add(v.Line, "'browser' must be true or false.")
 			}
 		case "on_fail", "on_reject":
 			if st.OnFail != nil {

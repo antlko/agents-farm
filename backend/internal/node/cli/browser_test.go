@@ -206,3 +206,45 @@ func TestFirstSetupAsksForTheBrowser(t *testing.T) {
 		})
 	}
 }
+
+// Without questions the first setup turns the browser on too, unless --no-browser is given or
+// the user has an image of their own; a later setup never changes the choice by itself.
+func TestFirstSetupWithoutQuestionsTurnsTheBrowserOn(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		extra []string
+		on    bool
+	}{
+		{"plain", nil, true},
+		{"--no-browser", []string{"--no-browser"}, false},
+		{"own image", []string{"--runner-image", "my-small-image:1"}, false},
+		{"own image and --browser", []string{"--runner-image", "my-small-image:1", "--browser"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newTH(t)
+			bin, calls, _ := browserDockerBin(t, false)
+			h.env.Docker = &container.Docker{Bin: bin}
+			fake := nodetest.New()
+			defer fake.Close()
+			args := append([]string{"setup", "--server", fake.URL, "--token", "reg_good", "--yes", "--no-service", "--agents", "demo=" + h.script(),
+				"--allow-local-repos", "--slots", "1"}, tc.extra...)
+			if code := h.run(args...); code != 0 {
+				t.Fatalf("exit %d\n%s\n%s", code, h.out, h.errb)
+			}
+			if on := loadCfg(t, h).Runner.Browser; on != tc.on {
+				t.Fatalf("browser %v, want %v", on, tc.on)
+			}
+			b, _ := os.ReadFile(calls)
+			if built := strings.Contains(string(b), "-browser"); built != tc.on {
+				t.Errorf("browser image built: %v\n%s", built, b)
+			}
+			// a later setup keeps it either way
+			if code := h.run("setup", "--yes", "--no-service"); code != 0 {
+				t.Fatalf("exit %d\n%s\n%s", code, h.out, h.errb)
+			}
+			if loadCfg(t, h).Runner.Browser != tc.on {
+				t.Error("a later setup changed the choice")
+			}
+		})
+	}
+}

@@ -191,7 +191,7 @@ func PreviewInput(proj store.Project, spec pipeline.Spec, i int, list []agents.A
 	in := Input{
 		StepType: st.Type, StepPrompt: st.Prompt, Instructions: proj.Instructions, ProjectID: proj.ID,
 		Title: "(the task you write)", Description: "(the task you write)", Skills: st.Skills, MemoryPlaceholder: true,
-		HasScript: strings.TrimSpace(st.Run) != "", NeedsBrowser: slices.Contains(st.Needs, protocol.CapBrowser),
+		HasScript: strings.TrimSpace(st.Run) != "", NeedsBrowser: st.RunsAgent() && st.UsesBrowser(), // the worker decides at run time; the preview shows the part
 		ChangedFiles: []string{"(the files the steps before changed)"},
 	}
 	in.Component, _ = agents.ForStep(list, st)
