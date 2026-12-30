@@ -596,9 +596,11 @@ const (
 //     drops the blank lines before it and answers 0 only if it reached it.
 //   - When the script has ended, run.sh waits for the reader (a shell read loop is
 //     slower than a fast script), at most about 30 s, and not at all when the cat is
-//     gone (a full disk). If the reader did not reach the end line, for whatever
-//     reason, the log says that it is cut and shows the last lines from the file, so
-//     the error of a failed script is never lost.
+//     gone (a full disk). A cat that has closed the pipe can still count as running
+//     for a moment; the end line cannot be written then, and that ends the wait too.
+//     If the reader did not reach the end line, for whatever reason, the log says
+//     that it is cut and shows the last lines from the file, so the error of a failed
+//     script is never lost.
 //   - The script runs without the agent's credential variables. This only stops
 //     accidents; spec 9.2 says what remains.
 //   - Only POSIX shell and BusyBox tools are used: it has to run in an Alpine image too.
@@ -625,7 +627,8 @@ func (s *Step) scriptThenAgentPrefix() string {
 	b.WriteString("full=; kill -0 $C 2>/dev/null || full=1\n")
 	b.WriteString("( printf '\\n%s\\n' \"$M\" >&4 ) 2>/dev/null & W=$!\n")
 	b.WriteString("exec 3>&- 4>&-\n")
-	fmt.Fprintf(&b, "i=0; while [ -z \"$full\" ] && kill -0 $P 2>/dev/null && [ $i -lt %d ]; do sleep 0.2 2>/dev/null || sleep 1; i=$((i+1)); done\n", scriptDrainTries)
+	// w: the writer of the end line ($W) has not been checked yet
+	fmt.Fprintf(&b, "i=0; w=1; while [ -z \"$full\" ] && kill -0 $P 2>/dev/null && [ $i -lt %d ]; do sleep 0.2 2>/dev/null || sleep 1; i=$((i+1)); if [ -n \"$w\" ] && ! kill -0 $W 2>/dev/null; then w=; wait $W 2>/dev/null || full=1; fi; done\n", scriptDrainTries)
 	b.WriteString("kill $P $T $W 2>/dev/null; wait $P 2>/dev/null; seen=$?\n")
 	b.WriteString("if [ -n \"$full\" ]; then echo '[farm] The script output could not be saved to the end. Is the disk full?'; fi\n")
 	fmt.Fprintf(&b, "if [ $seen -ne 0 ]; then echo '[farm] The log is cut here. The last lines of the script output:'; last | tail -n %d | show; fi\n", scriptLateTail)

@@ -84,6 +84,9 @@ func TestEndOfALongFastScriptOutputIsNotLost(t *testing.T) {
 	if !strings.Contains(out, "line 29999\n") || !strings.Contains(out, "line 0\n") {
 		t.Error("the output is not complete")
 	}
+	if strings.Contains(out, "could not be saved") || strings.Contains(out, "The log is cut here") {
+		t.Error("a complete log must not say that it is cut")
+	}
 	if strings.Contains(out, "AGENT-STARTED") {
 		t.Error("a failed script must not start the agent")
 	}
@@ -105,6 +108,9 @@ func TestScriptOutputIsCompleteWhenTheReaderIsLate(t *testing.T) {
 	if code != scriptFailedExit {
 		t.Fatalf("exit %d", code)
 	}
+	if strings.Contains(out, "could not be saved") || strings.Contains(out, "The log is cut here") {
+		t.Error("a complete log must not say that it is cut")
+	}
 	if !strings.Contains(out, "line 299\n") || !strings.Contains(out, "THE ERROR THAT MATTERS") {
 		t.Errorf("the end of the output was lost (%d bytes shown)", len(out))
 	}
@@ -116,6 +122,28 @@ func TestRunShEndsWhenTheOutputCannotBeSaved(t *testing.T) {
 	start := time.Now()
 	out, code, _ := runScriptPart(t, "i=0; while [ $i -lt 30000 ]; do echo \"line $i\"; i=$((i+1)); done", func(rs string) string {
 		return strings.Replace(rs, `cat >> "$S" 2>/dev/null < "$F" &`, `head -c 1000 >> "$S" 2>/dev/null < "$F" &`, 1)
+	})
+	if code != scriptFailedExit {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	if !strings.Contains(out, "could not be saved to the end") || !strings.Contains(out, "The log is cut here") {
+		t.Errorf("the log does not say that it is not complete:\n%s", out)
+	}
+	if d := time.Since(start); d > 20*time.Second {
+		t.Errorf("run.sh took %s", d)
+	}
+}
+
+// The same, but the process that saves the output has closed the pipe and still runs
+// when the script ends. run.sh must notice it and not wait the whole 30 seconds.
+func TestRunShEndsWhenTheSaverStopsReadingButStillRuns(t *testing.T) {
+	start := time.Now()
+	out, code, _ := runScriptPart(t, "i=0; while [ $i -lt 30000 ]; do echo \"line $i\"; i=$((i+1)); done", func(rs string) string {
+		const saver = `cat >> "$S" 2>/dev/null < "$F" &`
+		if !strings.Contains(rs, saver) {
+			t.Fatal("run.sh does not save the output the way this test expects")
+		}
+		return strings.Replace(rs, saver, `{ head -c 1000 >> "$S" 2>/dev/null; exec < /dev/null; sleep 3; } < "$F" &`, 1)
 	})
 	if code != scriptFailedExit {
 		t.Fatalf("exit %d\n%s", code, out)
@@ -144,6 +172,9 @@ func TestOutputWithoutAFinalNewlineAndAJsonLineAreShown(t *testing.T) {
 	out, code, _ := runScriptPart(t, "echo '{\"type\":\"result\"}'\nprintf 'no newline at the end'", nil)
 	if code != 0 {
 		t.Fatalf("exit %d\n%s", code, out)
+	}
+	if strings.Contains(out, "could not be saved") || strings.Contains(out, "The log is cut here") {
+		t.Error("a complete log must not say that it is cut")
 	}
 	for _, want := range []string{" {\"type\":\"result\"}\n", "no newline at the end\n" + scriptEndLine + "\n", "AGENT-STARTED"} {
 		if !strings.Contains(out, want) {
