@@ -730,7 +730,7 @@ func (a *app) setupService(ctx context.Context, s *session, p *prompter, o *setu
 	// a service turned off earlier stays off unless the user says yes now
 	want := !s.cfg.NoService
 	if p.Interactive() {
-		want, _ = p.Confirm("Install the background service so the worker starts at login and keeps running?", want)
+		want, _ = p.Confirm("Install the background service so the worker starts on its own and keeps running?", want)
 	}
 	if !want {
 		a.println("      skipped. Start the worker yourself: farm-node run   (or later: farm-node service enable)")

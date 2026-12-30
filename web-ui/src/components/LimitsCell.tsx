@@ -19,11 +19,13 @@ export function LimitBar({ percent, label }: { percent: number; label: string })
 /**
  * The Claude / Codex cell of a worker. A ready or limited profile is a button that opens what the farm knows about the
  * limits of that sign-in; the cell keeps "Ready" when nothing is known. The numbers come from this farm's own runs only.
+ * An offline worker is never "Ready": its sign-in was true when it was last seen.
  */
 export function LimitsCell({ worker, profile, now }: { worker: Worker; profile: ProfileInfo | undefined; now: Date }) {
   const [open, setOpen] = useState(false)
   const harness = profile?.harness === 'codex' ? 'codex' : 'claude'
-  const c = profileCell({ profiles: profile ? [profile] : [] }, harness, now)
+  const known = profileCell({ profiles: profile ? [profile] : [] }, harness, now)
+  const c = profile && worker.status === 'offline' ? { text: 'Offline', tone: 'neutral' as const } : known
   if (!profile || (profile.status !== 'ready' && profile.status !== 'limit_reached')) {
     return <span className={`profile-cell tone-${c.tone}`}>{c.text}</span>
   }

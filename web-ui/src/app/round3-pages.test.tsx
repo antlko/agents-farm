@@ -265,16 +265,16 @@ describe('New task: your part', () => {
 })
 
 describe('Tasks without a pull request', () => {
-  it('approves a plan without changes and counts down to the next step', async () => {
+  it('approves a plan without changes and starts the next step at once', async () => {
     const user = userEvent.setup()
     const { server } = renderApp('/tasks/162', { seed: 'demo' })
     expect(await screen.findByRole('heading', { name: 'The plan' })).toBeInTheDocument()
     expect(screen.queryByText('The agent did not write a report.')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Approve' }))
-    expect(await screen.findByText(/^Starting Code in \d+ s$/)).toBeInTheDocument()
-    expect(server.calls.find((c) => c.path === '/api/tasks/162/approve')!.body).toEqual({ patch_sha256: '' })
-    await user.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument())
+    expect(server.calls.find((c) => c.path === '/api/tasks/162/approve')!.body).toEqual({ patch_sha256: '', step: 'agree' })
+    expect(server.task(162)!).toMatchObject({ status: 'running', stage_label: 'Code, running' })
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
   })
   it('a report without changes is the first card, with its details open', async () => {
     renderApp('/tasks/160', { seed: 'demo' })

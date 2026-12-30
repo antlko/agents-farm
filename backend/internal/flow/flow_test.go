@@ -410,45 +410,26 @@ func toApproval(t *testing.T) (*testkit.Kit, store.Worker, store.Task) {
 	return k, w, task
 }
 
-func TestApproveUndoAndTicker(t *testing.T) {
+func TestApproveStartsTheNextStepAtOnce(t *testing.T) {
 	k, w, task := toApproval(t)
 	if _, err := k.F.Approve(k.Ctx, task.ID, "wrong"); err == nil {
 		t.Fatal("approve with a different diff hash must fail")
 	} else if fe := err.(*flow.Error); fe.Code != dto.ErrDiffChanged {
 		t.Fatalf("code %s", fe.Code)
 	}
+	if acts := flow.Actions(k.Reload(task.ID), k.Steps(task.ID)); strings.Join(acts, ",") != "approve,send_back,cancel" {
+		t.Fatalf("actions %v", acts)
+	}
 	sha := *k.Reload(task.ID).PatchSHA256
 	got, err := k.F.Approve(k.Ctx, task.ID, sha)
 	k.Must(err)
-	if got.ApproveAt == nil || !got.ApproveAt.Equal(k.Clock.Now().Add(10*time.Second)) {
-		t.Fatalf("approve_at %v", got.ApproveAt)
+	// no wait and no sweep: the clock did not move
+	if g := k.Reload(task.ID); got.Status != "queued" || g.Status != "queued" || g.HumanReason != nil {
+		t.Fatalf("after approve: %s %+v", got.Status, g)
 	}
-	if acts := flow.Actions(k.Reload(task.ID), k.Steps(task.ID)); len(acts) != 2 || acts[0] != dto.ActionUndoApprove {
-		t.Fatalf("actions %v", acts)
-	}
-	k.Clock.Advance(5 * time.Second)
-	k.Must(k.F.Sweep(k.Ctx))
-	if k.Reload(task.ID).Status != "needs_human" {
-		t.Fatal("approved too early")
-	}
-	k.Must(k.F.UndoApprove(k.Ctx, task.ID))
-	if k.Reload(task.ID).ApproveAt != nil {
-		t.Fatal("undo did not clear")
-	}
-	k.Clock.Advance(20 * time.Second)
-	k.Must(k.F.Sweep(k.Ctx))
-	if k.Reload(task.ID).Status != "needs_human" {
-		t.Fatal("undone approval still proceeded")
-	}
-	if err := k.F.UndoApprove(k.Ctx, task.ID); err == nil {
-		t.Fatal("undo without approval must fail")
-	}
-	_, err = k.F.Approve(k.Ctx, task.ID, sha)
-	k.Must(err)
-	k.Clock.Advance(11 * time.Second)
-	k.Must(k.F.Sweep(k.Ctx))
-	if g := k.Reload(task.ID); g.Status != "queued" || g.ApproveAt != nil {
-		t.Fatalf("after ticker: %+v", g)
+	// a second click must not pass a second step
+	if _, err := k.F.Approve(k.Ctx, task.ID, sha); err == nil || err.(*flow.Error).Code != dto.ErrWrongState {
+		t.Fatalf("approve twice: %v", err)
 	}
 	if s := k.Step(task.ID, "approve"); s.Status != "passed" {
 		t.Fatalf("approve step %s", s.Status)

@@ -24,7 +24,7 @@ Stack: one Go server binary with an embedded React SPA, on Postgres. One Go work
 - Developer accounts, visual testing, memory and the visual pipeline editor are separable, so they wait.
 
 ### 1.1 In scope
-- Server: first-admin setup, login, projects, repositories by URL, encrypted secrets, pipelines, tasks, queue and dispatcher, leases, logs, diffs, approval with a 10 s undo, PR creation on github.com, SSE.
+- Server: first-admin setup, login, projects, repositories by URL, encrypted secrets, pipelines, tasks, queue and dispatcher, leases, logs, diffs, approval, PR creation on github.com, SSE.
 - Dashboard: Setup, Login, Control room, New task, Task, Projects, New project, Project settings, Worker, Pipelines, "Connect worker" dialog.
 - Worker: `farm-node` for Linux and macOS, amd64 and arm64. Windows runs the Linux build inside WSL2 with the same install command.
 - Harnesses: `claude`, `codex`, `script` (any executable; used for tests).
@@ -86,7 +86,7 @@ No dependency beyond this table without asking the orchestrator.
 | `TRUST_FORWARDED_FOR` | `false` | `true` makes the client address for login limits the last `X-Forwarded-For` entry (the one your own reverse proxy appends). Leave it off unless a proxy you control is the only way in |
 | `NODE_BINARIES_DIR` | `/downloads` | served at `/dl/` |
 | `SLOT_CPUS` / `SLOT_MEMORY_MB` | `2` / `4096` | farm-wide slot size |
-| `LEASE_SECONDS` / `UNDO_SECONDS` | `60` / `10` | shortened in tests |
+| `LEASE_SECONDS` | `60` | shortened in tests |
 | `COMMIT_AUTHOR_NAME` / `COMMIT_AUTHOR_EMAIL` | `Agent Farm` / `agent-farm@localhost` | author of pushed commits |
 | `GITHUB_API_URL` | `https://api.github.com` | overridden in tests |
 | `LOG_LEVEL` | `info` | |
@@ -109,7 +109,7 @@ One initial migration, `0001_init.sql`. All ids are `bigint generated always as 
 | `pipelines` | `name` unique, `yaml` (as typed, source of truth), `version` int, `updated_at` |
 | `worker_tokens` | `token_hash`, `expires_at` (1 h), `used_at`, `worker_id` |
 | `workers` | `name` unique, `key_hash`, `revoked_at`, `paused` (dashboard pause), `last_seen_at`, `state`, `info` jsonb (hello), `heartbeat` jsonb (last), `problems` jsonb (each with server-set `since`) |
-| `tasks` | `project_id`, `repository_id`, `created_by`, `title`, `description`, `done_when`, `worker_id` null (pin), `on_node_lost`, `time_limit_s`, `pipeline_name`, `pipeline` jsonb (**full copy**), `status`, `human_reason`, `failure_code`, `failure_message`, `current_step_id`, `base_sha`, `patch_path`, `patch_sha256`, `additions`, `deletions`, `tests_changed` bool, `approve_at` null, `branch`, `head_sha`, `pr_url`, `started_at`, `finished_at`, `updated_at` |
+| `tasks` | `project_id`, `repository_id`, `created_by`, `title`, `description`, `done_when`, `worker_id` null (pin), `on_node_lost`, `time_limit_s`, `pipeline_name`, `pipeline` jsonb (**full copy**), `status`, `human_reason`, `failure_code`, `failure_message`, `current_step_id`, `base_sha`, `patch_path`, `patch_sha256`, `additions`, `deletions`, `tests_changed` bool, `approve_at` (not used any more), `branch`, `head_sha`, `pr_url`, `started_at`, `finished_at`, `updated_at` |
 | `steps` | `task_id`, `position`, `key`, `type`, `name`, `status`, `attempt` int (0 until first queued), `loops_used`, `slots` int (**-1 = whole worker**), `queued_at`, `worker_id`, `lease_expires_at`, `reserved_worker_id`, `phase`. Unique (`task_id`,`key`) |
 | `step_runs` | `step_id`, `attempt`, `worker_id`, `status`, `started_at`, `finished_at`, `duration_s`, `exit_code`, `reason_code`, `message`, `review` jsonb, `question`, `answer`, `peak_ram_mb`, `usage` jsonb, `patch_path`, `patch_sha256`, `log_path`, `log_size`, `log_truncated`. Unique (`step_id`,`attempt`) |
 | `task_notes` | `task_id`, `kind` (`send_back`,`answer`,`check_failed`,`review`), `step_key`, `body` (feedback for the next prompt) |
@@ -231,8 +231,8 @@ All transitions live in one package, `internal/flow`, each in one DB transaction
 | Result `question` | Task `needs_human`/`question` |
 | Result `released` (limit, sign-in, draining) | Same step `queued`, attempt+1; not counted as a round |
 | Answer | Note saved; same step `queued`, attempt+1, with the work so far |
-| Approve | `approve_at = now + UNDO_SECONDS`; the ticker then passes `approval` and queues `pull_request`. Undo clears it |
-| Send back (from `approval`, or `failed`/`round_limit`) | Note saved, all `loops_used` = 0, first `agent` step `queued`, later steps `pending` |
+| Approve | Passes `approval` and queues the next step in the same transaction. No waiting time, no undo |
+| Send back (from `approval`, or `failed` with `round_limit`, `blocked`, `no_changes` or `push_failed`) | Note saved, all `loops_used` = 0, first `agent` step `queued`, later steps `pending` |
 | Retry (other failures) | Same step `queued`, attempt+1 |
 | Cancel | Task `canceled`; a running step is stopped through the next heartbeat |
 | Remaining time <= 0 | Task `failed`/`time_limit` |
@@ -264,7 +264,7 @@ What follows a step that has ended well is one function, `Tx.advance` in `flow/a
 | Agent `passed`, run `files` = `keep`, with changes | The patch is adopted, then `advance` |
 | Agent `passed`, `keep`, no changes | With a report file, no earlier changes and no open loop: the steps up to the next `agent` or `plan` are skipped, but not an approval that has such a step after it: the task waits there for the user. So nothing ever runs behind an approval nobody gave. The last message counts as a report only when nothing later works on changes. Otherwise `failed`/`no_changes` |
 | Agent `passed`, `read` or `scratch` | A patch is ignored. With a report or a last message `advance`, nothing is skipped; without one `failed`/`no_report` |
-| Approve | "Approved, Code starts in 10 s unless you undo": the text names the step that really comes next |
+| Approve | "Approved, Code starts": the text names the step that really comes next |
 | Send back | To the step `backTarget` finds: from an approval, check or review the first `agent` step since the approval before it, else the first `plan` step since then, else the nearest of both before; from a completed task the last `agent` step, else the last `plan` step. Never at or before a pull request that passed. No target: not offered |
 | Component gone or of another type at claim time | `failed`/`component_missing`; Retry works after it is added again |
 | Question from a step with `may_ask` = false | The task is blocked, as for any question that is not allowed |
@@ -362,7 +362,7 @@ TaskRow = {"id":127,"title":"...","subtitle":"Round 2 of 3","project":{"id","nam
 {"description":"...","done_when":"","repository":{"id","name","url","provider","base_branch"},"base_sha":"...",
  "pipeline_name":"Default","pipeline":Spec,"on_node_lost":"ask","time_limit_s":7200,"run_time_s":840,
  "worker_pin":null,"queue_reason":"windows is free, the step starts in a moment","failure_message":null,
- "question":null,"approve_at":null,"patch_sha256":"...","tests_changed":true,"tokens":{"input":0,"output":0},
+ "question":null,"patch_sha256":"...","tests_changed":true,"tokens":{"input":0,"output":0},
  "steps":[{"id":456,"key":"code","type":"agent","name":"Code","profile":"claude","status":"passed","attempt":2,
    "loops_used":0,"phase":null,"idle_s":null,
    "runs":[{"attempt":1,"worker":{"id","name"},"status":"passed","started_at","finished_at","duration_s":300,
@@ -371,14 +371,14 @@ TaskRow = {"id":127,"title":"...","subtitle":"Round 2 of 3","project":{"id","nam
  "events":[{"at","status","step_key","text"}],
  "actions":["approve","send_back","cancel"]}
 ```
-`actions` is computed by the server: `approve, undo_approve, send_back, answer, retry, wait_for_worker, retry_elsewhere, cancel`. **The UI shows exactly these.**
+`actions` is computed by the server: `approve, send_back, answer, retry, wait_for_worker, retry_elsewhere, cancel`. **The UI shows exactly these.**
 
 | Call | Request | Notes |
 |---|---|---|
 | `POST /api/tasks` | `{"project_id","repository_id","base_branch","description","done_when","pipeline_name","pipeline":Spec,"worker_id":null,"on_node_lost","time_limit_s"}` | 201 TaskDetail. Title = first line, max 80 characters |
 | `POST /api/tasks/preview` | `{"project_id","repository_id","pipeline","worker_id"}` | see below |
-| `POST /api/tasks/{id}/approve` | `{"patch_sha256"}` | 409 `diff_changed` if the diff is no longer the one shown |
-| `.../undo-approve`, `.../retry`, `.../cancel` | none | `retry` (and `send-back`): 409 `wrong_state` in an archived project, where the dashboard does not offer them |
+| `POST /api/tasks/{id}/approve` | `{"patch_sha256","step"}` | 409 `diff_changed` if the diff is no longer the one shown; 409 `wrong_state` if `step` (the key of the approval shown, may be empty) is not the approval the task waits at, so a double click passes one approval only |
+| `.../retry`, `.../cancel` | none | `retry` (and `send-back`): 409 `wrong_state` in an archived project, where the dashboard does not offer them |
 | `.../send-back`, `.../answer` | `{"text"}` | text required |
 | `.../worker-lost` | `{"action":"wait"\|"retry"}` | `wait` for a removed worker: 409 `wrong_state` |
 | `GET .../diff` | | `{"base_sha","patch_sha256","files":[{"path","old_path","status","additions","deletions","is_test","binary","patch","truncated"}]}`; max 500 KB per file |
@@ -598,7 +598,7 @@ retention: {failed_step_hours: 24, step_log_days: 7, cache_max_disk_percent: 80}
 4. **Collect.** Agent steps: cumulative `git diff --binary --full-index base_sha`. See 7.5 for how.
 5. **Report, clean.** Check the patch for the step's own secret values (project secrets it was given, the repository token, the agent key and login, in the forms the masker hides, added lines only): a hit fails the step with `patch_failed` and names the secret, never its value; the same check runs before the push. Save a refreshed Codex login (also when the step is stopped or taken away, or the worker shuts down after the container ended). Upload the patch, wait for the log to be fully uploaded, send the result, remove container and network. Delete the folder on success; keep it 24 h on failure, without the copy of the Codex login and env files.
 
-- `pull_request`: fresh clone at `base_sha`, apply the patch, commit with hooks disabled, push only to `farm/task-<id>-<slug>`. The node refuses any ref not starting with `farm/`. Force-push is allowed on that branch only, so a retry is safe.
+- `pull_request`: fresh clone at `base_sha`, apply the patch, commit with hooks disabled, push only to `farm/task-<id>-<slug>`. The node refuses any ref not starting with `farm/`. Force-push is allowed on that branch only, so a retry is safe. When GitHub refuses a push because it changes a workflow file, the failure text (`flow.errorText`) names the missing permission; the code stays `push_failed`.
 - Server side after the push: `github` and `gitlab` find or open the pull or merge request; `git` and `local` complete with "Branch pushed". The approve button reads **Create PR** or **Push branch** accordingly.
 - **Restart recovery:** the daemon reads `state.db`, finds containers by label, reads the secret values to mask from the container's environment (they may have changed on the server), replays `docker logs` from the start (rendering must be deterministic, no timestamps added) and continues uploading at the server's `next_offset`. Missing container: `error`/`container_gone`.
 - Network errors retry with backoff 0.5 s to 30 s with jitter. A 401 stops the worker taking tasks and explains how to reconnect.
@@ -656,8 +656,8 @@ type Harness interface {
 | `uninstall`, `version` | |
 
 - **First run.** `install.sh` picks OS and arch, verifies SHA-256, installs to `~/.local/bin/farm-node` without sudo and, if that folder is not on `PATH`, adds one marked line to the login shell's startup file (`uninstall` removes it unless other programs remain in `~/.local/bin`), then runs `setup`, which prompts through `/dev/tty`. Steps: check Docker and git, register, choose agents, build the runner image, sign in, install the service, run `doctor`, print the next command. If a step fails, `setup` can be rerun and continues where it stopped. `install.sh` without a token only updates the program and restarts the service.
-- **Service.** Linux: systemd user unit, plus the `loginctl enable-linger` hint. macOS: LaunchAgent. Both store the current `PATH` so `docker` is found.
-- **Doctor checks:** set up, server reachable + latency, key accepted, Docker running, Docker memory vs slots, git present, runner image, disk, each profile's sign-in, service running, not root, WSL2 memory.
+- **Service.** Linux: systemd user unit; `service install` and `service start` turn lingering on (`loginctl --no-ask-password enable-linger`), and print the `sudo` command when the system refuses. macOS: LaunchAgent. Both store the current `PATH` so `docker` is found.
+- **Doctor checks:** set up, server reachable + latency, key accepted, Docker running, Docker memory vs slots, git present, runner image, disk, each profile's sign-in, service running and lingering (`service_linger`, a warning on the machine only), not root, WSL2 memory.
 - **Exit codes:** 0 ok, 1 error, 2 usage, 3 needs attention, 4 server unreachable, 5 not set up.
 
 "User-friendly" means, testably:
@@ -680,7 +680,7 @@ Tokens, spacing, copy and components: follow `docs/research/ui-mockup.md`. Light
 | `/setup`, `/login` | The setup code hint shows the command `docker compose logs server` |
 | `/` | Control room as in the mock. Zero workers: "Connect your first worker", then create a project, then a task; each step checks itself off from real data |
 | `/tasks/new` | Mock, minus deferred controls. Repository is a single choice. The side panel uses `preview`. The select Commit author shows when the pipeline has a pull request step and a profile exists |
-| `/tasks/:id` | Header with the server's `actions`; pipeline strip; tabs Diff (tests listed separately), Log (live, attempt picker), Details. Primary button named by effect; after approval "Creating PR in 8 s" + `Undo` The card Pull request (title, description, commit message, author; save, reset) shows while the task waits for approval or its pull request step failed; Approve saves unsaved edits first |
+| `/tasks/:id` | Header with the server's `actions`; pipeline strip; tabs Diff (tests listed separately), Log (live, attempt picker), Details. Primary button named by effect; the card Pull request (title, description, commit message, author; save, reset) shows while the task waits for approval or its pull request step failed; Approve saves unsaved edits first |
 | `/projects`, `/projects/new`, `/projects/:id` | Settings: Repositories, Workers, Commands, Instructions, Secrets (+ access log), Limits |
 | `/workers/:id` | Slots, memory, disk, profiles, problems with fixes, running steps with "last output 9 s ago", Pause, Rename, Remove |
 | `/pipelines`, `/pipelines/:id` | Round 3: a numbered list of steps, the settings of the selected step beside it and the YAML as a third pane that can be hidden; errors at their fields |
@@ -761,12 +761,12 @@ make e2e
 ```
 
 ### End-to-end script (`scripts/e2e.sh`)
-One Mac, no network accounts. Builds the image; starts compose as `farm-e2e-<pid>` on a free port with `LEASE_SECONDS=15` and `UNDO_SECONDS=2`; creates a local bare repository; installs two workers through the real `/install.sh` with separate `HOME` and `FARM_NODE_HOME`; uses a small git + sh runner image and a scripted agent; removes everything at the end. Waits on conditions, never on fixed sleeps.
+One Mac, no network accounts. Builds the image; starts compose as `farm-e2e-<pid>` on a free port with `LEASE_SECONDS=15`; creates a local bare repository; installs two workers through the real `/install.sh` with separate `HOME` and `FARM_NODE_HOME`; uses a small git + sh runner image and a scripted agent; removes everything at the end. Waits on conditions, never on fixed sleeps.
 
 | # | Scenario | Must observe |
 |---|---|---|
 | 1 | Task whose check fails once and review rejects once | Rounds counted; approval; branch in the bare repo has the expected content; `main` unchanged |
-| 2 | Approve then undo | Nothing pushed |
+| 2 | Approve with a wrong checksum, then twice | Refused without a push; then pushed at once, the second click is refused |
 | 3 | Agent asks a question | `needs_human`; after the answer the agent sees it and continues |
 | 4 | Step with a secret prints it | Log shows `***`; the value is in no server or worker file; audit row exists |
 | 5 | Kill a worker mid-step, policy `retry` | Attempt 2 finishes on the other worker; the revived worker's attempt 1 is rejected as stale |

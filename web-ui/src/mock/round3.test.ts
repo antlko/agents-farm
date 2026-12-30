@@ -398,15 +398,11 @@ describe('tasks', () => {
     expect(patch.headers!['Content-Disposition']).toContain('task-161.patch')
   })
 
-  it('approving a plan without changes starts the next step; undo goes back', () => {
-    let now = new Date('2026-12-24T10:00:00Z')
-    const s = demo({ now: () => now })
+  it('approving a plan without changes starts the next step at once', () => {
+    const s = demo()
     const post = (path: string, body: object = {}) => call<TaskDetail>(s, 'POST', `/api/tasks/162/${path}`, body)
     expect(post('approve', { patch_sha256: 'x' }).status).toBe(409)
-    expect(post('approve', { patch_sha256: '' }).body).toMatchObject({ stage_label: 'Starting Code', actions: ['undo_approve'] })
-    expect(post('undo-approve').body).toMatchObject({ stage_label: 'Waiting for approval', approve_at: null })
-    post('approve', { patch_sha256: '' })
-    now = new Date(now.getTime() + 11_000)
+    expect(post('approve', { patch_sha256: '' }).status).toBe(200)
     expect(call<TaskDetail>(s, 'GET', '/api/tasks/162').body).toMatchObject({ status: 'running', stage_label: 'Code, running', subtitle: 'Coder is working', segments: ['passed', 'passed', 'running', 'pending', 'pending'] })
   })
 

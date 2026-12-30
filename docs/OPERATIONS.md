@@ -29,7 +29,6 @@ A server restart does not lose running work: at start it extends the lease of ev
 | `SLOT_CPUS`, `SLOT_MEMORY_MB` | `2`, `4096` | Farm-wide slot size |
 | `TRUST_FORWARDED_FOR` | `false` | `true` makes the client address for login limits the last `X-Forwarded-For` entry (the one your own reverse proxy appends). Leave it off unless a proxy you control is the only way in |
 | `LEASE_SECONDS` | `60` | A step whose worker is silent this long is treated as lost |
-| `UNDO_SECONDS` | `10` | Time after **Approve** or **Create PR** in which Undo works |
 | `COMMIT_AUTHOR_NAME`, `COMMIT_AUTHOR_EMAIL` | `Agent Farm`, `agent-farm@localhost` | Author of pushed commits when a task has no chosen author (see Connections, Commit authors) |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `APP_TAG` | `latest` | Tag of the image |

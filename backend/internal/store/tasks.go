@@ -68,11 +68,11 @@ func (q Q) TaskForUpdate(ctx context.Context, id int64) (Task, error) {
 
 func (q Q) SaveTask(ctx context.Context, t Task, now time.Time) error {
 	_, err := exec(ctx, q.db, `UPDATE tasks SET status=$2, human_reason=$3, failure_code=$4, failure_message=$5, current_step_id=$6,
-		base_sha=$7, patch_path=$8, patch_sha256=$9, additions=$10, deletions=$11, tests_changed=$12, approve_at=$13,
-		branch=$14, head_sha=$15, pr_url=$16, started_at=$17, finished_at=$18, worker_id=$19, on_node_lost=$20, updated_at=$21
+		base_sha=$7, patch_path=$8, patch_sha256=$9, additions=$10, deletions=$11, tests_changed=$12,
+		branch=$13, head_sha=$14, pr_url=$15, started_at=$16, finished_at=$17, worker_id=$18, on_node_lost=$19, updated_at=$20
 		WHERE id=$1`,
 		t.ID, t.Status, t.HumanReason, t.FailureCode, t.FailureMessage, t.CurrentStepID, t.BaseSHA, t.PatchPath, t.PatchSHA256,
-		t.Additions, t.Deletions, t.TestsChanged, t.ApproveAt, t.Branch, t.HeadSHA, t.PRURL, t.StartedAt, t.FinishedAt,
+		t.Additions, t.Deletions, t.TestsChanged, t.Branch, t.HeadSHA, t.PRURL, t.StartedAt, t.FinishedAt,
 		t.WorkerID, t.OnNodeLost, now)
 	return err
 }
@@ -424,15 +424,6 @@ func (q Q) WorkersWentOffline(ctx context.Context, after, upTo time.Time) ([]int
 
 func (q Q) ExtendLeases(ctx context.Context, until time.Time) (int64, error) {
 	return exec(ctx, q.db, `UPDATE steps SET lease_expires_at=$1 WHERE status='running' AND lease_expires_at IS NOT NULL`, until)
-}
-
-func (q Q) ApprovalsDue(ctx context.Context, now time.Time) ([]int64, error) {
-	rows, err := q.db.Query(ctx, `SELECT id FROM tasks WHERE approve_at IS NOT NULL AND approve_at <= $1 AND status='needs_human' ORDER BY id`, now)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	return scanIDs(rows)
 }
 
 func (q Q) OpenPRSteps(ctx context.Context) ([]Step, error) {

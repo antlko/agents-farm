@@ -19,7 +19,7 @@ describe('lib/llm', () => {
   it('tells the status and an active command', () => {
     expect(llmStatus({ status: 'offline', host: 'ok', host_kind: 'strata' }).label).toBe('Offline')
     expect(llmStatus({ status: 'online', host: 'not_running', host_kind: 'strata' }).tone).toBe('warning')
-    expect(llmStatus({ status: 'online', host: 'not_running', host_kind: 'ollama' }).label).toBe('Ollama is not running')
+    expect(llmStatus({ status: 'online', host: 'not_running', host_kind: 'ollama' }).label).toBe('Model server is not running')
     expect(llmStatus({ status: 'online', host: 'needs_key', host_kind: 'openai' }).label).toBe('The model server needs a key')
     expect(llmStatus({ status: 'online', host: 'ok', host_kind: 'strata' }).label).toBe('Online')
     expect(commandActive(null)).toBe(false)
@@ -224,7 +224,7 @@ describe('Model machine page', () => {
 
   it('lets the result of a command be dismissed, also after a reload, and drops an old one', async () => {
     const at = (msAgo: number) => new Date(Date.now() - msAgo).toISOString()
-    const failed = (msAgo: number) => llmNode(7, 'gaming-pc', { command: { id: 8, kind: 'unload', model: 'qwen3', state: 'failed', keep: false, message: 'Strata is not running on this machine.', created_at: at(msAgo), finished_at: at(msAgo) } })
+    const failed = (msAgo: number) => llmNode(7, 'gaming-pc', { command: { id: 8, kind: 'unload', model: 'qwen3', state: 'failed', keep: false, message: 'The model server is not running on this machine (Ollama, Strata or another).', created_at: at(msAgo), finished_at: at(msAgo) } })
     const user = userEvent.setup()
     renderApp('/llm-nodes/7', { llmNodes: [failed(0)] })
     await user.click(await screen.findByRole('button', { name: 'Dismiss' }))
@@ -252,9 +252,11 @@ describe('Model machine page', () => {
     expect(screen.queryByRole('button', { name: /^Load / })).not.toBeInTheDocument()
   })
 
-  it('says when the model server is not running, by its name', async () => {
+  it('says when the model server is not running, whatever server it is', async () => {
     renderApp('/llm-nodes/7', { llmNodes: [llmNode(7, 'gaming-pc', { host: 'not_running', loaded: [] })] })
-    expect((await screen.findAllByText('Strata is not running')).length).toBeGreaterThan(0)
+    expect(await screen.findByText('Model server is not running (Ollama, Strata or another)')).toBeInTheDocument()
+    expect(screen.queryByText('Strata is not running')).not.toBeInTheDocument()
+    expect(screen.getByText(/This machine was set up for Strata/)).toBeInTheDocument()
   })
 
   it('shows an Ollama machine: models, load and unload, no memory card, no Strata words', async () => {

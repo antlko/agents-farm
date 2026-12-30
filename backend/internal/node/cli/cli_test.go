@@ -43,11 +43,15 @@ esac
 	return p
 }
 
-type recordExec struct{ calls []string }
+type recordExec struct {
+	calls []string
+	out   map[string]string // command: answer
+}
 
 func (r *recordExec) Run(ctx context.Context, name string, args ...string) (string, error) {
-	r.calls = append(r.calls, name+" "+strings.Join(args, " "))
-	return "", nil
+	c := name + " " + strings.Join(args, " ")
+	r.calls = append(r.calls, c)
+	return r.out[c], nil
 }
 
 type th struct {
@@ -661,6 +665,34 @@ func TestServicePrintChangesNothing(t *testing.T) {
 	}
 	if code := h.run("service", "status"); code != ExitError {
 		t.Fatalf("status exit %d", code)
+	}
+}
+
+func TestServiceInstallAndStartTurnLingeringOn(t *testing.T) {
+	h := newTH(t)
+	fake := nodetest.New()
+	defer fake.Close()
+	h.setupDone(fake)
+	h.envMap["USER"] = "anna"
+	h.exec.out = map[string]string{"loginctl show-user anna --property=Linger": "Linger=no", "systemctl --user is-active farm-node.service": "active"}
+	for _, sub := range []string{"install", "start"} {
+		h.exec.calls = nil
+		if code := h.run("service", sub); code != 0 {
+			t.Fatalf("%s: exit %d %s", sub, code, h.errb)
+		}
+		if !strings.Contains(strings.Join(h.exec.calls, "\n"), "loginctl --no-ask-password enable-linger anna") {
+			t.Errorf("%s did not turn lingering on: %v", sub, h.exec.calls)
+		}
+		if !strings.Contains(h.out.String(), "sudo loginctl enable-linger anna") {
+			t.Errorf("%s: still off, the output must say what to run:\n%s", sub, h.out)
+		}
+	}
+	h.run("doctor")
+	if !strings.Contains(h.out.String(), "stops when you sign out") {
+		t.Errorf("the doctor must warn:\n%s", h.out)
+	}
+	if h.run("service", "install", "--print"); !strings.Contains(h.out.String(), "loginctl enable-linger anna") {
+		t.Errorf("--print lacks the command:\n%s", h.out)
 	}
 }
 

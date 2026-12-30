@@ -160,17 +160,14 @@ func TestWorkerOverHTTPTakesATaskFromCreationToCompleted(t *testing.T) {
 		t.Fatalf("offset read %q", lg.Body)
 	}
 
-	// ---- approval with undo window ----
+	// ---- approval ----
 	if r := e.browser("POST", "/api/tasks/"+id+"/approve", dto.ApproveRequest{PatchSHA256: "stale"}); r.StatusCode != 409 || !strings.Contains(string(r.Body), "diff_changed") {
 		t.Fatalf("stale approve: %d %s", r.StatusCode, r.Body)
 	}
 	e.mustStatus(e.browser("POST", "/api/tasks/"+id+"/approve", dto.ApproveRequest{PatchSHA256: *d.PatchSHA256}), 200).JSON(&d)
-	if d.ApproveAt == nil || strings.Join(d.Actions, ",") != "undo_approve,cancel" || d.StageLabel != "Creating pull request" {
-		t.Fatalf("approved: %+v %v", d.ApproveAt, d.Actions)
+	if d.Status != "queued" || strings.Join(d.Actions, ",") != "cancel" {
+		t.Fatalf("approved: %s %v", d.Status, d.Actions)
 	}
-	e.k.Clock.Advance(11 * time.Second)
-	n.beat()
-	e.k.Must(e.k.F.Sweep(e.k.Ctx))
 
 	// ---- pull request ----
 	pr := *n.claim().Assignment

@@ -60,7 +60,6 @@ const (
 // TaskDetail.actions values: the UI shows exactly these.
 const (
 	ActionApprove        = "approve"
-	ActionUndoApprove    = "undo_approve"
 	ActionSendBack       = "send_back"
 	ActionAnswer         = "answer"
 	ActionRetry          = "retry"

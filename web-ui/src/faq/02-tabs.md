@@ -81,8 +81,8 @@ You see only the buttons that are possible now:
 
 | Button | What happens |
 |---|---|
-| Create PR, Push branch, Approve | The next step starts. You have 10 seconds to undo |
-| Send back | An earlier agent or plan step works again, with your note |
+| Create PR, Push branch, Approve | The next step starts at once |
+| Send back | An earlier agent or plan step works again, with your note. Also offered when the push was refused |
 | Send answer | The agent gets your answer and goes on |
 | Retry | The failed step runs again, with the reason of the failure. Not offered in an archived project, and neither is Send back |
 | Keep waiting, Retry on another worker | Your decision when a worker is gone. Keep waiting is not offered when you removed that worker |

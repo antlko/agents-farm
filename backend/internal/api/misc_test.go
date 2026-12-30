@@ -265,7 +265,7 @@ func TestTasksListPreviewAndActions(t *testing.T) {
 	}
 
 	// actions: wrong state is a 409 wrong_state
-	for _, p := range []string{"approve", "undo-approve", "retry", "answer", "send-back", "worker-lost"} {
+	for _, p := range []string{"approve", "retry", "answer", "send-back", "worker-lost"} {
 		body := any(map[string]any{"text": "x", "action": "wait", "patch_sha256": "x"})
 		if r := e.browser("POST", fmt.Sprintf("/api/tasks/%d/%s", td.ID, p), body); r.StatusCode != 409 || !strings.Contains(string(r.Body), "wrong_state") {
 			t.Errorf("%s on a queued task: %d %s", p, r.StatusCode, r.Body)

@@ -2,7 +2,9 @@ package harness
 
 import (
 	"encoding/json"
+	"maps"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -113,6 +115,7 @@ func rateInfoObs(raw json.RawMessage, now time.Time) limits.Snapshot {
 		ResetsAt    json.RawMessage `json:"resetsAt"`
 		Utilization json.RawMessage `json:"utilization"`
 		UsingOver   *bool           `json:"isUsingOverage"`
+		Windows     json.RawMessage `json:"unifiedWindows"`
 	}
 	var obs limits.Snapshot
 	if json.Unmarshal(raw, &info) != nil {
@@ -121,31 +124,70 @@ func rateInfoObs(raw json.RawMessage, now time.Time) limits.Snapshot {
 	if info.UsingOver != nil {
 		obs.Extra = &limits.Extra{InUse: *info.UsingOver, InUseKnown: true, Seen: now.Unix()}
 	}
-	kind, label := "", ""
-	switch t := strings.ToLower(info.Type); t {
-	case "":
-		return obs // which window it is for is unknown: nothing to show
-	case "five_hour":
-		kind = protocol.LimitSession
-	case "seven_day":
-		kind = protocol.LimitWeekly
-	case "seven_day_opus":
-		kind, label = protocol.LimitWeeklyModel, "Opus"
-	case "seven_day_sonnet":
-		kind, label = protocol.LimitWeeklyModel, "Sonnet"
-	case "overage":
+	obs.Windows = unifiedWindows(info.Windows, now)
+	kind, label, ok := windowKind(info.Type)
+	if !ok {
 		return obs
-	default:
-		kind, label = protocol.LimitOther, limits.Label(strings.ReplaceAll(t, "_", " "))
 	}
 	w := limits.Window{Kind: kind, Label: label, Percent: utilization(info.Utilization, statusOf(info.Status)), Status: statusOf(info.Status), Seen: now.Unix()}
 	if t := parseResetAt(info.ResetsAt); !t.IsZero() {
 		w.ResetsAt = t.Unix()
 	}
 	if w.Percent != nil || w.Status != "" || w.ResetsAt != 0 {
-		obs.Windows = append(obs.Windows, w)
+		obs = limits.Merge(obs, limits.Snapshot{Windows: []limits.Window{w}}, now)
 	}
 	return obs
+}
+
+// windowKind names the window of a rateLimitType or of a key of unifiedWindows;
+// ok is false when it is not a plan window (or not said).
+func windowKind(t string) (kind, label string, ok bool) {
+	switch t = strings.ToLower(t); t {
+	case "", "overage":
+		return "", "", false
+	case "five_hour":
+		return protocol.LimitSession, "", true
+	case "seven_day":
+		return protocol.LimitWeekly, "", true
+	case "seven_day_opus":
+		return protocol.LimitWeeklyModel, "Opus", true
+	case "seven_day_sonnet":
+		return protocol.LimitWeeklyModel, "Sonnet", true
+	}
+	return protocol.LimitOther, limits.Label(strings.ReplaceAll(t, "_", " ")), true
+}
+
+// unifiedWindows reads rate_limit_info.unifiedWindows: every window of the plan
+// with its utilization, a fraction (0.24 is 24 percent, above 1 is over the
+// limit). It is the only place with a number while the status is "allowed".
+// Claude Code sends it but does not document it, so anything odd is left out.
+func unifiedWindows(raw json.RawMessage, now time.Time) []limits.Window {
+	var in map[string]json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &in) != nil {
+		return nil
+	}
+	var out []limits.Window
+	for _, k := range slices.Sorted(maps.Keys(in)) {
+		var v struct {
+			Utilization json.RawMessage `json:"utilization"`
+			ResetsAt    json.RawMessage `json:"resetsAt"`
+		}
+		kind, label, ok := windowKind(k)
+		if !ok || json.Unmarshal(in[k], &v) != nil {
+			continue
+		}
+		p := percentOf(v.Utilization)
+		if p == nil {
+			continue
+		}
+		*p = math.Min(math.Round(*p*1000)/10, 100)
+		w := limits.Window{Kind: kind, Label: label, Percent: p, Seen: now.Unix()}
+		if t := parseResetAt(v.ResetsAt); !t.IsZero() {
+			w.ResetsAt = t.Unix()
+		}
+		out = append(out, w)
+	}
+	return out
 }
 
 func usageReportObs(raw json.RawMessage, now time.Time) limits.Snapshot {

@@ -48,7 +48,7 @@ func serve(ctx context.Context) error {
 	}
 	hub := events.NewHub()
 	f := flow.New(st, fs, hub, flow.Settings{
-		Lease: cfg.Lease, Undo: cfg.Undo, SlotCPUs: cfg.SlotCPUs, SlotMemoryMB: cfg.SlotMemoryMB,
+		Lease: cfg.Lease, SlotCPUs: cfg.SlotCPUs, SlotMemoryMB: cfg.SlotMemoryMB,
 		CommitName: cfg.CommitName, CommitEmail: cfg.CommitEmail, PublicURL: cfg.PublicURL,
 	}, nil)
 

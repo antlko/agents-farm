@@ -313,7 +313,6 @@ type TaskDetail struct {
 	Report       *Report         `json:"report"`    // newest finished agent run that has one
 	Plan         *Report         `json:"plan"`      // the same for the plan step
 	Artifacts    []Artifact      `json:"artifacts"`
-	ApproveAt    *time.Time      `json:"approve_at"`
 	PatchSHA256  *string         `json:"patch_sha256"`
 	TestsChanged bool            `json:"tests_changed"`
 	Tokens       Tokens          `json:"tokens"`
@@ -384,9 +383,11 @@ type PreviewResponse struct {
 }
 
 // ApproveRequest is POST /api/tasks/{id}/approve. PatchSHA256 is "" when the
-// task has no changes.
+// task has no changes. Step is the key of the approval step the user saw, so a
+// second click cannot approve the next approval too ("" = not checked).
 type ApproveRequest struct {
 	PatchSHA256 string `json:"patch_sha256"`
+	Step        string `json:"step"`
 }
 
 // TextRequest is the body of send-back and answer.

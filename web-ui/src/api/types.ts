@@ -301,7 +301,6 @@ export interface TimelineEvent {
 }
 export type TaskAction =
   | 'approve'
-  | 'undo_approve'
   | 'send_back'
   | 'answer'
   | 'retry'
@@ -322,7 +321,6 @@ export interface TaskDetail extends TaskRow {
   queue_reason: string | null
   failure_message: string | null
   question: string | null
-  approve_at: Timestamp | null
   patch_sha256: string | null
   tests_changed: boolean
   /** filled while the task waits for an answer or is blocked; `question` stays the raw text */
@@ -433,6 +431,8 @@ export interface PreviewResponse {
 export interface ApproveRequest {
   /** '' when the task has no changes */
   patch_sha256: string
+  /** key of the approval step shown; '' = not checked */
+  step: string
 }
 export interface TextRequest {
   text: string

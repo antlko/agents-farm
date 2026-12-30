@@ -56,6 +56,9 @@ type ServiceState struct {
 	Installed bool
 	Running   bool
 	Detail    string
+	// LingerFix is set when the service stops as soon as the user signs out
+	// (Linux without lingering): the command that changes it.
+	LingerFix string
 }
 
 // Deps are the collaborators; every one can be replaced in tests.
@@ -376,6 +379,8 @@ func Run(ctx context.Context, d Deps) Report {
 	if !d.Local && d.Service != nil {
 		s := d.Service(ctx)
 		switch {
+		case s.Running && s.LingerFix != "":
+			add(Check{Code: "service_linger", Name: "Service", Level: Warn, Message: "The worker stops when you sign out of this machine and is offline until you sign in again.", Fix: "Run once: " + s.LingerFix})
 		case s.Running:
 			add(okCheck("Service", "running in the background"))
 		case s.Installed:
@@ -461,7 +466,7 @@ func SlotsText(n int) string {
 func (r Report) Problems() []protocol.Problem {
 	out := make([]protocol.Problem, 0)
 	for _, c := range r.Checks {
-		if c.Level == OK || c.Code == "" || c.Code == "server_unreachable" || c.Code == "service_stopped" || c.Code == "service_missing" {
+		if c.Level == OK || c.Code == "" || c.Code == "server_unreachable" || c.Code == "service_stopped" || c.Code == "service_missing" || c.Code == "service_linger" {
 			continue
 		}
 		out = append(out, protocol.Problem{Code: c.Code, Message: c.Message, Fix: c.Fix, Blocking: c.Blocking})

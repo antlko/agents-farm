@@ -3,17 +3,9 @@ import { ApiError, errorText } from '../api/client'
 import { useTaskAction } from '../api/hooks'
 import type { TaskAction, TaskDetail } from '../api/types'
 import { Button, HelpTip, Notice } from '../ui'
-import { actionLabel, approvedText, orderedActions } from '../lib/status'
-import { useNow } from '../lib/useNow'
-
-/** "Creating PR in 8 s", "Starting Code in 8 s": the seconds left while the server waits out the undo window. */
-export function undoCountdown(approveAt: string | null, now: Date): number | null {
-  if (!approveAt) return null
-  return Math.max(0, Math.ceil((new Date(approveAt).getTime() - now.getTime()) / 1000))
-}
+import { actionLabel, approvalKey, orderedActions } from '../lib/status'
 
 const NO_BODY: Partial<Record<TaskAction, string>> = {
-  undo_approve: 'undo-approve',
   retry: 'retry',
   cancel: 'cancel',
 }
@@ -24,9 +16,6 @@ export function TaskActions({ task, beforeApprove }: { task: TaskDetail; beforeA
   const [panel, setPanel] = useState<'send_back' | null>(null)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [text, setText] = useState('')
-  const counting = task.actions.includes('undo_approve')
-  const now = useNow(counting ? 1000 : 60_000)
-  const left = counting ? undoCountdown(task.approve_at, now) : null
   const actions = orderedActions(task.actions).filter((a) => a !== 'answer') // answers go through the question card
 
   function run(path: string, body?: unknown) {
@@ -52,23 +41,13 @@ export function TaskActions({ task, beforeApprove }: { task: TaskDetail; beforeA
                 busy={m.isPending}
                 // '' = there are no changes: a plan, or a report
                 onClick={() => {
-                  const go = () => run('approve', { patch_sha256: task.patch_sha256 ?? '' })
+                  const go = () => run('approve', { patch_sha256: task.patch_sha256 ?? '', step: approvalKey(task) })
                   if (!beforeApprove) return go()
                   void beforeApprove().then((ok) => ok && go())
                 }}
               >
                 {actionLabel(a, task)}
               </Button>
-            )
-          }
-          if (a === 'undo_approve') {
-            return (
-              <span key={a} className="undo">
-                <span role="status">{approvedText(task)} in {left ?? 0} s</span>
-                <Button busy={m.isPending} onClick={() => run(NO_BODY[a]!)}>
-                  Undo
-                </Button>
-              </span>
             )
           }
           if (a === 'send_back') {

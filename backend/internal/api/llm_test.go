@@ -800,12 +800,12 @@ func TestLLMHostKinds(t *testing.T) {
 		t.Fatalf("delivered: %+v", cmd)
 	}
 
-	// status texts name the server by kind
-	for kind, want := range map[string]string{protocol.HostStrata: "Strata", protocol.HostOllama: "Ollama", protocol.HostOpenAI: "The model server"} {
+	// a server that is not running has the same text for every kind
+	for _, kind := range []string{protocol.HostStrata, protocol.HostOllama, protocol.HostOpenAI} {
 		down := protocol.LLMReportRequest{Host: protocol.HostNotRunning, HostKind: kind, Share: protocol.LLMShare{State: protocol.ShareOff}}
 		down.Command = &protocol.LLMCommandReport{ID: 1, State: protocol.LLMCmdDone}
 		n.mustReport(down)
-		if got := n.node().StatusText; got != want+" is not running on that machine." {
+		if got := n.node().StatusText; got != "Model server is not running" {
 			t.Errorf("%s: %q", kind, got)
 		}
 	}

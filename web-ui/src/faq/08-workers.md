@@ -18,6 +18,8 @@ A worker runs as many steps at the same time as its [slots](#slots) allow. A sub
 
 If the program restarts, the containers go on, and the worker finds them again.
 
+**Offline until you sign in to the machine?** On Linux the background service stops when you sign out, unless the system may keep it running. The installer turns this on; if the system refuses, it prints the command. Run it once on the machine: `sudo loginctl enable-linger $USER`. `farm-node doctor` warns while it is off.
+
 Everything a worker keeps is in the folder `~/.farm-node`.
 
 ## Windows {#windows}
@@ -143,7 +145,7 @@ Several models can be loaded at once in Strata.
 - **The result of a load or an unload** stays on the page for 10 minutes, or until you press the cross (Dismiss) in its corner. It stays closed after the page is loaded again.
 - **After the farm is upgraded,** run the install command on the model machine again, without a token (`& ([scriptblock]::Create((irm FARM-ADDRESS/install-llm.ps1)))`). It keeps the connection. An older `farm-llm` may be refused and then shows as offline.
 - **If the model is gone,** the profile shows **Offline** ([Local model](#local-model)) and takes no steps until it is loaded again.
-- **If the server is closed,** the page names it (Strata, Ollama, or "The model server") and says nothing can be read until it runs: no memory and no model list are shown, and it does not claim that nothing is loaded. If the server asks for a key, the page says so: farm-llm sends no key yet, so nothing can be read from such a server.
+- **If the server is closed,** the page says "Model server is not running" and that nothing can be read until it runs: no memory and no model list are shown, and it does not claim that nothing is loaded. farm-llm looks only for the server it was set up with: to go from Strata to Ollama, for example, connect the machine again. If the server asks for a key, the page says so: farm-llm sends no key yet, so nothing can be read from such a server.
 - **Sharing is open to the network.** Anyone who can reach the shared port can use the model unless the server asks for a key. Use a network you trust, such as Tailscale. To share: Ollama with `OLLAMA_HOST=0.0.0.0`, Strata with "Share with other devices", another server by listening on `0.0.0.0`. Whether Strata can ask for a key has not been checked.
 - **Requests do not go through the node.** The workers talk to the model on the PC directly, by the sharing address of the server. The node only reports and carries out load and unload; if it stops, the model keeps answering.
 - **What the node can do, and cannot.** It reads the model server on the same PC and, for Strata and Ollama, can load or unload an installed model when you ask. It cannot download, delete or change models, run commands, or read files. Its key stays on the PC.
@@ -155,14 +157,16 @@ Several models can be loaded at once in Strata.
 On a worker with a Claude **subscription**, the Claude cell of the Workers table shows how much of the **session** (the short window) and of the **week** is used, with a thin bar: grey below 60%, amber below 80%, red from 80%. Click the cell to see every window, when it resets, the usage credits and how old the numbers are. The same is on the page of the worker.
 
 - **Only from this farm's runs.** The farm asks the provider for nothing and runs no task to read the limit. A number is as old as the last run of that sign-in, and "As of" says how old. A window that has reset is dropped.
-- **Claude may leave things out.** A window with no number says "No number reported". With a token from `claude setup-token` a percent often comes only close to a limit; then the cell shows when the window resets. With no data at all (no Claude run on this worker yet) the cell stays "Ready" and the dialog says why.
+- **After an upgrade.** An older `farm-node` misses the percent in normal use and shows only the reset time or nothing. Run the install command on the worker again, without a token; the numbers appear after the next Claude run.
+- **Claude may leave things out.** A window with no number says "No number reported"; then the cell shows when the window resets. With no data at all (no Claude run on this worker yet) the cell stays "Ready" and the dialog says why.
+- **Offline worker.** The cell says **Offline**, not "Ready". The numbers of its last run stay until their window resets.
 - **Usage credits** are paid use beyond the plan. Their cap is **monthly**, not daily, so the dialog shows what was spent of it, or "no cap reported".
 - **Codex** does not tell the farm how much of its limit is used, and an API key has no plan limit, so they show only "Ready".
 - **The farm estimate** is the cost the agents reported for the runs of this worker in the last 24 hours and 7 days, at API prices. A subscription is not billed that way, so it is not a bill.
 - `farm-node login` or `logout` forgets the numbers of that agent.
 - **Tokens of a run.** "In" counts the whole prompt, the cached part included, so it can be far larger than "out".
 
-The percent that Claude sends may be a fraction (0.42) or a percent (42). The worker reads a value up to 1 as a fraction. **Untested with a real Claude run.**
+Claude Code sends the numbers with its answers but does not document them, so a new version may change them; then the cell goes back to "Ready". **Untested with a real Claude run.**
 
 ## Browser {#browser}
 

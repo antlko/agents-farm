@@ -330,15 +330,37 @@ func (m Manager) Status(ctx context.Context) (installed, running bool, detail st
 	return true, false, "unknown"
 }
 
-// LingerHint returns the loginctl hint on Linux when lingering is off, so the
-// service survives logout and starts at boot; "" otherwise.
-func (m Manager) LingerHint(ctx context.Context, user string) string {
+// Linger reports whether systemd keeps the user's services running while the
+// user is signed out. Without it a user unit starts at the first sign-in (SSH
+// included) and stops at the last sign-out. known is false when the system does
+// not say.
+func (m Manager) Linger(ctx context.Context, user string) (on, known bool) {
+	if m.GOOS != "linux" || user == "" {
+		return false, false
+	}
+	out, err := m.Exec.Run(ctx, "loginctl", "show-user", user, "--property=Linger")
+	if err != nil {
+		return false, false
+	}
+	return strings.Contains(out, "Linger=yes"), strings.Contains(out, "Linger=")
+}
+
+// EnableLinger turns lingering on when it is off. It never asks for a password:
+// many systems let a user do this for their own account. It returns "" when
+// lingering is on (or does not apply), else what the user must run.
+func (m Manager) EnableLinger(ctx context.Context, user string) string {
 	if m.GOOS != "linux" || user == "" {
 		return ""
 	}
-	out, err := m.Exec.Run(ctx, "loginctl", "show-user", user, "--property=Linger")
-	if err == nil && strings.Contains(out, "Linger=yes") {
+	if on, _ := m.Linger(ctx, user); on {
 		return ""
 	}
-	return "To keep the worker running after you log out and start it at boot, run once: sudo loginctl enable-linger " + user
+	_, _ = m.Exec.Run(ctx, "loginctl", "--no-ask-password", "enable-linger", user)
+	if on, _ := m.Linger(ctx, user); on {
+		return ""
+	}
+	return "The worker stops when you sign out of this machine, and does not start after a restart until you sign in. To keep it running, run once: " + LingerCommand(user)
 }
+
+// LingerCommand is the command that turns lingering on with administrator rights.
+func LingerCommand(user string) string { return "sudo loginctl enable-linger " + user }

@@ -210,7 +210,7 @@ func MachineCode(c Candidate, now time.Time) MachineResult {
 	kind := hostName(rep.HostKind)
 	switch rep.Host {
 	case protocol.HostNotRunning:
-		return unavailable("%s is not running on %s", kind, name)
+		return unavailable("The model server on %s is not running (Ollama, Strata or another)", name)
 	case protocol.HostUnexpected:
 		return unavailable("%s on %s answered in a way this version does not understand", kind, name)
 	case protocol.HostNeedsKey:
@@ -241,6 +241,9 @@ func MachineCode(c Candidate, now time.Time) MachineResult {
 		case !strings.EqualFold(e.Status, "ready"):
 			return MachineResult{Code: dto.EligModelLoading, Text: fmt.Sprintf("Loading %s on %s", model, name)}
 		case rep.Share.State != protocol.ShareOn || rep.Share.URL == "":
+			if rep.HostKind != protocol.HostStrata {
+				return unavailable("Other machines cannot reach the model server on %s. Let it listen on the network", name)
+			}
 			return unavailable("Sharing is off on %s. Turn on Share with other devices in Strata.", name)
 		case e.APIModelID == "":
 			return unavailable("%s does not say which id to use for %s", name, model)

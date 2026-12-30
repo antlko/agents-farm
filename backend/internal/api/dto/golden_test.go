@@ -117,8 +117,8 @@ func TestGoldenOverviewAndTasks(t *testing.T) {
 		Question:  ptr("How long?"),
 		Questions: []dto.Question{{Title: "How long?", Details: "I checked the config.", Options: []string{"1 hour", "2 hours"}, Recommended: ptr(1)}},
 		Report:    rep, Plan: &dto.Report{Title: "Plan", Body: "## Steps\n1. X", Details: "", Source: "final_message", StepKey: "plan", Attempt: 1, At: t0},
-		Artifacts: []dto.Artifact{{ID: 7, Name: "after.png", ContentType: "image/png", Size: 2048, StepKey: "code", Attempt: 1}},
-		ApproveAt: &t0, PatchSHA256: ptr("ab12"), TestsChanged: true, Tokens: dto.Tokens{Input: 10, Output: 20, CostUSD: 0.42},
+		Artifacts:   []dto.Artifact{{ID: 7, Name: "after.png", ContentType: "image/png", Size: 2048, StepKey: "code", Attempt: 1}},
+		PatchSHA256: ptr("ab12"), TestsChanged: true, Tokens: dto.Tokens{Input: 10, Output: 20, CostUSD: 0.42},
 		Steps: []dto.StepDetail{{ID: 456, Key: "code", Type: "agent", Name: "Code", Profile: "claude", Status: "passed", Attempt: 2,
 			LoopsUsed: 1, Phase: ptr("agent"), IdleS: ptr(9), Runs: []dto.StepRun{run}, Blocking: true, Component: "Coder 2.0", Files: "keep",
 			MachineRuns: []dto.MachineRun{{Attempt: 2, Machine: &dto.LLMRef{ID: 50, Name: "gaming-pc"}, MachineName: "gaming-pc", Model: "qwen3-coder-30b",
@@ -138,7 +138,7 @@ func TestGoldenOverviewAndTasks(t *testing.T) {
 	golden(t, "preview_response", dto.PreviewResponse{State: "blocked", Text: "First step runs on pve-vm.",
 		BlockedSteps: []dto.BlockedStep{{StepID: "review", Field: "slots", Text: "No worker can run Review"}}, Warnings: warnings(),
 		Workers: []dto.PreviewWorker{{ID: 3, Name: "pve-vm", Code: "ok", Text: "Free now"}}})
-	golden(t, "approve_request", dto.ApproveRequest{PatchSHA256: "ab12"})
+	golden(t, "approve_request", dto.ApproveRequest{PatchSHA256: "ab12", Step: "approve"})
 	golden(t, "approve_request_no_changes", dto.ApproveRequest{})
 	golden(t, "text_request", dto.TextRequest{Text: "Please also handle X"})
 	golden(t, "answer_request_text", dto.AnswerRequest{Text: ptr("Use 2 hours")})

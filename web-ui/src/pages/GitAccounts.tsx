@@ -13,7 +13,7 @@ function TokenHelp({ provider }: { provider: GitProvider }) {
   return provider === 'github' ? (
     <>
       <a href={TOKEN_HELP_URL} target="_blank" rel="noreferrer">Fine-grained token</a> with <strong>Contents</strong> and <strong>Pull requests</strong> set to read and write, or a{' '}
-      <a href="https://github.com/settings/tokens/new" target="_blank" rel="noreferrer">classic token</a> with the <code>repo</code> scope.
+      <a href="https://github.com/settings/tokens/new" target="_blank" rel="noreferrer">classic token</a> with the <code>repo</code> scope. If tasks may change files in <code>.github/workflows</code>, add <strong>Workflows</strong> (classic: <code>workflow</code>).
     </>
   ) : (
     <>

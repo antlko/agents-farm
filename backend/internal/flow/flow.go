@@ -26,7 +26,6 @@ import (
 // Settings are the farm-wide numbers the state machine needs.
 type Settings struct {
 	Lease        time.Duration
-	Undo         time.Duration
 	SlotCPUs     int
 	SlotMemoryMB int
 	CommitName   string
@@ -356,7 +355,6 @@ func (t *Tx) setTask(ctx context.Context, task *store.Task, status, human, stepK
 func (t *Tx) fail(ctx context.Context, task *store.Task, code, msg, stepKey string) error {
 	task.FailureCode, task.FailureMessage = strp(code), strp(msg)
 	task.Status, task.HumanReason, task.FinishedAt = dto.TaskFailed, nil, &t.now
-	task.ApproveAt = nil
 	if err := t.saveTask(task); err != nil {
 		return err
 	}

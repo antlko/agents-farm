@@ -129,7 +129,6 @@ type Task struct {
 	Additions      int        `db:"additions"`
 	Deletions      int        `db:"deletions"`
 	TestsChanged   bool       `db:"tests_changed"`
-	ApproveAt      *time.Time `db:"approve_at"`
 	Branch         *string    `db:"branch"`
 	HeadSHA        *string    `db:"head_sha"`
 	PRURL          *string    `db:"pr_url"`

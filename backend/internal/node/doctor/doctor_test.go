@@ -82,6 +82,23 @@ func TestHealthyMachineWarnsOnlyAboutSignIn(t *testing.T) {
 	}
 }
 
+func TestServiceThatStopsAtSignOutIsAWarning(t *testing.T) {
+	d := deps(t, true, true)
+	d.Service = func(context.Context) ServiceState {
+		return ServiceState{Installed: true, Running: true, LingerFix: "sudo loginctl enable-linger anna"}
+	}
+	r := Run(context.Background(), d)
+	c := find(r, "Service")
+	if c == nil || c.Level != Warn || c.Blocking || c.Code != "service_linger" || !strings.Contains(c.Fix, "sudo loginctl enable-linger anna") {
+		t.Fatalf("%+v", c)
+	}
+	for _, p := range r.Problems() {
+		if p.Code == "service_linger" {
+			t.Fatal("only the doctor shows it, the server has no such code")
+		}
+	}
+}
+
 func TestEveryProblemUsesTheCatalogue(t *testing.T) {
 	d := deps(t, false, false)
 	d.Git = &gitx.Git{Bin: "/no/git"}

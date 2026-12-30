@@ -37,7 +37,13 @@ func (a *app) doctorDeps(s *session, local bool) doctor.Deps {
 			return doctor.ServiceState{}
 		}
 		inst, run, detail := m.Status(ctx)
-		return doctor.ServiceState{Installed: inst, Running: run, Detail: detail}
+		st := doctor.ServiceState{Installed: inst, Running: run, Detail: detail}
+		if user := a.userName(); inst {
+			if on, known := m.Linger(ctx, user); known && !on {
+				st.LingerFix = service.LingerCommand(user)
+			}
+		}
+		return st
 	}
 	return d
 }

@@ -411,7 +411,7 @@ export class MockServer {
       description: `${a.title}.\n\nPlease keep the change small and add a test.`, done_when: 'The new test passes', repository: this.repoFor(a.projectId, a.repoId),
       base_sha: 'a1b2c3d4e5f6', pipeline_name: spec.name, pipeline: spec, on_node_lost: 'ask', time_limit_s: 7200, run_time_s: Math.min(age, 3000),
       worker_pin: null, queue_reason: a.queueReason ?? null, failure_message: a.message && a.status === 'failed' ? a.message : null, question: a.question ?? null,
-      approve_at: null, patch_sha256: a.status === 'needs_human' && reason === 'approval' ? 'sha-' + a.id : null, tests_changed: !!a.testsChanged, tokens: { input: 12000, output: 3400, cost_usd: 0 },
+      patch_sha256: a.status === 'needs_human' && reason === 'approval' ? 'sha-' + a.id : null, tests_changed: !!a.testsChanged, tokens: { input: 12000, output: 3400, cost_usd: 0 },
       ...detailExtras(),
       steps,
       action: '', suggest_facts: p.suggest_facts, proposals: [], earlier_reports: [],
@@ -427,11 +427,11 @@ export class MockServer {
 
   actionsFor(t: TaskDetail): TaskAction[] {
     if (t.status === 'needs_human') {
-      if (t.approve_at) return ['undo_approve']
       if (t.human_reason === 'approval') return ['approve', 'send_back', 'cancel']
       if (t.human_reason === 'question') return ['answer', 'cancel']
       return ['wait_for_worker', 'retry_elsewhere', 'cancel']
     }
+    if (t.status === 'failed' && t.failure_code === 'push_failed') return ['retry', 'send_back']
     if (t.status === 'failed') return t.failure_code === 'round_limit' ? ['send_back', 'retry', 'cancel'] : ['retry', 'cancel']
     if (t.status === 'running' || t.status === 'queued') return ['cancel']
     // nothing was pushed: an agent or plan step can go on
@@ -446,34 +446,33 @@ export class MockServer {
     return { at, next }
   }
 
-  /** advances time-based state: the undo window closes and the next step starts, or the task completes */
   tick() {
     this.r2.refreshCounts()
-    for (const t of this.tasks) {
-      if (!t.approve_at || new Date(t.approve_at) > this.now() || t.status !== 'needs_human') continue
-      const { at, next } = this.approvalOf(t)
-      const step = t.steps[next]
-      t.human_reason = null
-      t.approve_at = null
-      if (step && step.type !== 'pull_request') {
-        for (let i = at; i < next; i++) t.steps[i]!.status = i === at ? 'passed' : 'skipped'
-        step.status = 'running'
-        step.attempt = 1
-        t.status = 'running'
-        t.stage_label = `${step.name}, running`
-        t.subtitle = step.component ? `${step.component} is working` : 'Running'
-        t.segments = t.segments.map((s, i) => (i < next ? (t.steps[i]!.status === 'skipped' ? 'skipped' : 'passed') : i === next ? 'running' : s))
-      } else {
-        t.status = 'completed'
-        t.stage_label = 'All steps passed'
-        if (step) t.pr_url = `https://github.com/example/${t.repository.name}/pull/${t.id}`
-        t.segments = t.segments.map(() => 'passed')
-        t.steps.forEach((s) => (s.status = 'passed'))
-      }
-      t.actions = this.actionsFor(t)
-      this.recount()
-      this.emit('task', { id: t.id })
+  }
+
+  /** the user approved: the next step starts, or the task completes */
+  private passApproval(t: TaskDetail) {
+    const { at, next } = this.approvalOf(t)
+    const step = t.steps[next]
+    t.human_reason = null
+    if (step && step.type !== 'pull_request') {
+      for (let i = at; i < next; i++) t.steps[i]!.status = i === at ? 'passed' : 'skipped'
+      step.status = 'running'
+      step.attempt = 1
+      t.status = 'running'
+      t.stage_label = `${step.name}, running`
+      t.subtitle = step.component ? `${step.component} is working` : 'Running'
+      t.segments = t.segments.map((s, i) => (i < next ? (t.steps[i]!.status === 'skipped' ? 'skipped' : 'passed') : i === next ? 'running' : s))
+    } else {
+      t.status = 'completed'
+      t.stage_label = 'All steps passed'
+      if (step) t.pr_url = `https://github.com/example/${t.repository.name}/pull/${t.id}`
+      t.segments = t.segments.map(() => 'passed')
+      t.steps.forEach((s) => (s.status = 'passed'))
     }
+    t.actions = this.actionsFor(t)
+    this.recount()
+    this.emit('task', { id: t.id })
   }
 
   recount() {
@@ -943,16 +942,7 @@ export class MockServer {
         if (!need('approve')) return wrong()
         // '' when the task has no changes
         if (b.patch_sha256 !== (t.patch_sha256 ?? '')) return { status: 409, body: { error: 'diff_changed', message: 'The diff changed.' } }
-        t.approve_at = new Date(this.now().getTime() + 10_000).toISOString()
-        {
-          const next = t.steps[this.approvalOf(t).next]
-          t.stage_label = !next ? 'Finishing' : next.type === 'pull_request' ? 'Creating pull request' : `Starting ${next.name}`
-        }
-        break
-      case 'undo-approve':
-        if (!need('undo_approve')) return wrong()
-        t.approve_at = null
-        t.stage_label = 'Waiting for approval'
+        this.passApproval(t)
         break
       case 'send-back':
         if (!need('send_back')) return wrong()

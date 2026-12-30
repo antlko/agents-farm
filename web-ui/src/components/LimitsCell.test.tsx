@@ -17,6 +17,28 @@ const show = (p: ProfileInfo | undefined, w = worker(p ? [p] : [])) =>
   )
 
 describe('LimitsCell', () => {
+  it('never says "Ready" for an offline worker, and keeps the numbers it knows', () => {
+    const p = profile({
+      limits: { observed_at: at(-300), extra: null, windows: [{ kind: 'weekly', label: '', percent: 13, status: 'ok', resets_at: at(3000) }] },
+    })
+    const w = { ...worker([p]), status: 'offline' } as Worker
+    show(p, w)
+    const b = screen.getByRole('button', { name: /: Offline.*Week 13%.*As of 5 h ago/ })
+    expect(b).toHaveTextContent('Offline')
+    expect(b).not.toHaveTextContent('Ready')
+    expect(b.querySelector('.profile-cell')).toHaveClass('tone-neutral')
+  })
+
+  it('says "Offline" also for a sign-in that needs attention on an offline worker, and "Not used" for no agent', () => {
+    const p = profile({ status: 'sign_in_required' })
+    const w = { ...worker([p]), status: 'offline' } as Worker
+    const { unmount } = show(p, w)
+    expect(screen.getByText('Offline')).toBeInTheDocument()
+    unmount()
+    show(undefined, w)
+    expect(screen.getByText('Not used')).toBeInTheDocument()
+  })
+
   it('keeps "Ready" when nothing is known and still opens a dialog with one sentence why', async () => {
     const user = userEvent.setup()
     show(profile())

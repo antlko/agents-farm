@@ -243,16 +243,6 @@ func stageLabel(t store.Task, cur *store.Step, steps []store.Step, workerName st
 	case dto.TaskNeedsHuman:
 		switch deref(t.HumanReason) {
 		case dto.HumanApproval:
-			if t.ApproveAt != nil && cur != nil {
-				next := flow.NextStep(steps, cur.Position, flow.HasChanges(t))
-				switch {
-				case next >= len(steps):
-					return "Finishing"
-				case steps[next].Type == pipeline.TypePullRequest:
-					return "Creating pull request"
-				}
-				return "Starting " + steps[next].Name
-			}
 			return "Waiting for approval"
 		case dto.HumanQuestion:
 			return name + ", has a question"
@@ -877,7 +867,7 @@ func (a *App) detail(ctx context.Context, q store.Q, id int64) (dto.TaskDetail, 
 		TaskRow: a.taskRow(rf, t, spec, question, nil), Description: t.Description, DoneWhen: t.DoneWhen,
 		Repository: dto.RepositoryRef{ID: repo.ID, Name: repo.Name, URL: repo.URL, Provider: repo.Provider, BaseBranch: t.BaseBranch},
 		BaseSHA:    t.BaseSHA, PipelineName: t.PipelineName, Pipeline: spec, OnNodeLost: t.OnNodeLost, TimeLimitS: t.TimeLimitS,
-		RunTimeS: used, WorkerPin: pin, QueueReason: qtp, FailureMsg: t.FailureMessage, Question: question, ApproveAt: utcp(t.ApproveAt),
+		RunTimeS: used, WorkerPin: pin, QueueReason: qtp, FailureMsg: t.FailureMessage, Question: question,
 		PatchSHA256: t.PatchSHA256, TestsChanged: t.TestsChanged, Tokens: dto.Tokens{Input: tin, Output: tout, CostUSD: cost},
 		Questions: qlist, Report: rep, Plan: plan, Artifacts: arts,
 		Steps: sd, Events: events, Actions: flow.ActionsIn(t, steps, used, a.actionEnv(rf, t, steps)),
@@ -1257,7 +1247,7 @@ func (a *App) approve(w http.ResponseWriter, r *http.Request) {
 	if !httpx.Read(w, r, &req, 4<<10) {
 		return
 	}
-	if _, err := a.F.Approve(r.Context(), id, req.PatchSHA256); err != nil {
+	if _, err := a.F.ApproveStep(r.Context(), id, req.PatchSHA256, req.Step); err != nil {
 		httpx.FromError(w, err)
 		return
 	}

@@ -51,10 +51,6 @@ func TestEditedTextAndAuthorReachTheClaim(t *testing.T) {
 	if got := k.Reload(task.ID); got.PRTitle != "My title" || got.CommitAuthorID == nil {
 		t.Fatalf("a save of the task wiped the edit: %+v", got)
 	}
-	k.Must(k.F.UndoApprove(k.Ctx, task.ID))
-	_, err = k.F.Approve(k.Ctx, task.ID, sha)
-	k.Must(err)
-	k.Clock.Advance(k.Set.Undo + 1)
 	k.Beat(w, nil)
 	k.Must(k.F.Sweep(k.Ctx))
 	asg := k.MustClaim(w)
@@ -93,7 +89,6 @@ func TestFarmAuthorIsUsedByDefault(t *testing.T) {
 	sha := *k.Reload(task.ID).PatchSHA256
 	_, err := k.F.Approve(k.Ctx, task.ID, sha)
 	k.Must(err)
-	k.Clock.Advance(k.Set.Undo + 1)
 	k.Beat(w, nil)
 	k.Must(k.F.Sweep(k.Ctx))
 	asg := k.MustClaim(w)
@@ -287,7 +282,6 @@ func TestUnreadableSecretFailsOnlyItsOwnPullRequest(t *testing.T) {
 		_, err := k.F.Approve(k.Ctx, id, *k.Reload(id).PatchSHA256)
 		k.Must(err)
 	}
-	k.Clock.Advance(k.Set.Undo + 1)
 	k.Beat(w, nil)
 	k.Must(k.F.Sweep(k.Ctx))
 	a, b := k.MustClaim(w), k.MustClaim(w)

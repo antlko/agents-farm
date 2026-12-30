@@ -113,20 +113,66 @@ func TestStartRequiresInstalledService(t *testing.T) {
 	}
 }
 
-func TestStatusAndLinger(t *testing.T) {
-	r := &rec{out: map[string]string{"systemctl --user is-active": "active", "loginctl": "Linger=no"}}
+func TestStatus(t *testing.T) {
+	r := &rec{out: map[string]string{"systemctl --user is-active": "active"}}
 	m := mgrIn(t, "linux", r)
 	m.Install(context.Background())
 	inst, run, _ := m.Status(context.Background())
 	if !inst || !run {
 		t.Fatalf("installed=%v running=%v", inst, run)
 	}
-	if h := m.LingerHint(context.Background(), "anna"); !strings.Contains(h, "loginctl enable-linger anna") {
-		t.Fatalf("hint %q", h)
+}
+
+// lingerExec is a loginctl that remembers whether lingering is on.
+type lingerExec struct {
+	on, refuse bool
+	calls      []string
+}
+
+func (l *lingerExec) Run(ctx context.Context, name string, args ...string) (string, error) {
+	c := name + " " + strings.Join(args, " ")
+	l.calls = append(l.calls, c)
+	switch {
+	case c == "loginctl show-user anna --property=Linger":
+		if l.on {
+			return "Linger=yes", nil
+		}
+		return "Linger=no", nil
+	case c == "loginctl --no-ask-password enable-linger anna" && !l.refuse:
+		l.on = true
+		return "", nil
 	}
-	r.out["loginctl"] = "Linger=yes"
-	if h := m.LingerHint(context.Background(), "anna"); h != "" {
-		t.Fatalf("hint %q", h)
+	return "Access denied", os.ErrPermission
+}
+
+func TestEnableLinger(t *testing.T) {
+	ctx := context.Background()
+	run := func(goos string, l *lingerExec) string {
+		m := mgr(goos, &rec{})
+		m.Exec = l
+		return m.EnableLinger(ctx, "anna")
+	}
+	off := &lingerExec{}
+	if h := run("linux", off); h != "" || !off.on {
+		t.Fatalf("must turn lingering on: hint %q on=%v", h, off.on)
+	}
+	if h := run("linux", &lingerExec{refuse: true}); !strings.Contains(h, "sudo loginctl enable-linger anna") {
+		t.Fatalf("a refusal must say what to run: %q", h)
+	}
+	on := &lingerExec{on: true}
+	if h := run("linux", on); h != "" || len(on.calls) != 1 {
+		t.Fatalf("already on: hint %q calls %v", h, on.calls)
+	}
+	mac := &lingerExec{}
+	if h := run("darwin", mac); h != "" || len(mac.calls) != 0 {
+		t.Fatalf("macOS has no lingering: hint %q calls %v", h, mac.calls)
+	}
+}
+
+func TestLingerUnknownWhenLoginctlFails(t *testing.T) {
+	m := mgr("linux", &rec{fail: map[string]bool{"loginctl": true}})
+	if on, known := m.Linger(context.Background(), "anna"); on || known {
+		t.Fatalf("on=%v known=%v", on, known)
 	}
 }
 

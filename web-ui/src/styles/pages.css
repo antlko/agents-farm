@@ -680,12 +680,6 @@ a.counter:hover {
   border-radius: var(--radius-control);
   padding: 12px;
 }
-.undo {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: var(--fw-medium);
-}
 .kv {
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr);

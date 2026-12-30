@@ -3,11 +3,13 @@ package flow_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"agent-farm/internal/api/dto"
 	"agent-farm/internal/flow"
+	"agent-farm/internal/protocol"
 	"agent-farm/internal/store"
 	"agent-farm/internal/testkit"
 )
@@ -16,9 +18,6 @@ func approveAndClaimPR(t *testing.T, k *testkit.Kit, w store.Worker, task store.
 	sha := *k.Reload(task.ID).PatchSHA256
 	_, err := k.F.Approve(k.Ctx, task.ID, sha)
 	k.Must(err)
-	k.Clock.Advance(11 * time.Second)
-	k.Beat(w, nil)
-	k.Must(k.F.Sweep(k.Ctx))
 	asg := k.MustClaim(w)
 	return struct{ Branch string }{asg.Push.Branch}, func() { k.Pass(w, asg) }
 }
@@ -105,5 +104,47 @@ func TestOpenPRResumesAfterRestart(t *testing.T) {
 	k.Must(f2.ProcessOpenPR(k.Ctx))
 	if got := k.Reload(task.ID); got.Status != "completed" || str(got.PRURL) == "" {
 		t.Fatalf("not resumed: %s", got.Status)
+	}
+}
+
+// GitHub refuses a push that changes a workflow file when the token has no
+// permission for workflows: the task must name that permission, and keep what git said.
+func TestPushRefusedForAWorkflowFileNamesThePermission(t *testing.T) {
+	for name, c := range map[string]struct {
+		msg            string
+		workflow, push bool
+	}{
+		"classic token": {"git push failed: ! [remote rejected] HEAD -> farm/task-1-x (refusing to allow a Personal Access Token to create or update workflow `.github/workflows/ci.yml` without `workflow` scope)", true, false},
+		"other app":     {"git push failed: (refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission)", true, false},
+		"no access":     {"git push failed: remote: Permission to acme/workflow.git denied to bot.", false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			k, w, task := toApproval(t)
+			_, err := k.F.Approve(k.Ctx, task.ID, *k.Reload(task.ID).PatchSHA256)
+			k.Must(err)
+			a := k.MustClaim(w)
+			rc := protocol.ReasonPushFailed
+			k.Must(k.Result(w, a, protocol.ResultRequest{Outcome: protocol.OutcomeError, ReasonCode: &rc, Message: &c.msg}))
+			got := k.Reload(task.ID)
+			text := str(got.FailureMessage)
+			if got.Status != "failed" || str(got.FailureCode) != "push_failed" || !strings.HasSuffix(text, c.msg) {
+				t.Fatalf("got %s %s %q", got.Status, str(got.FailureCode), text)
+			}
+			if strings.Contains(text, "the scope workflow") != c.workflow || strings.Contains(text, "it needs permission to push") != c.push {
+				t.Fatalf("wrong advice: %q", text)
+			}
+			// Retry pushes again; Send back lets the agent change the work, and it is approved again
+			if acts := strings.Join(flow.Actions(got, k.Steps(task.ID)), ","); acts != "retry,send_back" {
+				t.Fatalf("actions %s", acts)
+			}
+			k.Must(k.F.SendBack(k.Ctx, task.ID, "Leave .github/workflows alone."))
+			if s := k.Step(task.ID, "code"); s.Status != "queued" || k.Step(task.ID, "approve").Status != "pending" || k.Step(task.ID, "pr").Status != "pending" {
+				t.Fatalf("after send back: %+v", s)
+			}
+			b := k.MustClaim(w)
+			if b.Step.Type != "agent" || !b.HasPatch || !strings.Contains(b.Prompt, "Leave .github/workflows alone.") {
+				t.Fatalf("the agent must go on from its work with the note: %+v", b.Step)
+			}
+		})
 	}
 }

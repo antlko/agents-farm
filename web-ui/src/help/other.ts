@@ -65,7 +65,7 @@ export const otherHelp = {
   'project.max_tasks': { label: 'Tasks at the same time', text: 'How many started tasks of this project may be queued or running at once. More of them wait. A task that waits for you does not count.', faq: 'worker-choice' },
   'project.default_pipeline': { label: 'Default pipeline', text: 'New tasks of this project start with it. With None you choose a pipeline for every task.', faq: 'new-task' },
   'project.git_account': { label: 'Git account', text: 'The token of the account is used for this repository, unless the repository has a token of its own.', faq: 'git-accounts' },
-  'project.token': { label: 'Access token', text: 'A token for this repository only; on GitLab it needs the scope api. It is stored encrypted and never shown again. One token for many repositories belongs on the Connections page.', faq: 'git-accounts' },
+  'project.token': { label: 'Access token', text: 'A token for this repository only; on GitLab it needs the scope api, and on GitHub also Workflows if tasks change .github/workflows. It is stored encrypted and never shown again. One token for many repositories belongs on the Connections page.', faq: 'git-accounts' },
   'project.secrets': { label: 'Secrets', text: 'A name and a value. Only the steps that name a secret get its value, and the setup script the ones you choose for it.', faq: 'secrets' },
   'project.secrets_log': { label: 'Access log', text: 'Every time a worker fetches secrets for a step it is recorded here. The newest 200 entries are shown.', faq: 'secrets' },
 

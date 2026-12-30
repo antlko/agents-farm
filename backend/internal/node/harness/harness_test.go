@@ -3,6 +3,7 @@ package harness
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"reflect"
@@ -616,6 +617,42 @@ func TestClaudeUtilizationScales(t *testing.T) {
 		got := Claude{}.Limits([][]byte{[]byte(l)}, limitAt())
 		if len(got.Windows) != 1 || got.Windows[0].Percent == nil || math.Abs(*got.Windows[0].Percent-want) > 1e-9 {
 			t.Errorf("utilization %s: %+v", in, got.Windows)
+		}
+	}
+}
+
+func TestClaudeUnifiedWindows(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	read := func(info string) map[string]string {
+		t.Helper()
+		got := map[string]string{}
+		for _, w := range (Claude{}).Limits([][]byte{[]byte(`{"type":"rate_limit_event","rate_limit_info":` + info + `}`)}, now).Windows {
+			p := "none"
+			if w.Percent != nil {
+				p = fmt.Sprint(*w.Percent)
+			}
+			if _, twice := got[w.Kind+w.Label]; twice {
+				t.Errorf("%s is listed twice", w.Kind)
+			}
+			got[w.Kind+w.Label] = fmt.Sprintf("%s %s %d", p, w.Status, w.ResetsAt)
+		}
+		return got
+	}
+	// what Claude Code sends in normal use: no top-level utilization
+	got := read(`{"status":"allowed","resetsAt":1800007200,"rateLimitType":"five_hour","isUsingOverage":false,
+		"unifiedWindows":{"five_hour":{"utilization":0.24,"resetsAt":1800007200},"seven_day":{"utilization":0.13,"resetsAt":1800345600}}}`)
+	want := map[string]string{"session": "24 ok 1800007200", "weekly": "13  1800345600"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	// 1 is full here, more is over the limit; the windows count also when no type is named
+	got = read(`{"status":"allowed","unifiedWindows":{"five_hour":{"utilization":1},"seven_day":{"utilization":1.04}}}`)
+	if want := map[string]string{"session": "100  0", "weekly": "100  0"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	for _, odd := range []string{`"x"`, `[]`, `null`, `{"five_hour":null,"seven_day":{"utilization":"lots"},"overage":{"utilization":0.5}}`} {
+		if got := read(`{"status":"allowed","unifiedWindows":` + odd + `}`); len(got) != 0 {
+			t.Errorf("%s: nothing may be made up: %v", odd, got)
 		}
 	}
 }

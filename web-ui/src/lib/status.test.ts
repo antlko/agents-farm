@@ -1,5 +1,5 @@
 import type { Provider, TaskDetail, TaskRow, Worker } from '../api/types'
-import { actionLabel, approvedText, orderedActions, profileCell, programOf, harnessLabel, rowAction, segmentTone, taskStatus, workerStatus } from './status'
+import { actionLabel, orderedActions, profileCell, programOf, harnessLabel, rowAction, segmentTone, taskStatus, workerStatus } from './status'
 
 const row = (over: Partial<TaskRow>): TaskRow => ({
   id: 7, title: 't', subtitle: '', project: { id: 1, name: 'p', color: '#000' }, status: 'running', human_reason: null, failure_code: null,
@@ -51,14 +51,12 @@ describe('task actions', () => {
     expect(actionLabel('approve', t('local'))).toBe('Push branch')
     expect(actionLabel('retry_elsewhere', t('github'))).toBe('Retry on another worker')
   })
-  it('says Approve when no pull request comes next, and what starts then', () => {
-    expect([actionLabel('approve', t('github')), approvedText(t('github'))]).toEqual(['Create PR', 'Creating PR'])
-    expect([actionLabel('approve', t('git')), approvedText(t('git'))]).toEqual(['Push branch', 'Pushing branch'])
-    expect([actionLabel('approve', t('github', ['agent', 'pull_request'])), approvedText(t('github', ['agent', 'pull_request']))]).toEqual(['Approve', 'Starting Deploy'])
-    expect([actionLabel('approve', t('github', [])), approvedText(t('github', []))]).toEqual(['Approve', 'Finishing'])
+  it('says Approve when no pull request comes next', () => {
+    expect(actionLabel('approve', t('github', ['agent', 'pull_request']))).toBe('Approve')
+    expect(actionLabel('approve', t('github', []))).toBe('Approve')
     // without changes the pull request is skipped
-    expect([actionLabel('approve', t('github', ['pull_request'], null)), approvedText(t('github', ['pull_request'], null))]).toEqual(['Approve', 'Finishing'])
-    expect(approvedText(t('github', ['pull_request', 'agent'], null))).toBe('Starting Deploy')
+    expect(actionLabel('approve', t('github', ['pull_request'], null))).toBe('Approve')
+    expect(actionLabel('approve', t('github', ['pull_request', 'agent'], null))).toBe('Approve')
   })
   it('orders approve first and cancel last, and only what the server sent', () => {
     expect(orderedActions(['cancel', 'send_back', 'approve'])).toEqual(['approve', 'send_back', 'cancel'])

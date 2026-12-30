@@ -65,7 +65,7 @@ func newEnvWith(t *testing.T, tweak func(*config.Config)) *env {
 	var handler http.Handler
 	e.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handler.ServeHTTP(w, r) }))
 	t.Cleanup(e.srv.Close)
-	cfg := config.Config{PublicURL: e.srv.URL, AdminSetupToken: config.Secret(setupCode), Lease: k.Set.Lease, Undo: k.Set.Undo,
+	cfg := config.Config{PublicURL: e.srv.URL, AdminSetupToken: config.Secret(setupCode), Lease: k.Set.Lease,
 		SlotCPUs: 2, SlotMemoryMB: 4096, NodeBinariesDir: e.dl, GitHubAPIURL: gh.srv.URL, CommitName: "Agent Farm", CommitEmail: "agent-farm@localhost"}
 	if tweak != nil {
 		tweak(&cfg)

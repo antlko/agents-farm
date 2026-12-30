@@ -259,7 +259,7 @@ func TestMigration0004UpgradesRealisticVersion3Data(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := store.New(pool)
-	f := flow.New(st, fs, events.NewHub(), flow.Settings{Lease: time.Minute, Undo: 10 * time.Second, SlotCPUs: 2, SlotMemoryMB: 4096,
+	f := flow.New(st, fs, events.NewHub(), flow.Settings{Lease: time.Minute, SlotCPUs: 2, SlotMemoryMB: 4096,
 		CommitName: "Agent Farm", CommitEmail: "agent-farm@localhost"}, now)
 	d := dispatch.New(f)
 	// the worker is a revision 2 one (what the user's workers are today)

@@ -170,7 +170,6 @@ export function profileLabels(profiles: string[], harnessOf: (profile: string) =
 
 const actionLabels: Record<TaskAction, string> = {
   approve: 'Approve',
-  undo_approve: 'Undo',
   send_back: 'Send back',
   answer: 'Answer',
   retry: 'Retry',
@@ -184,9 +183,16 @@ export function pushOnly(provider: Provider): boolean {
   return provider === 'git' || provider === 'local'
 }
 
+const waitingApproval = (s: Pick<StepDetail, 'type' | 'status'>) => s.type === 'approval' && !['passed', 'skipped', 'pending'].includes(s.status)
+
+/** The key of the approval the task waits at ('' = none): it goes with the click, so a second click cannot pass the next approval. */
+export function approvalKey(task: Pick<TaskDetail, 'steps'>): string {
+  return task.steps.find(waitingApproval)?.key ?? ''
+}
+
 /** The step that starts after the approval the task waits for; null = none, the task completes. A pull request without changes is skipped. */
 export function nextStep(task: Pick<TaskDetail, 'steps' | 'patch_sha256'>): StepDetail | null {
-  const at = task.steps.findIndex((s) => s.type === 'approval' && !['passed', 'skipped', 'pending'].includes(s.status))
+  const at = task.steps.findIndex(waitingApproval)
   return task.steps.find((s, i) => i > at && s.status !== 'skipped' && !(s.type === 'pull_request' && !task.patch_sha256)) ?? null
 }
 
@@ -197,14 +203,6 @@ export function actionLabel(action: TaskAction, task: Pick<TaskDetail, 'reposito
   return pushOnly(task.repository.provider) ? 'Push branch' : 'Create PR'
 }
 
-/** What happens when the undo window ends: "Creating PR", "Starting Code", "Finishing". */
-export function approvedText(task: Pick<TaskDetail, 'repository' | 'steps' | 'patch_sha256'>): string {
-  const next = nextStep(task)
-  if (!next) return 'Finishing'
-  if (next.type !== 'pull_request') return `Starting ${next.name}`
-  return pushOnly(task.repository.provider) ? 'Pushing branch' : 'Creating PR'
-}
-
 /** Order buttons: approve first (primary), cancel last. */
 const ACTION_ORDER: TaskAction[] = [
   'approve',
@@ -212,7 +210,6 @@ const ACTION_ORDER: TaskAction[] = [
   'retry',
   'wait_for_worker',
   'retry_elsewhere',
-  'undo_approve',
   'send_back',
   'cancel',
 ]
@@ -249,7 +246,7 @@ export function failureHint(code: string | null): string {
     case 'clone_failed':
       return 'Check the repository address and access token in the project settings.'
     case 'push_failed':
-      return 'The token needs permission to push branches. Update it in the project settings (repository access), then retry.'
+      return 'Fix the cause named above, then retry: only this step runs again. If you replaced the token, save the new one on the Connections page or in the project settings.'
     case 'container_gone':
     case 'stopped_on_worker':
       return 'Run farm-node doctor on the worker, then retry.'

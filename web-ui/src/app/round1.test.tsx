@@ -247,6 +247,7 @@ describe('Git accounts page', () => {
     expect(screen.getByRole('navigation', { name: 'Main' })).toHaveTextContent('Connections')
     expect(screen.getByText(/Contents/)).toBeInTheDocument()
     expect(screen.getByText(/Pull requests/)).toBeInTheDocument()
+    expect(screen.getByText('Workflows')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Help: Access token' }))
     expect(screen.getByRole('dialog', { name: 'Access token' })).toHaveTextContent('covers one organisation')
     expect(screen.getByRole('link', { name: 'classic token' })).toBeInTheDocument()

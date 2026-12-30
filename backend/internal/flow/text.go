@@ -1,6 +1,10 @@
 package flow
 
-import "agent-farm/internal/protocol"
+import (
+	"strings"
+
+	"agent-farm/internal/protocol"
+)
 
 // ReasonText is the plain-language meaning of a node reason code.
 var ReasonText = map[string]string{
@@ -19,4 +23,21 @@ var ReasonText = map[string]string{
 	protocol.ReasonModelMissing:    "The model is not loaded on the model server.",
 	protocol.ReasonDraining:        "The worker was shutting down.",
 	protocol.ReasonServiceFailed:   "A service did not start.",
+}
+
+// workflowScopeText replaces the general push text when GitHub refused the push
+// because it changes a workflow file, which needs a permission of its own.
+const workflowScopeText = "GitHub refused the branch: the task changes a file in .github/workflows, and the token may not do that. " +
+	"On GitHub give the classic token the scope workflow, or the fine-grained token the permission Workflows (read and write). " +
+	"Or send the task back and ask to leave these files alone."
+
+// errorText is ReasonText, more exact where the worker's message tells the cause.
+// GitHub writes: refusing to allow a Personal Access Token to create or update
+// workflow `.github/workflows/ci.yml` without `workflow` scope.
+func errorText(code, workerMessage string) string {
+	if code == protocol.ReasonPushFailed && strings.Contains(workerMessage, "refusing to allow") &&
+		strings.Contains(workerMessage, "create or update workflow") {
+		return workflowScopeText
+	}
+	return ReasonText[code]
 }

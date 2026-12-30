@@ -66,7 +66,7 @@ func New(t *testing.T) *Kit {
 		t.Fatal(err)
 	}
 	clk := &Clock{t: time.Date(2026, 1, 2, 10, 0, 0, 0, time.UTC)}
-	set := flow.Settings{Lease: 60 * time.Second, Undo: 10 * time.Second, SlotCPUs: 2, SlotMemoryMB: 4096,
+	set := flow.Settings{Lease: 60 * time.Second, SlotCPUs: 2, SlotMemoryMB: 4096,
 		CommitName: "Agent Farm", CommitEmail: "agent-farm@localhost"}
 	hub := events.NewHub()
 	st := store.New(pool)
@@ -281,8 +281,7 @@ func (k *Kit) Step(id int64, key string) store.Step {
 // JSON encodes v for assertions.
 func JSON(v any) string { b, _ := json.Marshal(v); return string(b) }
 
-// Approve approves the task's changes and lets the undo window pass, so the
-// sweeper moves the task past its approval step.
+// Approve approves the task's changes, so the task goes past its approval step.
 func (k *Kit) Approve(taskID int64) {
 	k.T.Helper()
 	sha := ""
@@ -291,8 +290,6 @@ func (k *Kit) Approve(taskID int64) {
 	}
 	_, err := k.F.Approve(k.Ctx, taskID, sha)
 	k.Must(err)
-	k.Clock.Advance(k.Set.Undo + time.Second)
-	k.Must(k.F.Sweep(k.Ctx))
 }
 
 // SetupAction is the text and suggestion kinds of the project function "setup"

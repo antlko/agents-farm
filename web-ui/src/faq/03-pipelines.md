@@ -78,7 +78,7 @@ Without a pull request step the changes are not pushed. The page of the task off
 
 The task waits until you decide. It holds no worker meanwhile.
 
-- **Approve** starts the next step after 10 seconds. Until then you can undo it. The button is called Create PR or Push branch when that comes next.
+- **Approve** starts the next step at once, and there is no undo. The button is called Create PR or Push branch when that comes next.
 - **Send back** needs a note. The work goes back to the first agent step after the previous approval. If there is none, it goes to the first plan step after it, else to the nearest agent or plan step before. All rounds start from zero again.
 
 An approval is skipped only when a report without changes ends the task there, so nothing runs after it. See [no code](#no-code-pipelines).

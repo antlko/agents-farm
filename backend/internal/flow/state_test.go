@@ -55,7 +55,7 @@ func withReport(source, text string) protocol.ResultRequest {
 //	"code empty"    it took its changes back: an empty patch and a report file
 //	"code patch"    it uploads a patch and names it, without a report
 //	"review no"     changes wanted; for a script the check fails
-//	"approve"       the user approves and the undo window passes
+//	"approve"       the user approves and the next step starts
 //	"back code"     the user sends the work back and it must arrive at this step
 func play(k *testkit.Kit, w store.Worker, id int64, move string) {
 	k.T.Helper()
@@ -238,11 +238,11 @@ func TestSendBackIsOfferedOnlyWhenItWorks(t *testing.T) {
 
 func TestApproveSaysWhatRunsNext(t *testing.T) {
 	for _, c := range []struct{ steps, moves, want string }{
-		{sCode + sApprove + sPR, "code ok", "Approved, the pull request starts in 10 s unless you undo"},
-		{sPlan + sApprove + sCode, "plan ok", "Approved, Code starts in 10 s unless you undo"},
-		{sResearch + sApprove, "research file", "Approved, the task completes in 10 s unless you undo"},
-		{sResearch + sApprove + sPR, "research file", "Approved, the task completes in 10 s unless you undo"}, // the pull request will be skipped
-		{sResearch + sApprove + sPR + sDeploy, "research file", "Approved, Deploy starts in 10 s unless you undo"},
+		{sCode + sApprove + sPR, "code ok", "Approved, the pull request starts"},
+		{sPlan + sApprove + sCode, "plan ok", "Approved, Code starts"},
+		{sResearch + sApprove, "research file", "Approved, the task completes"},
+		{sResearch + sApprove + sPR, "research file", "Approved, the task completes"}, // the pull request will be skipped
+		{sResearch + sApprove + sPR + sDeploy, "research file", "Approved, Deploy starts"},
 	} {
 		k, w, task := stateKit(t, c.steps)
 		for _, m := range strings.Split(c.moves, ",") {
@@ -259,7 +259,7 @@ func TestApproveSaysWhatRunsNext(t *testing.T) {
 		}
 		_, err := k.F.Approve(k.Ctx, task.ID, sha)
 		k.Must(err)
-		if log := events(k, task.ID); !strings.HasSuffix(log, c.want) {
+		if log := events(k, task.ID); !strings.Contains(log, c.want) {
 			t.Errorf("%s\nwant %q", log, c.want)
 		}
 	}
@@ -530,5 +530,30 @@ func TestATaskCannotBePinnedToAWorkerTheProjectDoesNotUse(t *testing.T) {
 	_, err = k.F.CreateTask(k.Ctx, flow.NewTaskInput{ProjectID: p.ID, RepositoryID: r.ID, Action: "setup", Title: "Set up", Description: "d", Spec: k.ActionSpec(), WorkerID: &other.ID})
 	if err == nil || !strings.Contains(err.Error(), "does not use pve") {
 		t.Errorf("%v", err)
+	}
+}
+
+// Two approvals in a row: the second click of a double click still names the first one.
+func TestADoubleClickPassesOneApproval(t *testing.T) {
+	for _, c := range []struct{ steps, moves string }{
+		{sCode + sApprove + sApprove2 + sPR, "code ok"},
+		{sPlan + sApprove + sApprove2 + sCode, "plan ok"}, // no changes: the checksum is ""
+	} {
+		k, w, task := stateKit(t, c.steps)
+		play(k, w, task.ID, c.moves)
+		sha := str(k.Reload(task.ID).PatchSHA256)
+		_, err := k.F.ApproveStep(k.Ctx, task.ID, sha, "approve")
+		k.Must(err)
+		if _, err := k.F.ApproveStep(k.Ctx, task.ID, sha, "approve"); err == nil {
+			t.Fatal("the second click passed the next approval")
+		}
+		if got := k.Reload(task.ID); str(got.HumanReason) != "approval" || k.Step(task.ID, "approve2").Status != "queued" {
+			t.Fatalf("not at the second approval: %+v", got)
+		}
+		_, err = k.F.ApproveStep(k.Ctx, task.ID, sha, "approve2")
+		k.Must(err)
+		if got := k.Reload(task.ID); got.Status != "queued" {
+			t.Fatalf("after both: %s", got.Status)
+		}
 	}
 }

@@ -24,7 +24,7 @@ func TestDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.PublicURL != "https://farm.example.ts.net" || !c.Secure() || c.DataDir != "/data" || c.ListenAddr != ":8080" || c.NodeBinariesDir != "/downloads" ||
-		c.SlotCPUs != 2 || c.SlotMemoryMB != 4096 || c.Lease != 60*time.Second || c.Undo != 10*time.Second ||
+		c.SlotCPUs != 2 || c.SlotMemoryMB != 4096 || c.Lease != 60*time.Second ||
 		c.CommitName != "Agent Farm" || c.GitHubAPIURL != "https://api.github.com" || c.LogLevel != slog.LevelInfo || len(c.MasterKeyBytes) != 32 {
 		t.Fatalf("%+v", c)
 	}
@@ -37,12 +37,12 @@ func TestOverridesAndLocalhostHTTP(t *testing.T) {
 	m := valid()
 	m["PUBLIC_URL"] = "http://localhost:8080"
 	m["ADMIN_SETUP_TOKEN"] = "letmein"
-	m["LEASE_SECONDS"], m["UNDO_SECONDS"], m["SLOT_CPUS"], m["LOG_LEVEL"] = "15", "2", "4", "debug"
+	m["LEASE_SECONDS"], m["SLOT_CPUS"], m["LOG_LEVEL"] = "15", "4", "debug"
 	c, err := FromLookup(lookup(m))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Secure() || c.AdminSetupToken.Reveal() != "letmein" || c.SetupTokenRandom || c.Lease != 15*time.Second || c.Undo != 2*time.Second || c.SlotCPUs != 4 || c.LogLevel != slog.LevelDebug {
+	if c.Secure() || c.AdminSetupToken.Reveal() != "letmein" || c.SetupTokenRandom || c.Lease != 15*time.Second || c.SlotCPUs != 4 || c.LogLevel != slog.LevelDebug {
 		t.Fatalf("%+v", c)
 	}
 }

@@ -75,6 +75,8 @@ You connect GitHub or GitLab with an access token.
 | GitHub, classic token | The scope `repo`. It covers all your organisations |
 | GitLab | The scope `api` |
 
+**Tasks that change `.github/workflows`** need one more permission on GitHub: **Workflows**, read and write (fine-grained), or the scope `workflow` (classic). Without it GitHub refuses the whole branch and the push step fails. Add the permission to the token on GitHub and press Retry; the farm needs the token again only if its value changed. Give it only if you want this: a workflow file is run by GitHub and can reach the secrets of the repository, so read such changes before you approve. If the task should not touch these files, press Send back and say so; you approve the new changes again.
+
 The farm checks the token before it saves it. It is stored encrypted and never shown again. A repository can also have a token of its own, which is then used instead.
 
 The farm uses the token to list repositories and branches, to open pull requests, and to read [farm files](#files-load) when you ask for it. A worker gets it to clone and to push. It never enters a container, and it is sent only to the address of the account.

@@ -285,7 +285,7 @@ func (n *Node) take(ctx context.Context, c protocol.LLMCommand) {
 	s := n.Host.Snapshot(ctx)
 	switch s.State {
 	case protocol.HostNotRunning:
-		n.finish(protocol.LLMCmdFailed, name+" is not running on this machine.")
+		n.finish(protocol.LLMCmdFailed, "The model server is not running on this machine (Ollama, Strata or another).")
 		return
 	case protocol.HostUnexpected:
 		n.finish(protocol.LLMCmdFailed, name+" answered, but not in a form this version of farm-llm understands.")

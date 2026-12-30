@@ -80,7 +80,7 @@ More: [WORKER.md](WORKER.md).
 **Projects > New project**:
 
 - **Name**: shown in the task list.
-- **Repository**: connect a GitHub or GitLab account first (**Connections** in the menu: a GitHub fine-grained token with **Contents** and **Pull requests** read and write, one per organisation, or a classic token with `repo` for several organisations; a GitLab token with `api`). Then pick repositories from the list, grouped by owner, without typing an address. The other way is **Use a repository URL** with a token for that one repository. **Check access** shows separately whether the farm can read and whether it can push (and says so when it cannot tell).
+- **Repository**: connect a GitHub or GitLab account first (**Connections** in the menu: a GitHub fine-grained token with **Contents** and **Pull requests** read and write, one per organisation, or a classic token with `repo` for several organisations; a GitLab token with `api`; to let tasks change `.github/workflows`, GitHub also needs **Workflows** read and write, or the classic scope `workflow`). Then pick repositories from the list, grouped by owner, without typing an address. The other way is **Use a repository URL** with a token for that one repository. **Check access** shows separately whether the farm can read and whether it can push (and says so when it cannot tell).
 - **Setup script** (optional, several lines) runs with bash before every step that may change files (by default Code and tests), for example `make deps`. Tick the secrets it may use; the agent runs in the same container and can read them.
 - After saving, the project page opens. It has the tabs Overview, Memory, Agents, Skills and Settings. Under **Memory > Rules** write what every agent should know about the project, including how to run its tests (the built-in pipelines have no separate Tests step: the agent runs the project's checks itself). On **Overview**, **Set up project** reads the repository and suggests rules, skills and helpers; you approve each one. Agents also suggest short facts after a task; nothing is saved until you approve it.
 - **Skills** (optional): paste or upload a `.md` file; a pipeline step can list it.
@@ -95,7 +95,7 @@ More: [WORKER.md](WORKER.md).
 Open the task. You see the steps (for example Code, Review, Approve, Pull request), the live log, and a **Round 2**, **Round 3** label on a step when a check or the reviewer sends the work back to the agent. The **Result** tab opens first and shows the agent's report; the diff is under **Code changes**. If the agent had questions (in a **Plan first** pipeline, all at once) a card with the questions appears above the steps and the task waits, freeing its worker. When the task needs you it turns to **Needs you**:
 
 - read the report and the diff;
-- **Create PR** (**Push branch** on a repository that is not on GitHub or GitLab). There is a short **Undo** after you press it (10 seconds by default);
+- **Create PR** (**Push branch** on a repository that is not on GitHub or GitLab). It starts at once, without an undo;
 - or write a note and **Send back**.
 
 The default pipelines use the agent profile `claude`, so the worker must have that agent. See [PIPELINES.md](PIPELINES.md) to change this.

@@ -592,15 +592,19 @@ func (t *Tx) onError(ctx context.Context, task *store.Task, steps []store.Step, 
 	if step.Type == pipeline.TypeCheck && !sp.IsBlocking() && (code == protocol.ReasonHarnessFailed || code == protocol.ReasonNoVerdict) {
 		return t.recordProblems(ctx, task, steps, idx)
 	}
-	msg := ReasonText[code]
+	workerMessage := ""
+	if req.Message != nil {
+		workerMessage = strings.TrimSpace(*req.Message)
+	}
+	msg := errorText(code, workerMessage)
 	if code == protocol.ReasonNoVerdict && step.Type == pipeline.TypeCheck {
 		msg = "The tester did not write a valid /farm/out/review.json."
 	}
-	if req.Message != nil && strings.TrimSpace(*req.Message) != "" {
+	if workerMessage != "" {
 		if msg != "" {
 			msg += " "
 		}
-		msg += strings.TrimSpace(*req.Message)
+		msg += workerMessage
 	}
 	return t.failStep(ctx, task, step, code, msg)
 }

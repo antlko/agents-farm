@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { Tracker } from '../components/Tracker'
 import type { PipelineStep, Project, TaskDetail } from '../api/types'
-import { TaskActions } from '../components/TaskActions'
 import { TaskSidePanel } from '../components/TaskSidePanel'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router'
@@ -106,7 +105,6 @@ describe('A GitLab task', () => {
       segments: ['passed'],
       steps: [step({ key: 'pr', name: 'Open PR', type: 'pull_request', runs: [{ attempt: 1, status: 'passed', duration_s: 7199 }] })],
       actions: [],
-      approve_at: null,
       patch_sha256: 'x',
       ...over,
     }) as unknown as TaskDetail
@@ -118,14 +116,6 @@ describe('A GitLab task', () => {
   it.each(['git', 'local'])('still says Push branch for %s', (provider) => {
     render(<Tracker task={task(provider)} selected={null} onOpenLog={() => {}} onOpenResult={() => {}} />)
     expect(screen.getByText('Push branch')).toBeInTheDocument()
-  })
-  it('counts down to creating the PR', () => {
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <TaskActions task={task('gitlab', { actions: ['undo_approve'], approve_at: new Date().toISOString() })} />
-      </QueryClientProvider>,
-    )
-    expect(screen.getByRole('status')).toHaveTextContent('Creating PR in')
   })
 })
 

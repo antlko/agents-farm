@@ -25,7 +25,6 @@ TAG="e2e-$$"
 RUNNER_IMAGE="${E2E_RUNNER_IMAGE:-farm-e2e-runner:1}"
 ONLY="${E2E_ONLY:-1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31}"
 LEASE=15
-UNDO=2
 
 # ---------- output helpers ----------
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then R=$'\033[31m'; G=$'\033[32m'; B=$'\033[1m'; Z=$'\033[0m'; else R=""; G=""; B=""; Z=""; fi
@@ -190,7 +189,6 @@ POSTGRES_PASSWORD=$(openssl rand -hex 12)
 ADMIN_SETUP_TOKEN=$SETUP_CODE
 HOST_PORT=$PORT
 LEASE_SECONDS=$LEASE
-UNDO_SECONDS=$UNDO
 APP_TAG=$TAG
 ENV
 chmod 600 "$ROOT/compose.env"
@@ -517,19 +515,19 @@ scenario_1() {
 }
 
 scenario_2() {
-  local id
-  id="$(new_task "$PROJ" "$REPO_ID" "E2E Quick" "[e2e:s2] Approve then undo")"
+  local id sha
+  id="$(new_task "$PROJ" "$REPO_ID" "E2E Quick" "[e2e:s2] Approve at once")"
   wait_state "$id" needs_human approval 120
+  sha="$(task_json "$id" | jq -r .patch_sha256)"
+  api POST "/api/tasks/$id/approve" '{"patch_sha256":"stale"}'
+  expect_eq "approving other changes -> HTTP" "$LAST_CODE" 409
+  [ -z "$(branch_of "$id")" ] || die "a branch was pushed although the approval was refused"
   approve "$id"
-  [ "$(task_json "$id" | jq -r '.approve_at // ""')" != "" ] || die "approve_at not set after approving"
-  api_ok POST "/api/tasks/$id/undo-approve" '{}' >/dev/null
-  [ "$(task_json "$id" | jq -r '.approve_at // ""')" = "" ] || die "approve_at still set after undo"
-  note "waiting out the undo window ($UNDO s) to prove nothing happens"
-  sleep $((UNDO + 5))
-  expect_eq "task still waits for approval" "$(task_status "$id")/$(task_reason "$id")" "needs_human/approval"
-  [ -z "$(branch_of "$id")" ] || die "a branch was pushed although the approval was undone"
-  note "ok: nothing was pushed"
-  cancel_task "$id"
+  expect_eq "the approval step right after approving" "$(step_field "$id" approve .status)" passed
+  api POST "/api/tasks/$id/approve" "$(jq -n --arg s "$sha" '{patch_sha256:$s}')"
+  expect_eq "approving twice -> HTTP" "$LAST_CODE" 409
+  wait_state "$id" completed "" 60
+  [ -n "$(branch_of "$id")" ] || die "no branch was pushed"
 }
 
 scenario_3() {
@@ -1019,7 +1017,7 @@ seen() { api_ok GET "/api/tasks/$1/diff" | jq -r --arg f "$2" '.files[] | select
 # waits_at TASK STEP: the task waits for the approval STEP
 waits_at() {
   local j; j="$(task_json "$1")" || return 1
-  printf '%s' "$j" | jq -e --arg k "$2" '(.steps | map(.key) | index($k)) as $i | .status=="needs_human" and .human_reason=="approval" and .approve_at==null and (.steps[:$i] | all(.status=="passed")) and .steps[$i].status!="passed"' >/dev/null
+  printf '%s' "$j" | jq -e --arg k "$2" '(.steps | map(.key) | index($k)) as $i | .status=="needs_human" and .human_reason=="approval" and (.steps[:$i] | all(.status=="passed")) and .steps[$i].status!="passed"' >/dev/null
 }
 # hand_register NAME REVISION: a worker played by this script; sets HAND_ID and HAND_KEY
 hand_register() {
@@ -1171,7 +1169,7 @@ scenario_25() {
   api POST "/api/tasks/$id/approve" '{"patch_sha256":"something"}'
   expect_eq "approving changes that do not exist -> HTTP" "$LAST_CODE" 409
   approve "$id"
-  task_json "$id" | jq -e --arg t "Approved, Code starts in $UNDO s unless you undo" 'any(.events[]; .text==$t)' >/dev/null || die "the timeline does not say what comes next: $(task_json "$id" | jq -c '[.events[].text]')"
+  task_json "$id" | jq -e --arg t "Approved, Code starts" 'any(.events[]; .text==$t)' >/dev/null || die "the timeline does not say what comes next: $(task_json "$id" | jq -c '[.events[].text]')"
   wait_until 120 "the second approval" waits_at "$id" approve
   expect_eq "Code got the approved plan only" "$(seen "$id" s25-seen.txt | tr '\n' ' ')" "first-plan: 0 second-plan: 1 recode: 0 "
   [ -z "$(branch_of "$id")" ] || die "a branch exists before the second approval"
@@ -1689,7 +1687,7 @@ for n in $ONLY; do
   title=""
   case "$n" in
     1) title="check fails once, review rejects once, approve, branch pushed" ;;
-    2) title="approve, then undo: nothing pushed" ;;
+    2) title="approve: a stale checksum is refused, then the push starts at once" ;;
     3) title="agent asks a question, the answer reaches it" ;;
     4) title="secret printed by the agent is masked, stored nowhere, audited" ;;
     5) title="worker killed mid-step, retry on the other worker, stale attempt refused" ;;

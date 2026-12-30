@@ -42,7 +42,6 @@ type Config struct {
 	SlotCPUs         int
 	SlotMemoryMB     int
 	Lease            time.Duration
-	Undo             time.Duration
 	CommitName       string
 	CommitEmail      string
 	GitHubAPIURL     string
@@ -92,7 +91,6 @@ func FromLookup(lookup func(string) (string, bool)) (Config, error) {
 		SlotCPUs:        atoi("SLOT_CPUS", 2),
 		SlotMemoryMB:    atoi("SLOT_MEMORY_MB", 4096),
 		Lease:           time.Duration(atoi("LEASE_SECONDS", 60)) * time.Second,
-		Undo:            time.Duration(atoi("UNDO_SECONDS", 10)) * time.Second,
 	}
 	if c.SlotCPUs < 1 {
 		bad("SLOT_CPUS must be at least 1")

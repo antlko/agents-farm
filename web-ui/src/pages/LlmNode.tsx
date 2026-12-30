@@ -214,8 +214,9 @@ function Detail({ n }: { n: LlmNode }) {
         </Notice>
       )}
       {online && n.host === 'not_running' && (
-        <Notice tone="warning" title={`${host} is not running`}>
-          Start it on that machine. Nothing can be read from it until it runs, so memory and models are not shown.
+        <Notice tone="warning" title="Model server is not running (Ollama, Strata or another)">
+          Nothing can be read from it until it runs, so memory and models are not shown.
+          {n.host_kind !== 'openai' && ` This machine was set up for ${host}. To use another server, connect the machine again.`}
         </Notice>
       )}
       {online && n.host === 'unexpected' && (

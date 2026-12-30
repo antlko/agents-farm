@@ -15,11 +15,12 @@ func (a *app) cmdService() *cobra.Command {
 		Use:   "service",
 		Short: "Run the worker in the background (systemd on Linux, launchd on macOS)",
 		Long: `Install, start, stop and inspect the background service. The service starts the worker
-at login and keeps it running. On Linux it is a systemd user unit, on macOS a LaunchAgent. The
-current PATH is stored in it so that "docker" is found.
+and keeps it running. On Linux it is a systemd user unit that also runs while you are signed out
+and starts with the machine (loginctl enable-linger); on macOS it is a LaunchAgent that starts at
+login. The current PATH is stored in it so that "docker" is found.
 
 To turn autostart off: farm-node service disable (the same as uninstall). "stop" only stops it
-until the next login.
+until the next login or restart.
 
 Add --print to see the unit file and the commands without changing anything.`,
 		Example: `  farm-node service disable
@@ -94,10 +95,14 @@ Add --print to see the unit file and the commands without changing anything.`,
 					return fail(ExitError, "Could not start the service: "+err.Error(), "See what is wrong: farm-node doctor")
 				}
 				a.println("The background service is started.")
+				// also here: updating the program restarts the service with "start"
+				if hint := m.EnableLinger(cmd.Context(), a.userName()); hint != "" {
+					a.println(hint)
+				}
 				a.next("farm-node status")
 				return nil
 			}),
-		mk("stop", "Stop the service until the next login (it stays installed)", "  farm-node service stop",
+		mk("stop", "Stop the service until the next login or restart (it stays installed)", "  farm-node service stop",
 			func(cmd *cobra.Command, m service.Manager, print bool) error {
 				if print {
 					a.println(m.Name() + ": would stop the service")
@@ -169,8 +174,19 @@ func (a *app) printServicePlan(m service.Manager, install bool) error {
 	for _, c := range m.Commands() {
 		a.println("  " + c)
 	}
+	if u := a.userName(); m.GOOS == "linux" && u != "" {
+		a.println("  loginctl enable-linger " + u)
+	}
 	a.println("\nNothing was changed.")
 	return nil
+}
+
+// userName is the account the service runs under.
+func (a *app) userName() string {
+	if u := a.env.Getenv("USER"); u != "" {
+		return u
+	}
+	return a.env.Getenv("LOGNAME")
 }
 
 func (a *app) installService(ctx context.Context, m service.Manager) error {
@@ -180,11 +196,7 @@ func (a *app) installService(ctx context.Context, m service.Manager) error {
 	}
 	p, _ := m.UnitPath()
 	a.printf("The background service is installed and started (%s).\n", p)
-	user := a.env.Getenv("USER")
-	if user == "" {
-		user = a.env.Getenv("LOGNAME")
-	}
-	if hint := m.LingerHint(ctx, user); hint != "" {
+	if hint := m.EnableLinger(ctx, a.userName()); hint != "" {
 		a.println(hint)
 	}
 	a.next("farm-node status")

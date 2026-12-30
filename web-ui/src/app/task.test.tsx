@@ -29,16 +29,14 @@ describe('Task page', () => {
     expect(within(code).getAllByLabelText('removed').length).toBeGreaterThan(0)
   })
 
-  it('approve starts the undo window and Undo brings the button back', async () => {
+  it('approve goes on at once: no countdown, no Undo', async () => {
     const user = userEvent.setup()
     const { server } = renderApp('/tasks/128')
     await user.click(await screen.findByRole('button', { name: 'Create PR' }))
-    expect(await screen.findByText(/Creating PR in \d+ s/)).toBeInTheDocument()
-    expect(buttons()).toEqual(['Undo'])
-    expect(server.task(128)!.approve_at).not.toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(await screen.findByRole('button', { name: 'Create PR' })).toBeInTheDocument()
-    expect(server.task(128)!.approve_at).toBeNull()
+    await waitFor(() => expect(server.task(128)!.status).toBe('completed'))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Create PR' })).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/in \d+ s$/)).not.toBeInTheDocument()
   })
 
   it('tells the user when the diff changed under them', async () => {

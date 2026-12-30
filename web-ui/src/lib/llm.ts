@@ -18,7 +18,7 @@ export function hostName(kind: LlmHostKind): string {
 export function llmStatus(n: Pick<LlmNode, 'status' | 'host' | 'host_kind'>): { label: string; tone: Tone } {
   if (n.status === 'offline') return { label: 'Offline', tone: 'neutral' }
   const h = hostName(n.host_kind)
-  if (n.host === 'not_running') return { label: `${h} is not running`, tone: 'warning' }
+  if (n.host === 'not_running') return { label: 'Model server is not running', tone: 'warning' }
   if (n.host === 'unexpected') return { label: `${h} not understood`, tone: 'warning' }
   if (n.host === 'needs_key') return { label: `${h} needs a key`, tone: 'warning' }
   return { label: 'Online', tone: 'success' }

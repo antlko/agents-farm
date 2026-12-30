@@ -132,13 +132,13 @@ The worker records the reset time it believes: the time the agent named; only wh
 
 ### Usage limits
 
-After every agent step of a Claude **subscription** profile, the worker reads two things from the raw output: `rate_limit_event` (status, window type, reset time, `utilization`) and, when present, a `usage_report` on an assistant message (windows with `percent` and `resets_at`, and `extra_usage` with the monthly cap and credits spent in cents). Every field is optional and read loosely. `utilization` has no documented scale: a value below 1 is read as a fraction (0.42 is 42%), one above 1 as a percent, and exactly 1 as 100% only for a rejected window (otherwise no number). A window whose reset time has passed is no longer shown with its old percent. Nothing is asked of the provider and no model request is made to read a limit, so the data is only as fresh as the last run; the hello carries its age.
+After every agent step of a Claude **subscription** profile, the worker reads two things from the raw output: `rate_limit_event` (status, window type, reset time, `utilization`, and `unifiedWindows`: each window with its `utilization`, a fraction, and `resetsAt`) and, when present, a `usage_report` on an assistant message (windows with `percent` and `resets_at`, and `extra_usage` with the monthly cap and credits spent in cents). Every field is optional and read loosely. While the status is `allowed` Claude Code sends no top-level `utilization`; the numbers are only in `unifiedWindows`, which it takes from the headers of the answer and does not document ([anthropics/claude-code#91857](https://github.com/anthropics/claude-code/issues/91857)). The top-level `utilization` has no documented scale: a value below 1 is read as a fraction (0.42 is 42%), one above 1 as a percent, and exactly 1 as 100% only for a rejected window (otherwise no number). A window whose reset time has passed is no longer shown with its old percent. Nothing is asked of the provider and no model request is made to read a limit, so the data is only as fresh as the last run; the hello carries its age.
 
 - The newest values are merged per window into `state.db` (key `limits:<profile>`). A window whose reset time has passed is dropped, one with no reset time after 2 hours, and the credit figure when the calendar month changes. `farm-node login` or `logout` clears them with the usage limit.
 - They go to the server in the hello (`profiles[].limits`, offsets in seconds like `available_in_s`; additive, no protocol revision). The server bounds them (8 windows, 60 characters, percent 0..100) and the dashboard shows them in the Claude cell and in the dialog behind it.
 - An API key has none. Codex: `codex exec --json` documents no rate-limit event and none is read; the cell stays "Ready".
 - The server also adds its own cost estimate per worker (the `total_cost_usd` the agent reported, summed over the last 24 hours and 7 days; API prices, not a bill).
-- **Not verified with a real Claude run:** whether `claude -p --output-format stream-json` sends `utilization` or `usage_report` at all (the latter only with a claude.ai sign-in, not a `setup-token` token), and the scale of `utilization`.
+- **Not verified with a real Claude run of the farm:** `unifiedWindows` with a `setup-token` token (its shape is from the report above, seen with a claude.ai subscription), whether `usage_report` comes at all (it needs a claude.ai sign-in, not a `setup-token` token), and the scale of the top-level `utilization`.
 
 ## Files
 
@@ -283,11 +283,11 @@ farm-node service install      # installs and starts it
 farm-node service status       # exit 0 running, 3 installed but stopped, 1 not installed
 farm-node service install --print    # shows the file and commands without changing anything
 ```
-**Turning autostart off.** During installation answer `n` to the service question, or add `--no-service` to the install command. Later run `farm-node service disable` (`service enable` turns it back on). The choice is remembered: running `setup` again does not bring the service back unless you say yes. `service stop` only stops it until the next login. Without the service the worker runs while `farm-node run` is open.
+**Turning autostart off.** During installation answer `n` to the service question, or add `--no-service` to the install command. Later run `farm-node service disable` (`service enable` turns it back on). The choice is remembered: running `setup` again does not bring the service back unless you say yes. `service stop` only stops it until the next login or restart. Without the service the worker runs while `farm-node run` is open.
 
 
 - macOS: a LaunchAgent under `~/Library/LaunchAgents` (covered by unit tests; not yet run on a real Mac, because the project's tests never install a service on the development machine).
-- Linux: a systemd **user** unit. To keep it running when you are logged out: `loginctl enable-linger $USER`. **Untested.**
+- Linux: a systemd **user** unit. systemd stops the services of a user at the last sign-out and starts them at the first sign-in, unless *lingering* is on for that user. `service install` and `service start` turn it on (`loginctl enable-linger`), without asking for a password. If the system refuses, they print the command to run once: `sudo loginctl enable-linger $USER`; until then `farm-node doctor` warns. Removing the service leaves lingering on (off: `sudo loginctl disable-linger $USER`). Covered by unit tests only.
 - The current `PATH` is stored in the service so `docker` is found.
 - `farm-node run` prints one line when it takes a step and one when it finishes (task id, no secrets).
 - Secret values reach the container through a 0600 env file in the temp folder, removed after the run; the Docker client itself gets only the real environment. Secret names that would change Docker or tool behaviour (`PATH`, `HOME`, `DOCKER_*`, `GIT_*`, `SSL_*`, `*_PROXY` and similar) make the step fail with a clear message.
@@ -317,6 +317,7 @@ If `farm-node` is killed or the machine restarts, steps keep running in their co
 | The server rejected this worker's key | The worker was removed in the dashboard: `farm-node setup --server URL --token reg_...` with a new token |
 | Server unreachable | Is Tailscale or the VPN connected? Address changed: `farm-node set-server URL` |
 | upgrade required | Run the install command again to update `farm-node` |
+| The worker is offline until you sign in to the machine (SSH), then comes online | Lingering is off (Linux). Run once: `sudo loginctl enable-linger $USER` |
 | Service not installed or stopped | `farm-node service install` / `farm-node service start` |
 | farm-node refuses to run as root | Run it as a normal user |
 | WSL2 memory | Set `memory=...GB` in `.wslconfig` in your Windows user folder, then `wsl --shutdown` in PowerShell (untested) |

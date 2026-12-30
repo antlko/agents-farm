@@ -82,11 +82,11 @@ func TestApprovalWithoutChangesAndWhatComesNext(t *testing.T) {
 	e.signUp()
 	proj := s1Project(e, "shop")
 	w := e.k.Worker("vm", 4, nil)
-	for _, c := range []struct{ steps, label string }{
-		{stCode + stApprove + stPR, "Creating pull request"},
-		{stPlan + stApprove + stCode, "Starting Code"},
-		{stResearch + stApprove, "Finishing"},
-		{stResearch + stApprove + stPR, "Finishing"},
+	for _, c := range []struct{ steps, status, event string }{
+		{stCode + stApprove + stPR, "queued", "Approved, the pull request starts"},
+		{stPlan + stApprove + stCode, "queued", "Approved, Code starts"},
+		{stResearch + stApprove, "completed", "Approved, the task completes"},
+		{stResearch + stApprove + stPR, "completed", "Approved, the task completes"},
 	} {
 		id := kitTask(e, proj, c.steps)
 		e.k.Pass(w, e.k.MustClaim(w))
@@ -99,10 +99,16 @@ func TestApprovalWithoutChangesAndWhatComesNext(t *testing.T) {
 			sha = *d.PatchSHA256
 		}
 		e.call("POST", fmt.Sprintf("/api/tasks/%d/approve", id), dto.ApproveRequest{PatchSHA256: sha}, 200, &d)
-		if d.StageLabel != c.label || d.ApproveAt == nil {
-			t.Errorf("%q, want %q", d.StageLabel, c.label)
+		said := false
+		for _, ev := range d.Events {
+			said = said || ev.Text == c.event
 		}
-		e.k.Must(e.k.F.Cancel(e.k.Ctx, id))
+		if d.Status != c.status || !said {
+			t.Errorf("%s, want %s and %q in %+v", d.Status, c.status, c.event, d.Events)
+		}
+		if d.Status == "queued" {
+			e.k.Must(e.k.F.Cancel(e.k.Ctx, id))
+		}
 	}
 }
 

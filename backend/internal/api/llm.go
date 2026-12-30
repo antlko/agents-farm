@@ -66,7 +66,7 @@ func llmStatusText(n store.LLMNode, rep protocol.LLMReportRequest, cmd store.LLM
 	}
 	switch {
 	case rep.Host == protocol.HostNotRunning:
-		return hostName(rep.HostKind) + " is not running on that machine."
+		return "Model server is not running"
 	case rep.Host == protocol.HostUnexpected:
 		return hostName(rep.HostKind) + " answered in a way this version does not understand."
 	case rep.Host == protocol.HostNeedsKey:

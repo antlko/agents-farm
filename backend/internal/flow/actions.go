@@ -74,12 +74,8 @@ func actionsFor(task store.Task, steps []store.Step, usedS int) []string {
 		}
 		switch reason {
 		case dto.HumanApproval:
-			if task.ApproveAt != nil {
-				out = append(out, dto.ActionUndoApprove)
-			} else {
-				out = append(out, dto.ActionApprove)
-				sendBack()
-			}
+			out = append(out, dto.ActionApprove)
+			sendBack()
 		case dto.HumanQuestion:
 			out = append(out, dto.ActionAnswer)
 		case dto.HumanWorkerLost:
@@ -92,7 +88,9 @@ func actionsFor(task store.Task, steps []store.Step, usedS int) []string {
 		case dto.FailRoundLimit:
 			sendBack()
 		case dto.FailTimeLimit:
-		case dto.FailNoChanges:
+		case dto.FailNoChanges, protocol.ReasonPushFailed:
+			// a refused push can also be solved by changing the work (a file the token
+			// may not push)
 			if canRetry {
 				out = append(out, dto.ActionRetry)
 			}
@@ -140,55 +138,46 @@ func currentIdx(task store.Task, steps []store.Step) int {
 	return 0
 }
 
-// Approve starts the undo window; the sweeper then passes the approval step.
-// patchSHA is the checksum of the changes the user saw, "" when there are none.
+// Approve is ApproveStep for the approval the task waits at, whichever it is.
 func (f *Flow) Approve(ctx context.Context, taskID int64, patchSHA string) (store.Task, error) {
+	return f.ApproveStep(ctx, taskID, patchSHA, "")
+}
+
+// ApproveStep passes the approval step; the next step starts at once.
+// patchSHA is the checksum of the changes the user saw, "" when there are none.
+// stepKey is the approval the user saw: with two approvals in a row a double click
+// must not pass both ("" = not checked).
+func (f *Flow) ApproveStep(ctx context.Context, taskID int64, patchSHA, stepKey string) (store.Task, error) {
 	var out store.Task
 	err := f.Run(ctx, func(t *Tx) error {
 		task, steps, err := t.load(ctx, taskID)
 		if err != nil {
 			return err
 		}
-		if task.Status != dto.TaskNeedsHuman || derefStr(task.HumanReason) != dto.HumanApproval || task.ApproveAt != nil {
+		if task.Status != dto.TaskNeedsHuman || derefStr(task.HumanReason) != dto.HumanApproval {
 			return wrongState("This task is not waiting for approval.")
 		}
 		if derefStr(task.PatchSHA256) != patchSHA {
 			return &Error{Code: dto.ErrDiffChanged, Msg: "The changes were updated since you opened them. Reload the page and review them again."}
 		}
-		at := t.now.Add(f.Set.Undo)
-		task.ApproveAt = &at
-		if err := t.saveTask(&task); err != nil {
-			return err
+		at := currentIdx(task, steps)
+		if stepKey != "" && steps[at].Key != stepKey {
+			return wrongState("This approval was given already. Reload the page to see the next one.")
 		}
-		out = task
 		what := "the task completes"
-		if n := NextStep(steps, currentIdx(task, steps), HasChanges(task)); n < len(steps) {
+		if n := NextStep(steps, at, HasChanges(task)); n < len(steps) {
 			what = steps[n].Name + " starts"
 			if steps[n].Type == pipeline.TypePullRequest {
 				what = "the pull request starts"
 			}
 		}
-		return t.event(ctx, task, "", fmt.Sprintf("Approved, %s in %d s unless you undo", what, int(f.Set.Undo.Seconds())))
+		if err := t.passAndAdvance(ctx, &task, steps, at, "Approved, "+what); err != nil {
+			return err
+		}
+		out = task
+		return nil
 	})
 	return out, err
-}
-
-// UndoApprove cancels a pending approval.
-func (f *Flow) UndoApprove(ctx context.Context, taskID int64) error {
-	return f.Run(ctx, func(t *Tx) error {
-		task, _, err := t.load(ctx, taskID)
-		if err != nil {
-			return err
-		}
-		if task.ApproveAt == nil || task.Status != dto.TaskNeedsHuman {
-			return wrongState("There is no approval to undo. It may already have started.")
-		}
-		task.ApproveAt = nil
-		if err := t.saveTask(&task); err != nil {
-			return err
-		}
-		return t.event(ctx, task, "", "Approval undone")
-	})
 }
 
 // sendBackTarget is the step a "Send back" of the task returns to, or -1 when the
@@ -196,12 +185,12 @@ func (f *Flow) UndoApprove(ctx context.Context, taskID int64) error {
 func sendBackTarget(task store.Task, steps []store.Step) int {
 	switch task.Status {
 	case dto.TaskNeedsHuman:
-		if derefStr(task.HumanReason) != dto.HumanApproval || task.ApproveAt != nil {
+		if derefStr(task.HumanReason) != dto.HumanApproval {
 			return -1
 		}
 	case dto.TaskFailed:
 		switch derefStr(task.FailureCode) {
-		case dto.FailRoundLimit, dto.FailBlocked, dto.FailNoChanges:
+		case dto.FailRoundLimit, dto.FailBlocked, dto.FailNoChanges, protocol.ReasonPushFailed:
 		default:
 			return -1
 		}
@@ -272,7 +261,7 @@ func (t *Tx) freeFromRemoved(ctx context.Context, task *store.Task) error {
 }
 
 // SendBack returns the work to a plan or agent step with a note: from an
-// approval, after the round limit, after "blocked" or "no changes", and from a
+// approval, after the round limit, after "blocked", "no changes" or a refused push, and from a
 // completed task whose work was not pushed. backTarget says which step it is.
 func (f *Flow) SendBack(ctx context.Context, taskID int64, text string) error {
 	text = strings.TrimSpace(text)
@@ -300,7 +289,6 @@ func (f *Flow) SendBack(ctx context.Context, taskID int64, text string) error {
 		if err := t.Q.InsertNote(ctx, task.ID, "send_back", steps[target].Key, text, t.now); err != nil {
 			return err
 		}
-		task.ApproveAt = nil
 		// the changes will be made again, so the text written for the old ones is gone;
 		// the choice of the commit author stays
 		if err := t.Q.SetPRText(ctx, task.ID, "", "", ""); err != nil {
@@ -493,7 +481,6 @@ func (t *Tx) cancel(ctx context.Context, task *store.Task, steps []store.Step, t
 			return err
 		}
 	}
-	task.ApproveAt = nil
 	t.hint(dto.EventProject, task.ProjectID)
 	// what the agent suggested is dropped with the task; rejected ones stay
 	if _, err := t.Q.DeleteOpenProposals(ctx, task.ID); err != nil {
@@ -634,8 +621,8 @@ func (f *Flow) ReleaseMachine(ctx context.Context, nodeID int64) error {
 	})
 }
 
-// Sweep runs the periodic work once: expired leases, time limits, due
-// approvals and old sessions.
+// Sweep runs the periodic work once: expired leases, time limits and old
+// sessions.
 func (f *Flow) Sweep(ctx context.Context) error {
 	f.sweepMu.Lock()
 	prev := f.lastSweep
@@ -727,23 +714,6 @@ func (f *Flow) Sweep(ctx context.Context) error {
 			}
 			for _, id := range stale {
 				t.hint(dto.EventTask, id)
-			}
-		}
-		due, err := t.Q.ApprovalsDue(ctx, t.now)
-		if err != nil {
-			return err
-		}
-		for _, id := range due {
-			task, steps, err := t.load(ctx, id)
-			if err != nil {
-				return err
-			}
-			if task.ApproveAt == nil || task.ApproveAt.After(t.now) || task.Status != dto.TaskNeedsHuman {
-				continue
-			}
-			task.ApproveAt = nil
-			if err := t.passAndAdvance(ctx, &task, steps, currentIdx(task, steps), "Approved by you"); err != nil {
-				return err
 			}
 		}
 		return nil
