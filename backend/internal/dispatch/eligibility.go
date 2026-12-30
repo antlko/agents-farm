@@ -75,7 +75,24 @@ const revisionFiles = 4
 // this step. A worker that has not said hello is not flagged (see
 // UpdateRequired).
 func stepNeedsUpdate(v WorkerView, c Candidate) bool {
-	return !v.Info.HelloAt.IsZero() && v.Info.Revision < minRevision(c, v.W.ID)
+	need := minRevision(c, v.W.ID)
+	if localEffort(v, c.Spec) != "" {
+		need = max(need, protocol.RevisionLocalEffort)
+	}
+	return !v.Info.HelloAt.IsZero() && v.Info.Revision < need
+}
+
+// localEffort is the effort of a step that runs on a local profile of this worker, ""
+// for every other step. Only the step's own effort counts: a component's is meant for
+// the models of Claude and Codex.
+func localEffort(v WorkerView, sp pipeline.Step) string {
+	if sp.Machine != "" || !sp.RunsAgent() {
+		return ""
+	}
+	if p := v.Profile(sp.Profile); p == nil || !p.Local {
+		return ""
+	}
+	return sp.Effort
 }
 
 // Paused is true for a dashboard pause and a machine-side pause or drain.

@@ -94,7 +94,7 @@ Use `tmpfs` for data. It is empty at every start, which is what a test wants.
 
 **Your own secrets.** When a service needs a password or a key that you choose, for example the key of an outside service, add it as a [secret of the project](#secrets) and write its name as `${NAME}` in `environment` or `x-farm-env`, for example `API_KEY: ${PAYMENTS_API_KEY}`. The text then holds only the name. The worker puts the value in when it starts the service, and hides it in the log and in the changes. The name is written in capital letters, digits and `_`, and is not one of the names the farm keeps for itself (`PATH`, `DOCKER_*`, `FARM_*` and so on).
 
-- Under the text the form shows an amber warning with the secrets that the project does not have yet. Each one has a box where you type the value and an **Add secret** button, so you do not have to leave the form. All of them are listed, however many.
+- Under the text the form shows every secret the text uses and how it stands: **Saved in the project**, or **Missing** with a box for the value. One line sums it up: "Missing" with the names, or "Every secret has a value". What you type is saved as a secret of the project together with the service, so you do not have to leave the form.
 - It also warns when a value is written in the text under a name with `PASSWORD`, `SECRET`, `TOKEN` or `KEY`. Add it as a secret and write `${NAME}` instead. The warnings never stop you from saving.
 - A secret that the project does not have makes the task wait ([why a task waits](#services-problems)), and the Services card of the project says which one. On the page of a worker the form says which secrets each project that uses the service needs. The secrets always belong to the project: a project never gets a value from another project.
 - The step does not get such a secret as a variable under its own name, unless the step names it too. Only the service (and the `x-farm-env` values) get it.
@@ -121,11 +121,14 @@ Use `tmpfs` for data. It is empty at every start, which is what a test wants.
 The Compose form helps:
 
 - An amber warning names every service that has no `x-farm-env` and no Note: the agent does not know how to connect to it. You can still save.
-- **What the agent gets** lists every service with its host and its variables. Choose the type (HTTP, Postgres, MySQL, Redis, MongoDB, RabbitMQ or Other), check the port, the user and the database, and press **Write into the text**. The form fills in what it can read from the image and from `environment` (for example `PORT` and `POSTGRES_DB`). The variables are written into the text of that service, and you can edit them there. The text stays the only source of truth.
-- A password or a token is never written as a value. It is `${FARM_PASSWORD}` (the password the farm makes for the step) or `${NAME}` (a secret of the project). The form lists the secrets the project does not have yet.
+- **What the agent gets** lists the variables of every service as a key and a value. **Add a variable** adds a row, **Remove** takes one out. The rows are written into the text at once, and an edit of the text shows in the rows. The text stays the only source of truth.
+- Tick **Secret** for a password, a token or a key. The value is then saved as a secret of the project under the name of the key, and the text gets only `${NAME}`. The row says whether the project has it.
+- For a service without variables choose its type (HTTP, Postgres, MySQL, Redis, MongoDB, RabbitMQ or Other) and press **Fill in**: the form writes the usual variables, with what it can read from the image and from `environment` (for example `PORT` and `POSTGRES_DB`). Change them as you like.
+- `${FARM_PASSWORD}` as a value is the password the farm makes for the step.
+- A row that is not finished is marked, and the service is not saved until you finish or remove it.
 - When the text is written in a form that cannot be edited safely (for example a service on one line, `x-farm-env: {A: 1}` or a tab), the form shows the lines to paste yourself.
 
-**The names of the variables**, with the name of the service in capital letters (`my-api` gives `MY_API`):
+**The names that Fill in writes**, with the name of the service in capital letters (`my-api` gives `MY_API`):
 
 | Variable | Meaning |
 |---|---|
@@ -133,7 +136,7 @@ The Compose form helps:
 | `API_PORT` | The port, when you give one |
 | `API_URL` | The address, for every type except Other: `http://api:8080`, `postgres://user:${FARM_PASSWORD}@api:5432/app?sslmode=disable`, `mysql://...`, `redis://api:6379/0`, `mongodb://...`, `amqp://...` |
 | `API_USER`, `API_PASSWORD`, `API_DB` | The user, the password (a reference) and the database, when you give them |
-| `API_TOKEN` | A token or key: a secret of the project, `${NAME}` |
+
 
 A variable name is used by one service only: the same name in two services is refused.
 
@@ -180,7 +183,7 @@ services:
       BILLING_URL: http://billing:8080
 ```
 
-3. Add it with **Your own Compose** and press **Write into the text** if you want the form to write the variables.
+3. Add it with **Your own Compose** and press **Fill in** if you want the form to write the variables.
 
 The health check runs **inside** the service, so the image needs the tool it calls (`wget`, `curl` or your own program). Without a `healthcheck` in the text, the health check of the image is used. An image with none counts as ready after 2 seconds, which is too early for a slow server. All services together get 120 seconds to be ready.
 

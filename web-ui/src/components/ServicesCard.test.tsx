@@ -128,51 +128,67 @@ describe('Secrets a Compose text needs', () => {
   }
   const setText = (text: HTMLTextAreaElement, value: string) => fireEvent.change(text, { target: { value } })
 
-  it('warns while typing, lists the missing secrets, and adds one on the spot', async () => {
+  it('says what is missing and what is there, and saves the typed values with the service', async () => {
     const user = userEvent.setup()
     const { dialog, text, view } = await openCompose(user, '/projects/1/settings')
     setText(text, compose(['DB_PASSWORD', 'STRIPE_TEST_KEY', 'API_TOKEN']))
     // STRIPE_TEST_KEY is already a secret of the project
-    const warning = await within(dialog).findByText('Add these secrets to the project: DB_PASSWORD, API_TOKEN')
-    expect(warning).toBeInTheDocument()
+    expect(await within(dialog).findByText('Missing: DB_PASSWORD, API_TOKEN')).toBeInTheDocument()
+    expect(within(dialog).getByText('Saved in the project')).toBeInTheDocument()
     expect(within(dialog).queryByLabelText('Value of the secret STRIPE_TEST_KEY')).not.toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Name'), 'pg')
     const box = within(dialog).getByLabelText('Value of the secret DB_PASSWORD')
     expect(box).toHaveAttribute('type', 'password')
+    // a value that is too short is not dropped in silence
     await user.type(box, 'abc')
-    expect(within(dialog).getByRole('button', { name: 'Add secret DB_PASSWORD' })).toBeDisabled()
-    await user.type(box, 'd{enter}') // Enter adds the secret and does not save the service
-    expect(await within(dialog).findByText('Add these secrets to the project: API_TOKEN')).toBeInTheDocument()
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(view.server.calls.some((c) => c.method === 'POST' && /\/services$/.test(c.path))).toBe(false)
-    const put = view.server.calls.find((c) => c.method === 'PUT' && c.path.endsWith('/secrets/DB_PASSWORD'))!
-    expect((put.body as { value: string }).value).toBe('abcd')
+    await user.click(within(dialog).getByRole('button', { name: 'Add service' }))
+    expect(await within(dialog).findByText('A secret has at least 4 characters.')).toBeInTheDocument()
+    expect(view.server.calls.some((c) => c.method === 'PUT' && c.path.includes('/secrets/'))).toBe(false)
+    await user.type(box, 'd')
+    expect(within(dialog).getByText('Missing: API_TOKEN')).toBeInTheDocument()
     expect(dialog.textContent).not.toContain('abcd')
-    // the service saves, with or without the missing secret
-    await user.type(within(dialog).getByLabelText('Name'), 'pg')
+    // the service saves, with or without the missing secret; the secret is there before it
     await user.click(within(dialog).getByRole('button', { name: 'Add service' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    const put = view.server.calls.findIndex((c) => c.method === 'PUT' && c.path.endsWith('/secrets/DB_PASSWORD'))
+    const post = view.server.calls.findIndex((c) => c.method === 'POST' && /\/services$/.test(c.path))
+    expect((view.server.calls[put]!.body as { value: string }).value).toBe('abcd')
+    expect(post).toBeGreaterThan(put)
     // the card says what the project still lacks
     expect(await screen.findByText("A service needs the secret API_TOKEN, which this project does not have. Add it to the project's secrets.")).toBeInTheDocument()
   })
 
-  it('lists every missing secret, with its own box and button, when there are many', async () => {
+  it('says so when every secret has a value', async () => {
+    const user = userEvent.setup()
+    const { dialog, text } = await openCompose(user, '/projects/1/settings')
+    setText(text, compose(['STRIPE_TEST_KEY']))
+    expect(await within(dialog).findByText('Every secret has a value')).toBeInTheDocument()
+    setText(text, compose(['STRIPE_TEST_KEY', 'NEW_KEY']))
+    expect(within(dialog).getByText('Missing: NEW_KEY')).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Value of the secret NEW_KEY'), 'value')
+    expect(within(dialog).getByText('Every secret has a value')).toBeInTheDocument()
+  })
+
+  it('does not save while a variable is unfinished, and says why', async () => {
+    const user = userEvent.setup()
+    const { dialog, text, view } = await openCompose(user, '/projects/1/settings')
+    setText(text, compose(['STRIPE_TEST_KEY']))
+    await user.type(within(dialog).getByLabelText('Name'), 'pg')
+    await user.click(within(dialog).getByRole('button', { name: 'Add a variable to db' }))
+    await user.type(within(dialog).getByLabelText('Key of row 1'), 'REGION')
+    await user.click(within(dialog).getByRole('button', { name: 'Add service' }))
+    expect(await within(dialog).findByText('Finish or remove the marked variables of db.')).toBeInTheDocument()
+    expect(view.server.calls.some((c) => c.method === 'POST' && /\/services$/.test(c.path))).toBe(false)
+  })
+
+  it('lists every missing secret, with its own box, when there are many', async () => {
     const user = userEvent.setup()
     const { dialog, text } = await openCompose(user, '/projects/1/settings')
     const names = Array.from({ length: 20 }, (_, i) => `SECRET_NUMBER_${String(i + 1).padStart(2, '0')}`)
     setText(text, compose(names))
-    await within(dialog).findByText(`Add these secrets to the project: ${names.join(', ')}`)
-    for (const n of names) {
-      expect(within(dialog).getByLabelText(`Value of the secret ${n}`)).toBeInTheDocument()
-      expect(within(dialog).getByRole('button', { name: `Add secret ${n}` })).toBeInTheDocument()
-    }
-    expect(within(dialog).queryByText(/more/)).not.toBeInTheDocument()
-    // every row is a row of the form, not cut off: nothing is hidden by a limit
-    expect(dialog.querySelectorAll('.missing-secret')).toHaveLength(20)
-    // the first and the last can be added; the list follows at once
-    await user.type(within(dialog).getByLabelText(`Value of the secret ${names[19]}`), 'value-20')
-    await user.click(within(dialog).getByRole('button', { name: `Add secret ${names[19]}` }))
-    await waitFor(() => expect(dialog.querySelectorAll('.missing-secret')).toHaveLength(19))
-    expect(within(dialog).queryByLabelText(`Value of the secret ${names[19]}`)).not.toBeInTheDocument()
+    await within(dialog).findByText(`Missing: ${names.join(', ')}`)
+    for (const n of names) expect(within(dialog).getByLabelText(`Value of the secret ${n}`)).toBeInTheDocument()
+    expect(within(dialog).getAllByText('Missing')).toHaveLength(20)
   })
 
   it('warns about a value written in plain text under a name that says secret, and never blocks saving', async () => {
@@ -193,7 +209,7 @@ describe('Secrets a Compose text needs', () => {
     const { dialog, text } = await openCompose(user, '/workers/1')
     setText(text, compose(['DB_PASSWORD']))
     expect(await within(dialog).findByText(/A project that switches this service on needs the secrets DB_PASSWORD/)).toBeInTheDocument()
-    expect(within(dialog).queryByRole('button', { name: /Add secret/ })).not.toBeInTheDocument()
+    expect(within(dialog).queryByLabelText(/Value of the secret/)).not.toBeInTheDocument()
   })
 
   it('a worker service that a project uses names the project and what it lacks', async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { Menu, X } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, errorText } from '../api/client'
 import { keys, useOverview } from '../api/hooks'
@@ -106,10 +107,26 @@ export function Layout({ session }: { session: SessionResponse }) {
   const overview = useOverview()
   const needs = overview.data?.counters.needs_human.count ?? 0
   const here = useLocation().pathname
-  // on a phone the menu scrolls sideways: bring the active item into view
+  // on a phone the same links are a list under the header, opened by a button
+  const [menu, setMenu] = useState(false)
+  const header = useRef<HTMLElement>(null)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => setMenu(false), [here])
   useEffect(() => {
-    document.querySelector('.app-header nav a.active')?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
-  }, [here])
+    if (!menu) return
+    const outside = (e: MouseEvent) => !header.current?.contains(e.target as Node) && setMenu(false)
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setMenu(false)
+      menuButton.current?.focus()
+    }
+    document.addEventListener('mousedown', outside)
+    document.addEventListener('keydown', esc)
+    return () => {
+      document.removeEventListener('mousedown', outside)
+      document.removeEventListener('keydown', esc)
+    }
+  }, [menu])
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 8)
@@ -123,13 +140,17 @@ export function Layout({ session }: { session: SessionResponse }) {
   return (
     <ConnectWorkerProvider>
       <a href="#main" className="skip-link">Skip to content</a>
-      <header className={`app-header${scrolled ? ' is-scrolled' : ''}`}>
+      <header ref={header} className={`app-header${scrolled ? ' is-scrolled' : ''}`}>
         <div className="app-header-inner">
+          <button ref={menuButton} type="button" className="nav-toggle" aria-label="Menu" aria-expanded={menu} aria-controls="main-nav" onClick={() => setMenu(!menu)}>
+            {menu ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+          </button>
           <NavLink to="/" className="brand" aria-label="Farm, home">
             <Logo />
             <span>Farm</span>
           </NavLink>
-          <nav aria-label="Main">
+          {/* a click on the link of the open page changes no address, so the list closes here too */}
+          <nav id="main-nav" aria-label="Main" className={menu ? 'is-open' : undefined} onClick={(e) => (e.target as HTMLElement).closest('a') && setMenu(false)}>
             <NavLink to="/" end>Control room</NavLink>
             <NavLink to="/projects">Projects</NavLink>
             <NavLink to="/pipelines">Pipelines</NavLink>

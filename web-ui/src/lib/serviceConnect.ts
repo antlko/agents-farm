@@ -1,6 +1,6 @@
 // What the agent gets from a started service: the host (the name of the service) and the variables of x-farm-env.
 // This file knows the usual kinds of service (type, port, user, database) so the person does not write YAML by hand.
-// A password or a token is never a value here: it is ${FARM_PASSWORD} or ${SECRET_NAME}.
+// A password is never a value here: it is ${FARM_PASSWORD} or ${SECRET_NAME}.
 
 import type { FarmVar, ServiceInfo } from './composeFarmEnv'
 import { validSecretName } from './composeSecrets'
@@ -28,9 +28,6 @@ export interface ConnForm {
   password: PasswordMode
   /** the name of the project secret for the password */
   passwordSecret: string
-  /** the name of the project secret for a token or key; empty means none */
-  tokenSecret: string
-  extra: FarmVar[]
 }
 
 /** The image without registry and tag: ghcr.io/x/redis:8 gives redis. */
@@ -97,7 +94,7 @@ export function prefill(s: ServiceInfo, tried?: ConnType): ConnForm {
       }
     }
   }
-  return { type, port: envPort(s.environment) || typePort(type, s.image), user, database, password, passwordSecret, tokenSecret: '', extra: [] }
+  return { type, port: envPort(s.environment) || typePort(type, s.image), user, database, password, passwordSecret }
 }
 
 /** The start of the variable names: API for the service api, SVC_9DB for 9db. A name the farm keeps is changed too. */
@@ -106,11 +103,6 @@ export function varPrefix(service: string): string {
   if (!/^[A-Z]/.test(p)) p = `SVC_${p}`
   if (!validSecretName(`${p}_URL`) || /^(ANTHROPIC|CLAUDE|CODEX|OPENAI|OPENCODE)$/.test(p)) p = `SVC_${p}`
   return p
-}
-
-/** The default name of the secret for a password or a token of the service. */
-export function secretDefault(service: string, what: 'PASSWORD' | 'TOKEN'): string {
-  return `${varPrefix(service)}_${what}`
 }
 
 const enc = encodeURIComponent
@@ -123,8 +115,8 @@ function pwRef(f: ConnForm): string {
 }
 
 /**
- * The variables for x-farm-env. Names: PREFIX_HOST, _PORT, _URL (not for Other), _USER, _PASSWORD, _DB, _TOKEN, and
- * the extra rows as the person wrote them. Only what has a value is written.
+ * The variables for x-farm-env. Names: PREFIX_HOST, _PORT, _URL (not for Other), _USER, _PASSWORD and _DB.
+ * Only what has a value is written.
  */
 export function buildVars(service: string, f: ConnForm): FarmVar[] {
   const p = varPrefix(service)
@@ -160,20 +152,47 @@ export function buildVars(service: string, f: ConnForm): FarmVar[] {
   if (f.user !== '') out.push({ name: `${p}_USER`, value: f.user })
   if (pw !== '') out.push({ name: `${p}_PASSWORD`, value: pw })
   if (db !== '') out.push({ name: `${p}_DB`, value: db })
-  if (f.tokenSecret !== '') out.push({ name: `${p}_TOKEN`, value: '${' + f.tokenSecret + '}' })
-  for (const e of f.extra) if (e.name !== '' && !out.some((o) => o.name === e.name)) out.push(e)
   return out
 }
 
-/** A problem with what the person typed, or ''. */
-export function formProblem(f: ConnForm): string {
-  if (f.port !== '' && !/^\d{1,5}$/.test(f.port.trim())) return 'The port is a number.'
-  if (f.password === 'secret' && !validSecretName(f.passwordSecret)) return 'The name of the password secret is capital letters, digits and _.'
-  if (f.tokenSecret !== '' && !validSecretName(f.tokenSecret)) return 'The name of the token secret is capital letters, digits and _.'
-  for (const e of f.extra) {
-    if (e.name === '' && e.value === '') continue
-    if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(e.name)) return `The name ${e.name || '(empty)'} is capital letters, digits and _.`
-    if (/^(ANTHROPIC_|CLAUDE_|CODEX_|OPENAI_|OPENCODE_)/.test(e.name) || !validSecretName(e.name)) return `The name ${e.name} is kept by the farm. Use another.`
+/** A variable of the agent as a row of the form. */
+export interface VarRow {
+  name: string
+  /** the text of a plain value; of a secret it is only what was typed before Secret was ticked, and never written */
+  value: string
+  secret: boolean
+  /** the project secret that holds the value */
+  secretName: string
+  /** the row was read from the text, not made in the form */
+  loaded?: boolean
+  /** its name in the text now; none for a row that is not in the text yet */
+  was?: string
+}
+
+/** NAME when the whole value is ${NAME} of a project secret, else ''. */
+export function exactRef(value: string): string {
+  const m = /^\$\{([A-Z][A-Z0-9_]*)\}$/.exec(value)
+  return m && validSecretName(m[1]!) ? m[1]! : ''
+}
+
+export function rowsFrom(vars: FarmVar[]): VarRow[] {
+  return vars.map((v) => {
+    const ref = exactRef(v.value)
+    return { name: v.name, value: ref ? '' : v.value, secret: ref !== '', secretName: ref, was: v.name, loaded: true }
+  })
+}
+
+/** The value as it stands in the text. */
+export const rowValue = (r: VarRow): string => (r.secret ? '${' + r.secretName + '}' : r.value)
+
+/** What is wrong with a row, or ''. A name that is in the text already is left to the server. */
+export function rowProblem(r: VarRow): string {
+  if (r.name === '') return 'Type a key.'
+  if (r.name !== r.was) {
+    if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(r.name)) return 'A key has capital letters, digits and _, and starts with a letter.'
+    if (/^(ANTHROPIC_|CLAUDE_|CODEX_|OPENAI_|OPENCODE_)/.test(r.name) || !validSecretName(r.name)) return `The farm uses the name ${r.name} itself. Choose another key.`
   }
+  if (r.secret && !validSecretName(r.secretName)) return `A secret cannot be called ${r.secretName}. Choose another key.`
+  if (!r.secret && r.value === '' && r.was === undefined) return 'Type a value.'
   return ''
 }

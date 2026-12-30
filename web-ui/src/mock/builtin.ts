@@ -157,7 +157,8 @@ Options:
     group: 'Files and questions',
     title: 'No questions',
     when: 'Plan and agent steps that may not ask.',
-    default: `- You cannot ask questions in this step. If the work is truly impossible, explain why in /farm/out/question.md in the format below and stop; the task will be marked as blocked.
+    default: `- You cannot ask questions in this step, and nobody is waiting to answer. Look up what is unclear in the code, the docs, the history and, where it helps, the web; then choose the most reasonable option, continue, and say in the report what you assumed and why.
+- Only if the work is truly impossible, explain why in /farm/out/question.md in the format below and stop; the task will be marked as blocked.
 
 \`\`\`
 ## <the question in one line, at most 80 characters>

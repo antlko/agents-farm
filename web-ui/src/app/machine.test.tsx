@@ -184,6 +184,35 @@ describe('Step settings with a model machine', () => {
     expect(within(runsWith).getByRole('option', { name: 'qwen3-30b (on the worker)' })).toBeInTheDocument()
   })
 
+  it('offers an effort for the worker\'s own local model, without a choice of Model runs on', async () => {
+    const user = userEvent.setup()
+    const own = (name: string, model: string, machine: string) => ({ name, harness: 'opencode', model, local: true, machine, version: '', auth: 'none' as const, status: 'ready' as const, available_at: null, limits: null })
+    const node = llmNode(7, 'gpu-box', { models: [{ model: 'qwen3-coder-30b', state: 'loaded', context: null, efforts: ['low', 'high'], saved: true, disk_gb: null, install: true, install_note: '' }] })
+    const { server } = renderApp('/tasks/new', {
+      llmNodes: [node],
+      workers: (ws) => {
+        ws[0]!.profiles = [...ws[0]!.profiles, own('local-own', 'qwen3-30b', ''), own('local-box', 'qwen3-coder-30b', 'gpu-box')]
+      },
+    })
+    const runsWith = await screen.findByLabelText('Runs with')
+    await vi.waitFor(() => expect(within(runsWith).getByRole('group', { name: 'Local models' })).toBeInTheDocument())
+    // made by hand: the farm does not know its machine, so the three usual levels are offered
+    await user.selectOptions(runsWith, 'local-own')
+    expect(screen.getByLabelText('Model runs on')).toHaveDisplayValue("Cloud or the worker's own model")
+    const effort = () => within(screen.getByLabelText('Effort'))
+    expect(effort().getAllByRole('option').map((o) => o.textContent)).toEqual(["Server's choice", 'Low', 'Medium', 'High'])
+    await user.selectOptions(screen.getByLabelText('Effort'), 'high')
+    // made from the dashboard: the levels its machine reports for the model
+    await user.selectOptions(runsWith, 'local-box')
+    expect(effort().getAllByRole('option').map((o) => o.textContent)).toEqual(["Server's choice", 'Low', 'High'])
+    await user.selectOptions(runsWith, 'local-own')
+    await user.type(screen.getByLabelText('What should be done, and why?'), 'Do it')
+    await user.click(await screen.findByRole('button', { name: 'Start task' }))
+    await vi.waitFor(() => expect(server.calls.some((c) => c.method === 'POST' && c.path === '/api/tasks')).toBe(true))
+    const sent = server.calls.find((c) => c.method === 'POST' && c.path === '/api/tasks')!.body as { pipeline: Spec }
+    expect(sent.pipeline.steps[0]).toMatchObject({ profile: 'local-own', machine: '', model: '', effort: 'high' })
+  })
+
   it('chooses a worker for the step: the first option is the task\'s choice', async () => {
     const user = userEvent.setup()
     renderApp('/tasks/new')

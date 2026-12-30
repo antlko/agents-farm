@@ -69,7 +69,7 @@ The built-in pipelines use the profile `claude`: a worker must offer it (`farm-n
 - Secret names such as `PATH`, `HOME`, `DOCKER_*`, `GIT_*`, `FARM_*` and `*_PROXY` are reserved; a step that names one fails at start.
 - Models and their effort levels are listed in code (`backend/internal/catalog`) and change with a release of the farm. "Other model..." takes any ID.
 - Helpers are for steps that run in Claude Code. Codex steps run without them.
-- A step on a [local model](WORKER.md#local-model-optional) worker profile (`profile: local`) uses the model of that profile: the model, the effort and the helpers of the step are not used, and the pickers offer no models for it.
+- A step on a [local model](WORKER.md#local-model-optional) worker profile (`profile: local`) uses the model of that profile: the model and the helpers of the step are not used, and the picker offers no models for it. An `effort` of the step is sent to the model server (empty: the server's choice); the component's effort is not.
 
 ## Old workers
 
@@ -77,6 +77,7 @@ A step is never given to a worker that would run it wrongly. It waits for a newe
 
 | Step (the first row that fits) | Needs revision |
 |---|---|
+| A step on a local profile of the worker with an `effort` | 11 |
 | An agent or check step whose [services](../web-ui/src/faq/11-services.md) use a project secret (`${NAME}`) | 10 |
 | An agent or check step of a project that has [services](../web-ui/src/faq/11-services.md) | 9 |
 | A project function | 3 |

@@ -207,6 +207,14 @@ func (s *Step) loadHarness() (*finish, bool) {
 		if a.Model != "" && a.Model != p.Model {
 			s.log.Line("[farm] This profile runs on its own local model; the model named by the step was ignored.")
 		}
+		if a.Effort != "" {
+			if !slices.Contains(protocol.LLMEfforts, a.Effort) {
+				f := s.fail(protocol.ReasonHarnessFailed, "The farm sent an effort this worker refuses: "+a.Effort)
+				return &f, false
+			}
+			s.profile.Effort = a.Effort
+			s.log.Line("[farm] Effort of the local model: " + a.Effort)
+		}
 		return nil, true
 	}
 	c, ok, err := config.LoadCredential(s.r.Paths, p.Harness)

@@ -1,5 +1,5 @@
 // Editing the steps of a pipeline, saved or for one task. Pure functions on the Spec; the server checks the rules.
-import type { OnFail, PipelineStep, Spec, StepType } from '../api/types'
+import type { AgentAsks, OnFail, PipelineStep, Spec, StepType } from '../api/types'
 import { LIMITS } from '../api/types'
 import { componentFor } from '../api/models'
 
@@ -154,6 +154,32 @@ export function moveStepTo(spec: Spec, id: string, index: number): StepChange {
 
 export function updateStep(spec: Spec, id: string, patch: Partial<PipelineStep>): Spec {
   return { ...spec, steps: spec.steps.map((s) => (s.id === id ? { ...s, ...patch } : s)) }
+}
+
+/** Whether a step may stop once and wait for an answer. `usual` is what its component says ('' = never). */
+function mayAsk(spec: Spec, i: number, usual: (s: PipelineStep) => AgentAsks | ''): boolean {
+  const s = spec.steps[i]!
+  if (s.type !== 'plan' && s.type !== 'agent') return false
+  const asks = s.asks || usual(s) || 'never'
+  return asks === 'once' || (asks === 'unless_planned' && !spec.steps.slice(0, i).some((x) => x.type === 'plan'))
+}
+
+/** True when a plan or agent step of the pipeline may stop with a question. */
+export function pipelineAsks(spec: Spec, usual: (s: PipelineStep) => AgentAsks | ''): boolean {
+  return spec.steps.some((_, i) => mayAsk(spec, i, usual))
+}
+
+/**
+ * Turns the questions of a whole pipeline off or on. Off: no step may ask. On: every step is as in `saved` again; when
+ * none asks there either, the plan, else the first agent step, may ask once.
+ */
+export function setPipelineAsks(spec: Spec, on: boolean, saved: Spec | null, usual: (s: PipelineStep) => AgentAsks | ''): Spec {
+  const value = (s: PipelineStep, asks: AgentAsks): PipelineStep => ({ ...s, asks: (usual(s) || 'never') === asks ? '' : asks })
+  if (!on) return { ...spec, steps: spec.steps.map((s, i) => (mayAsk(spec, i, usual) ? value(s, 'never') : s)) }
+  const back = { ...spec, steps: spec.steps.map((s) => ({ ...s, asks: saved?.steps.find((x) => x.id === s.id && x.type === s.type)?.asks ?? s.asks })) }
+  if (pipelineAsks(back, usual)) return back
+  const first = back.steps.find((s) => s.type === 'plan') ?? back.steps.find((s) => s.type === 'agent')
+  return { ...back, steps: back.steps.map((s) => (s === first ? value(s, 'once') : s)) }
 }
 
 export function specChanged(a: Spec, b: Spec): boolean {

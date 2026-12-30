@@ -1,4 +1,4 @@
-import { farmEnvSnippet, readServices, setFarmEnv, yamlValue } from './composeFarmEnv'
+import { farmEnvSnippet, readServices, setFarmEnv, yamlValue, writeFarmEnv } from './composeFarmEnv'
 import { buildVars, prefill, typeOfImage, varPrefix } from './serviceConnect'
 
 const ok = (r: ReturnType<typeof setFarmEnv>) => {
@@ -74,6 +74,26 @@ describe('setFarmEnv', () => {
   })
 })
 
+describe('writeFarmEnv', () => {
+  const text = 'services:\n  api:\n    image: x\n    x-farm-env:\n      # the address\n      A: "1" # one\n      B: 2\n      C: 3\n    tmpfs: /tmp\n'
+  const write = (vars: Parameters<typeof writeFarmEnv>[2], t = text) => {
+    const r = writeFarmEnv(t, 'api', vars)
+    return r.ok ? r.text : r.reason
+  }
+  it('renames in place, removes what is not named, and leaves an unchanged line as it is', () => {
+    expect(write([{ name: 'A', value: '1', was: 'A' }, { name: 'D', value: '3', was: 'C' }, { name: 'E', value: '4' }])).toBe(text.replace('      B: 2\n', '').replace('C: 3\n', 'D: 3\n      E: 4\n'))
+  })
+  it('takes the key out with its last variable', () => {
+    expect(readServices(write([]))[0]!.hasFarmEnv).toBe(false)
+    expect(write([])).not.toContain('x-farm-env')
+    expect(write([], 'services:\n  api:\n    image: x\n')).toBe('services:\n  api:\n    image: x\n')
+  })
+  it('works on a list too', () => {
+    const list = 'services:\n  api:\n    x-farm-env:\n      - A=1\n      - B=2\n'
+    expect(write([{ name: 'Z', value: '1', was: 'A' }], list)).toBe('services:\n  api:\n    x-farm-env:\n      - Z=1\n')
+  })
+})
+
 describe('buildVars', () => {
   const info = (image: string, env: [string, string][] = []) => ({ name: 'api', image, environment: env.map(([name, value]) => ({ name, value })), farmEnv: [], hasFarmEnv: false })
   it('knows the usual images and their ports', () => {
@@ -93,7 +113,7 @@ describe('buildVars', () => {
     expect(prefill(info('mysql:8', [['MYSQL_ROOT_PASSWORD', '${DB_PW}']]))).toMatchObject({ user: 'root', password: 'secret', passwordSecret: 'DB_PW' })
   })
   it('builds the variables per type', () => {
-    const base = { port: '', user: '', database: '', password: 'none' as const, passwordSecret: '', tokenSecret: '', extra: [] }
+    const base = { port: '', user: '', database: '', password: 'none' as const, passwordSecret: '' }
     const names = (type: Parameters<typeof buildVars>[1]['type'], more = {}) => buildVars('api', { ...base, type, ...more })
     expect(names('http', { port: '8080' })).toEqual([{ name: 'API_HOST', value: 'api' }, { name: 'API_PORT', value: '8080' }, { name: 'API_URL', value: 'http://api:8080' }])
     expect(names('redis', { port: '6379' }).find((v) => v.name === 'API_URL')!.value).toBe('redis://api:6379/0')
@@ -108,9 +128,7 @@ describe('buildVars', () => {
     expect(names('mysql', { port: '3306', user: 'root', database: 'd', password: 'secret', passwordSecret: 'DB_PW' }).find((v) => v.name === 'API_URL')!.value).toBe('mysql://root:${DB_PW}@api:3306/d')
     expect(names('mongodb', { port: '27017', user: 'u', password: 'step' }).find((v) => v.name === 'API_URL')!.value).toBe('mongodb://u:${FARM_PASSWORD}@api:27017')
     expect(names('rabbitmq', { port: '5672', user: 'guest', password: 'step' }).find((v) => v.name === 'API_URL')!.value).toBe('amqp://guest:${FARM_PASSWORD}@api:5672/')
-    const o = names('other', { port: '9000', tokenSecret: 'API_TOKEN', extra: [{ name: 'REGION', value: 'eu' }] })
-    expect(o.map((v) => v.name)).toEqual(['API_HOST', 'API_PORT', 'API_TOKEN', 'REGION'])
-    expect(o.find((v) => v.name === 'API_TOKEN')!.value).toBe('${API_TOKEN}')
+    expect(names('other', { port: '9000' }).map((v) => v.name)).toEqual(['API_HOST', 'API_PORT'])
   })
   it('prefixes names the farm keeps', () => {
     expect(varPrefix('my-api')).toBe('MY_API')

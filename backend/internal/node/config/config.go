@@ -73,8 +73,9 @@ type Profile struct {
 	// model on that server and Context its window in tokens.
 	Endpoint string `yaml:"endpoint,omitempty"`
 	Context  int    `yaml:"context,omitempty"`
-	// Effort is the reasoning effort of one step on a model machine (the farm sends
-	// it with the assignment: AssignmentLocal.Effort). "" = the server's choice. It is
+	// Effort is the reasoning effort of one step on a local model (the farm sends it with
+	// the assignment: AssignmentLocal.Effort for a model machine, Assignment.Effort for a
+	// local profile of the worker). "" = the server's choice. It is
 	// never read from or written to the config file.
 	Effort string `yaml:"-"`
 }

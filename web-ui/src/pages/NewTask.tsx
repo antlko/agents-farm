@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ApiError, errorText, stepIssues, type StepIssue } from '../api/client'
-import { useCommitAuthors, useCreateTask, usePipelines, usePreview, useProjects, useWorkers } from '../api/hooks'
-import type { NodeLostPolicy, Pipeline, Project, Spec } from '../api/types'
+import { useAgents, useCommitAuthors, useCreateTask, usePipelines, usePreview, useProjects, useWorkers } from '../api/hooks'
+import type { NodeLostPolicy, Pipeline, PipelineStep, Project, Spec } from '../api/types'
 import { Button, Dot, Empty, ErrorState, Field, HelpTip, LinkButton, Loading, PageTitle, ProjectMarker, type HelpId } from '../ui'
 import { hours } from '../lib/format'
 import { POLICY_LABEL, TIME_LIMITS } from '../lib/labels'
 import { useLeaveGuard } from '../lib/leaveGuard'
-import { specChanged } from '../lib/pipelineEdit'
+import { pipelineAsks, setPipelineAsks, specChanged } from '../lib/pipelineEdit'
+import { componentOf } from '../api/models'
 import { pushOnly as isPushOnly } from '../lib/status'
 import { StepEditor } from '../components/StepEditor'
 import { TaskSidePanel } from '../components/TaskSidePanel'
@@ -116,6 +117,10 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
     setSpec(s)
   }
 
+  const agents = useAgents(projectId)
+  const usualAsks = (s: PipelineStep) => componentOf(s, agents.data ?? [])?.asks ?? ''
+  const canAsk = !!spec && !!agents.data && spec.steps.some((s) => s.type === 'plan' || s.type === 'agent')
+
   const profiles = useMemo(() => {
     const names = new Set<string>()
     for (const w of workers.data ?? []) for (const p of w.profiles) names.add(p.name)
@@ -196,6 +201,15 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
           <Field label="Done when (optional)" htmlFor="task-done" hint="How will you know it works?">
             <input id="task-done" value={doneWhen} onChange={(e) => setDoneWhen(e.target.value)} />
           </Field>
+          {spec && canAsk && (
+            <div className="label-row">
+              <label className="check-row">
+                <input type="checkbox" checked={!pipelineAsks(spec, usualAsks)} onChange={(e) => changeSpec(setPipelineAsks(spec, !e.target.checked, saved?.spec ?? null, usualAsks))} />
+                <span className="strong">Do not ask me questions</span>
+              </label>
+              <HelpTip id="newtask.no_questions" />
+            </div>
+          )}
         </Section>
 
         <Section title="Repository" help="newtask.repository">

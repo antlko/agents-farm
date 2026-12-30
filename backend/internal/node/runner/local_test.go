@@ -103,6 +103,35 @@ func TestLocalProfileNeedsNoKeyToStart(t *testing.T) {
 	}
 }
 
+// The effort of the step reaches the program of a local profile; an unknown level is refused.
+func TestALocalProfileTakesTheEffortOfTheStep(t *testing.T) {
+	for _, h := range []string{"opencode", "claude", "codex"} {
+		e := newEnv(t)
+		e.cfg.Profiles["local"] = config.Profile{Harness: h, Endpoint: "http://host.docker.internal:8791", Model: "m1"}
+		s := unitStep(t, e, "agent", func(a *protocol.Assignment) { a.Profile, a.Effort = "local", "high" })
+		if f, ok := s.loadHarness(); !ok || f != nil {
+			t.Fatalf("%s: %+v", h, f)
+		}
+		cmd := strings.Join(s.h.Command(s.a, s.profile), " ")
+		files := harness.LocalFiles(s.profile)
+		got := map[string]bool{
+			"opencode": strings.Contains(files[".config/opencode/opencode.json"], `"reasoningEffort": "high"`),
+			"claude":   harness.LocalEnv(s.profile, "")["CLAUDE_CODE_EFFORT_LEVEL"] == "high" && !strings.Contains(cmd, "--effort"),
+			"codex":    strings.Contains(cmd, `model_reasoning_effort="high"`),
+		}
+		if !got[h] {
+			t.Errorf("%s: %s / %v", h, cmd, files)
+		}
+		if e.cfg.Profiles["local"].Effort != "" {
+			t.Errorf("%s: the effort of one step must not stay in the worker's config", h)
+		}
+		s = unitStep(t, e, "agent", func(a *protocol.Assignment) { a.Profile, a.Effort = "local", "extreme" })
+		if f, ok := s.loadHarness(); ok || f == nil || f.res.Message == nil || !strings.Contains(*f.res.Message, "effort") {
+			t.Errorf("%s: an unknown level must be refused: %+v", h, f)
+		}
+	}
+}
+
 func TestAConnectionFailureMarksTheLocalProfileUnreachable(t *testing.T) {
 	s := localStep(t, harness.OpenCode{}, "opencode", "")
 	s.a.Profile = "local"

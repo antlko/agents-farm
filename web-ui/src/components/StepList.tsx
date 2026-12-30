@@ -257,11 +257,16 @@ export function StepList({ spec, onChange, selected, onSelect, info, agents, pro
 
   // the chosen row is in view; beside the settings only the list scrolls, not the page
   const position = order.indexOf(selected)
+  const shown = useRef(`${selected}:${position}`)
   useLayoutEffect(() => {
+    const now = `${selected}:${position}`
+    const moved = shown.current !== now
+    shown.current = now
     const box = scroller.current
     const row = rows.current.get(selected)?.parentElement
     if (!box || !row) return
     if (accordion) {
+      if (!moved) return // the page has just opened: it starts at its top
       // the settings that closed above it may have taken the row out of the window; its own ones must not start below it
       const at = row.getBoundingClientRect()
       if (at.top < 0 || at.bottom > window.innerHeight * 0.6) row.scrollIntoView?.({ block: 'start' })

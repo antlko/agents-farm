@@ -181,6 +181,18 @@ export function farmEnvSnippet(vars: FarmVar[]): string {
  * new ones go to the end of the block; the other variables, comments and every other line stay.
  */
 export function setFarmEnv(text: string, service: string, vars: FarmVar[]): EditResult {
+  return edit(text, service, vars, false)
+}
+
+/**
+ * Makes the x-farm-env of one service say exactly `vars`: a variable that is not among them is taken out, and one with
+ * `was` is renamed in its place. A line that does not change stays as it was written.
+ */
+export function writeFarmEnv(text: string, service: string, vars: (FarmVar & { was?: string })[]): EditResult {
+  return edit(text, service, vars, true)
+}
+
+function edit(text: string, service: string, vars: (FarmVar & { was?: string })[], exact: boolean): EditResult {
   const at = locate(text, service)
   if ('reason' in at) return { ok: false, reason: at.reason }
   const { lines, eol, head, end, childIndent, unit } = at
@@ -193,6 +205,7 @@ export function setFarmEnv(text: string, service: string, vars: FarmVar[]): Edit
   }
   const out = lines.slice()
   if (xline < 0) {
+    if (vars.length === 0) return { ok: true, text }
     const pad = ' '.repeat(childIndent)
     const add = [`${pad}x-farm-env:`, ...vars.map((v) => `${pad}${' '.repeat(unit)}${v.name}: ${yamlValue(v.value)}`)]
     out.splice(at.last + 1, 0, ...add)
@@ -208,15 +221,23 @@ export function setFarmEnv(text: string, service: string, vars: FarmVar[]): Edit
   const list = b.entries[0]?.list ?? false
   const fresh: string[] = []
   for (const v of vars) {
-    const e = b.entries.find((x) => x.name === v.name)
+    const e = b.entries.find((x) => x.name === (v.was ?? v.name))
     const item = list ? `${' '.repeat(indent)}- ${yamlValue(v.name + '=' + v.value)}` : `${' '.repeat(indent)}${v.name}: ${yamlValue(v.value)}`
     if (!e) {
       fresh.push(item)
       continue
     }
+    if (exact && e.name === v.name && unwrap(e.raw) === v.value) continue
     const comment = /^["']/.test(e.raw) ? '' : (/\s+#.*$/.exec(e.raw)?.[0] ?? '')
     out[e.idx] = item + comment
   }
   out.splice(b.last + 1, 0, ...fresh)
+  if (exact) {
+    const keep = new Set(vars.map((v) => v.was ?? v.name))
+    const gone = b.entries.filter((e) => !keep.has(e.name)).map((e) => e.idx)
+    // no variable is left: the key goes too, an empty one says nothing
+    if (vars.length === 0) gone.push(xline)
+    for (const i of gone.sort((x, y) => y - x)) out.splice(i, 1)
+  }
   return { ok: true, text: out.join(eol) }
 }

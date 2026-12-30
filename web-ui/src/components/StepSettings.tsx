@@ -5,7 +5,7 @@ import type { StepIssue } from '../api/client'
 import { useAgents, useLlmNodes, useProjects, useWorkers } from '../api/hooks'
 import { agentModel, componentFor, EFFORT_LABEL } from '../api/models'
 import type { AgentAsks, Effort, LlmNode, PipelineStep, Project, Spec, StepType, Worker } from '../api/types'
-import { Button, Field, HelpTip } from '../ui'
+import { Button, Field, HelpTip, type HelpId } from '../ui'
 import { MAX_RETURNS, backTargets, numberProblem, outcomeOf, runsAgent, secretProblem, secretText, setOutcome, setPrompt, stepName, updateStep, usualReturns, type Outcome } from '../lib/pipelineEdit'
 import { listed } from '../lib/format'
 import { harnessLabel, profileLabels } from '../lib/status'
@@ -166,6 +166,25 @@ function largestWorker(workers: Worker[], project: Project | null): Worker | nul
 const TOOLS: { name: string; label: string; help: 'step.browser' }[] = [{ name: 'browser', label: 'Browser', help: 'step.browser' }]
 const toggled = (needs: string[], name: string, on: boolean): string[] => (on ? [...needs.filter((n) => n !== name), name] : needs.filter((n) => n !== name))
 
+const USUAL_LEVELS: Effort[] = ['low', 'medium', 'high']
+
+/** The effort of a step on a local model. "Server's choice" sends none; a saved level that is not offered stays visible. */
+function LocalEffort({ id, help, value, levels, error, onChange }: { id: string; help: HelpId; value: string; levels: Effort[]; error?: string; onChange: (e: Effort | '') => void }) {
+  return (
+    <Field label="Effort" help={help} htmlFor={id} error={error}>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value as Effort | '')}>
+        <option value="">Server's choice</option>
+        {value !== '' && !levels.includes(value as Effort) && <option value={value}>{EFFORT_LABEL[value as Effort] ?? value}</option>}
+        {levels.map((l) => (
+          <option key={l} value={l}>
+            {EFFORT_LABEL[l]}
+          </option>
+        ))}
+      </select>
+    </Field>
+  )
+}
+
 const MACHINE_PROGRAMS = ['opencode', 'claude', 'codex']
 
 const BEFORE_APPROVAL = 'This runs before you approve the changes. Do not deploy to production here.'
@@ -223,6 +242,10 @@ export function StepSettings({ spec, step, onChange, project, profiles, harnesse
   const levels = machine?.models.find((m) => m.model === step.model)?.efforts ?? []
   const effortOff = step.effort !== '' && !!machine && !levels.includes(step.effort)
   const harness = viaMachine ? 'machine' : info.harness(step)
+  // a worker's own local model: the levels its model machine reports, else the three that model servers usually take
+  const ownModels = (workers.data ?? []).flatMap((w) => w.profiles).filter((p) => p.local && p.name === step.profile)
+  const ownEntry = ownModels.map((p) => machines.find((m) => m.name === p.machine)?.models.find((m) => m.model === p.model)).find((e) => e !== undefined)
+  const ownLevels = ownEntry ? ownEntry.efforts : USUAL_LEVELS
   const component = info.component(step)
   const hasScript = step.run.trim() !== ''
 
@@ -450,29 +473,17 @@ export function StepSettings({ spec, step, onChange, project, profiles, harnesse
               )}
             </Field>
             {(levels.length > 0 || step.effort !== '') && (
-              <Field
-                label="Effort"
+              <LocalEffort
+                id={`${prefix}-effort`}
                 help={machine?.host_kind === 'strata' ? 'step.machine_effort_strata' : 'step.machine_effort'}
-                htmlFor={`${prefix}-effort`}
+                value={step.effort}
+                levels={levels}
                 error={errorOf('effort') ?? (effortOff ? `${step.model} does not list ${EFFORT_LABEL[step.effort as Effort] ?? step.effort} on ${step.machine}. Choose another level or the server's choice.` : undefined)}
-              >
-                <select
-                  id={`${prefix}-effort`}
-                  value={step.effort}
-                  onChange={(e) => {
-                    setEffortGone('')
-                    set({ effort: e.target.value as Effort | '' })
-                  }}
-                >
-                  <option value="">Server's choice</option>
-                  {effortOff && <option value={step.effort}>{EFFORT_LABEL[step.effort as Effort] ?? step.effort}</option>}
-                  {levels.map((l) => (
-                    <option key={l} value={l}>
-                      {EFFORT_LABEL[l]}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+                onChange={(effort) => {
+                  setEffortGone('')
+                  set({ effort })
+                }}
+              />
             )}
             {effortGone && (
               <span className="sub" role="status">
@@ -526,7 +537,16 @@ export function StepSettings({ spec, step, onChange, project, profiles, harnesse
           </Field>
         )}
         {/* which model runs is only known with the component */}
-        {runs && !viaMachine && harness === 'local' && <p className="sub">This profile runs its own local model. The model and effort here are not used.</p>}
+        {runs && !viaMachine && harness === 'local' && (ownLevels.length > 0 || step.effort !== '') && (
+          <LocalEffort
+            id={`${prefix}-effort`}
+            help="step.local_effort"
+            value={step.effort}
+            levels={ownLevels}
+            error={errorOf('effort') ?? (step.effort !== '' && !ownLevels.includes(step.effort) ? `This model does not list ${EFFORT_LABEL[step.effort] ?? step.effort}. Choose another level or the server's choice.` : undefined)}
+            onChange={(effort) => set({ effort })}
+          />
+        )}
         {runs && !viaMachine && harness !== 'local' && !agents.isPending && (
           <ModelPicker
             key={`${step.id}-${harness}`}

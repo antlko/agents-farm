@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import type { Project, TaskListQuery, Worker } from '../api/types'
 import { useTasks } from '../api/hooks'
 import { Button, Card, CardHeader, Empty, ErrorState, Loading, LinkButton, ProjectMarker, Segments, StatusMarker } from '../ui'
@@ -16,11 +16,12 @@ export interface TaskFilters {
   sort: 'newest' | 'oldest'
 }
 export const NO_FILTERS: TaskFilters = { status: 'all', projectId: 0, workerId: 0, q: '', sort: 'newest' }
-const PAGE = 8
+const PAGE = 10
 const PROJECT_PAGE = 20
 
-export function toQuery(f: TaskFilters, limit: number): TaskListQuery {
-  const q: TaskListQuery = { sort: f.sort, limit, offset: 0 }
+/** `page` counts from 0 */
+export function toQuery(f: TaskFilters, size: number, page = 0): TaskListQuery {
+  const q: TaskListQuery = { sort: f.sort, limit: size, offset: page * size }
   if (f.status !== 'all') q.status = f.status
   if (f.projectId) q.project_id = f.projectId
   if (f.workerId) q.worker_id = f.workerId
@@ -35,7 +36,7 @@ interface Props {
   workers: Worker[]
   now: Date
   hasProjects: boolean
-  /** a project's own page: no project filter or column, 20 rows at a time, and "New task" keeps the project */
+  /** a project's own page: no project filter or column, 20 rows on a page, and "New task" keeps the project */
   inProject?: number
   /** under the table, for example a link to the whole list */
   footer?: ReactNode
@@ -52,8 +53,12 @@ function useDebounced<T>(value: T, ms: number): T {
 
 export function TasksCard({ filters, setFilters, projects, workers, now, hasProjects, inProject, footer }: Props) {
   const nav = useNavigate()
-  const page = inProject ? PROJECT_PAGE : PAGE
-  const [limit, setLimit] = useState(page)
+  const size = inProject ? PROJECT_PAGE : PAGE
+  // the page belongs to the filters it was opened with: other filters start at the first one
+  const filterKey = JSON.stringify(filters)
+  const [at, setAt] = useState({ key: filterKey, page: 0 })
+  if (at.key !== filterKey) setAt({ key: filterKey, page: 0 })
+  const page = at.key === filterKey ? at.page : 0
   const [search, setSearch] = useState(filters.q)
   const debounced = useDebounced(search, 250)
   const [focus, setFocus] = useState(-1)
@@ -65,10 +70,28 @@ export function TasksCard({ filters, setFilters, projects, workers, now, hasProj
     if (debounced !== filters.q) setFilters({ ...filters, q: debounced })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounced])
-  useEffect(() => setLimit(page), [page, filters.status, filters.projectId, filters.workerId, filters.q, filters.sort])
 
-  const query = useTasks(toQuery(filters, limit))
+  const query = useTasks(toQuery(filters, size, page))
   const items = useMemo(() => query.data?.items ?? [], [query.data])
+
+  const total = query.data?.total ?? 0
+  const pages = Math.max(1, Math.ceil(total / size))
+  const goTo = (n: number) => {
+    setAt({ key: filterKey, page: n })
+    setFocus(-1)
+  }
+  function turn(n: number) {
+    goTo(n)
+    // the next page is read from its top
+    const card = tbody.current?.closest('.card')
+    if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView?.({ block: 'start' })
+  }
+  // tasks left the list while its last page was open
+  const beyond = !!query.data && !query.isPlaceholderData && page > pages - 1
+  useEffect(() => {
+    if (beyond) goTo(pages - 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [beyond, pages])
 
   // J / K / Enter
   useEffect(() => {
@@ -91,7 +114,6 @@ export function TasksCard({ filters, setFilters, projects, workers, now, hasProj
 
   const counts = query.data?.status_counts
   const filtered = filters.status !== 'all' || (!inProject && filters.projectId) || filters.workerId || filters.q
-  const remaining = (query.data?.total ?? 0) - items.length
 
   return (
     <Card className="tasks-card">
@@ -133,7 +155,7 @@ export function TasksCard({ filters, setFilters, projects, workers, now, hasProj
         ))}
       </div>
 
-      {query.isPending ? (
+      {query.isPending || beyond ? (
         <Loading label="Loading tasks..." />
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
@@ -216,12 +238,20 @@ export function TasksCard({ filters, setFilters, projects, workers, now, hasProj
               </tbody>
             </table>
           </div>
-          {remaining > 0 && (
-            <div className="show-more">
-              <Button variant="text" onClick={() => setLimit(limit + page)}>
-                Show {remaining} more
-              </Button>
-            </div>
+          {total > size && (
+            <nav className="pager" aria-label="Pages of tasks">
+              <span className="muted" role="status">
+                {page * size + 1}-{Math.min((page + 1) * size, total)} of {total}
+              </span>
+              <span className="row-gap">
+                <Button small disabled={page === 0} onClick={() => turn(page - 1)}>
+                  <ChevronLeft size={16} aria-hidden="true" /> Previous
+                </Button>
+                <Button small disabled={page >= pages - 1} onClick={() => turn(page + 1)}>
+                  Next <ChevronRight size={16} aria-hidden="true" />
+                </Button>
+              </span>
+            </nav>
           )}
         </>
       )}

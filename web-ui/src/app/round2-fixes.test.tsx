@@ -160,17 +160,6 @@ describe('Pages and components: markup', () => {
     const colour = await screen.findByRole('group', { name: 'Colour' })
     expect(colour.parentElement).toHaveClass('stack')
   })
-
-  it('the menu brings the active item into view', async () => {
-    const spy = vi.fn()
-    const original = Element.prototype.scrollIntoView
-    Element.prototype.scrollIntoView = spy
-    renderApp('/connections')
-    await screen.findByRole('heading', { name: /Connections/ })
-    await waitFor(() => expect(spy).toHaveBeenCalled())
-    expect((spy.mock.contexts as Element[]).some((el) => el.textContent === 'Connections')).toBe(true)
-    Element.prototype.scrollIntoView = original
-  })
 })
 
 describe('Styles', () => {

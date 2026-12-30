@@ -138,7 +138,7 @@ export const useDiff = (id: number, enabled = true) =>
   useQuery({ queryKey: keys.diff(id), queryFn: () => api.get<TaskDiff>(`/api/tasks/${id}/diff`), enabled })
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: () => api.get<Project[]>('/api/projects') })
 export const useProject = (id: number) =>
-  useQuery({ queryKey: keys.project(id), queryFn: () => api.get<Project>(`/api/projects/${id}`) })
+  useQuery({ queryKey: keys.project(id), queryFn: () => api.get<Project>(`/api/projects/${id}`), enabled: id !== 0 })
 export const useSecretLog = (id: number) =>
   useQuery({ queryKey: keys.secretLog(id), queryFn: () => api.get<SecretLogRow[]>(`/api/projects/${id}/secret-log`) })
 export const useWorkers = () => useQuery({ queryKey: keys.workers, queryFn: () => api.get<Worker[]>('/api/workers'), refetchInterval: REFRESH_MS })

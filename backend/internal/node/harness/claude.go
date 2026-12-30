@@ -20,7 +20,7 @@ func (Claude) Name() string { return protocol.HarnessClaude }
 func (Claude) Command(a protocol.Assignment, p config.Profile) []string {
 	cmd := []string{"claude", "-p", "--output-format", "stream-json", "--verbose",
 		"--permission-mode", "bypassPermissions", "--strict-mcp-config", "--max-turns", "200"}
-	if p.Local() { // the model of the profile; no effort, no helpers
+	if p.Local() { // the model of the profile, the effort is in LocalEnv; no helpers
 		// --settings outranks the repository's .claude/settings*.json (documented
 		// precedence: managed, command line, local, project, user), so a repository
 		// cannot point ANTHROPIC_BASE_URL somewhere else

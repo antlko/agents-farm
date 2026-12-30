@@ -123,6 +123,12 @@ func (a *App) workerBase(v dispatch.WorkerView, running []store.RunningWorkerRow
 			out.OutdatedText = "Until then this worker does not run steps with special file rights, such as Research."
 		case info.Revision < protocol.RevisionMachine:
 			out.OutdatedText = "Until then this worker does not run steps on a model machine."
+		case info.Revision >= protocol.RevisionServiceSecrets:
+			out.OutdatedText = "Until then this worker does not run steps that set an effort for its own local model."
+		case info.Revision >= protocol.RevisionServices:
+			out.OutdatedText = "Until then this worker does not run steps whose services use a secret of the project."
+		case info.Revision >= protocol.RevisionInstall:
+			out.OutdatedText = "Until then this worker does not run steps that use services."
 		}
 		out.OutdatedText = "An update is available. " + out.OutdatedText
 		out.UpdateCommand = a.updateCommand()

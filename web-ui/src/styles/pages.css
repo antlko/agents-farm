@@ -184,9 +184,16 @@ a.counter:hover {
 
 /* workers */
 .cell-worker {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
+}
+/* the whole cell opens the machine, not only the letters of its name */
+.cell-worker .strong-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 .tile {
   width: 34px;
@@ -393,8 +400,13 @@ a.counter:hover {
 .cell-action .btn {
   min-width: 92px;
 }
-.show-more {
-  padding: 8px 16px 12px;
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 16px;
   border-top: 1px solid var(--border-divider);
 }
 .tasks-table {
@@ -937,6 +949,39 @@ li.model-grid + li.model-grid {
     padding: 0 !important;
     min-width: 0;
   }
+  /* A finger does not hit a name of 18 px: the whole row opens what it names, and an arrow says so. The buttons and
+     other links of the row lie above that. */
+  .table-scroll .table tbody tr:has(> .cell-worker, > .cell-task) {
+    position: relative;
+  }
+  .table-scroll .table td.cell-worker {
+    position: static;
+  }
+  .table-scroll .table td.cell-worker,
+  .table-scroll .table td.cell-task {
+    padding-right: 28px !important;
+  }
+  .cell-task .task-title::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .table-scroll td :is(a, button):not(.cell-worker .strong-link, .cell-task .task-title) {
+    position: relative;
+    z-index: 1;
+  }
+  .table-scroll .table tbody tr:has(> .cell-worker, > .cell-task)::after {
+    content: '';
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    width: 8px;
+    height: 8px;
+    border: solid var(--text-secondary);
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
   .table-scroll .table td[data-label]::before {
     content: attr(data-label);
     display: block;
@@ -1254,24 +1299,33 @@ li.model-grid + li.model-grid {
     grid-template-columns: 1fr;
   }
 }
-/* the secrets a Compose text needs: every one is listed, the dialog scrolls */
 .service-warnings:empty {
   display: none;
 }
-.missing-secrets {
+/* the secrets a Compose text needs: every one is listed, the dialog scrolls */
+.secret-list {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.missing-secret .secret-row code {
+.secret-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: center;
+  gap: 8px;
+}
+.secret-list code {
+  justify-self: start;
   overflow-wrap: anywhere;
 }
-.missing-secret .secret-row input {
-  min-width: 0;
-  width: 100%;
+.secret-value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
 }
 /* what the agent gets from a started service */
 .connect-row {
@@ -1279,43 +1333,28 @@ li.model-grid + li.model-grid {
   border-radius: 6px;
   padding: 8px 12px;
 }
-.connect-row > summary {
-  cursor: pointer;
+.connect-row > code {
+  align-self: flex-start;
 }
-.connect-row > .stack {
-  margin-top: 8px;
-}
-.connect-vars {
-  margin: 0;
-  padding-left: 18px;
-  overflow-wrap: anywhere;
-}
-.connect-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 8px;
-}
-.connect-grid label {
+/* key, value, secret or not */
+.kv-rows {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-.connect-grid input,
-.connect-grid select {
-  width: 100%;
-  min-width: 0;
-}
-.connect-extra {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
   gap: 8px;
 }
-.connect-extra input {
-  min-width: 0;
+.kv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
+  align-items: center;
+  gap: 4px 8px;
 }
-.connect-actions {
-  flex-wrap: wrap;
+.kv-row > :is(.sub, .field-error) {
+  grid-column: 1 / -1;
+}
+.connect-type {
+  width: auto;
+  min-height: 30px;
+  padding-block: 3px;
 }
 .connect-snippet {
   white-space: pre-wrap;
@@ -1323,7 +1362,12 @@ li.model-grid + li.model-grid {
   margin: 0;
 }
 @media (max-width: 760px) {
-  .connect-extra {
-    grid-template-columns: 1fr;
+  .kv-row,
+  .secret-list > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kv-row + .kv-row {
+    border-top: 1px solid var(--border-divider);
+    padding-top: 8px;
   }
 }

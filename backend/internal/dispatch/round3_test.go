@@ -356,9 +356,9 @@ func TestRetryAfterTheComponentIsBack(t *testing.T) {
 	}
 }
 
-// A step on a local profile (a model on a URL) gets no model, no effort and no
-// helpers: the worker uses the model of the profile.
-func TestLocalProfileGetsNoModelEffortOrHelpers(t *testing.T) {
+// A step on a local profile (a model on a URL) gets no model and no helpers: the worker
+// uses the model of the profile. The effort is the step's own.
+func TestLocalProfileGetsNoModelOrHelpers(t *testing.T) {
 	k := testkit.New(t)
 	p, r := k.Project("shop", nil)
 	yaml := "name: T\nsteps:\n  - {id: code, type: agent, profile: local, model: claude-opus-5-6, effort: high, subagents: [researcher]}\n"
@@ -367,10 +367,43 @@ func TestLocalProfileGetsNoModelEffortOrHelpers(t *testing.T) {
 		i.Profiles = []protocol.Profile{{Name: "local", Harness: "opencode", Model: "qwen3", Status: "ready", MaxConcurrent: 1, Local: true}}
 	})
 	a := k.MustClaim(w)
-	if a.Model != "" || a.Effort != "" || len(a.HelperFiles) != 0 || len(a.Subagents) != 0 || strings.Contains(a.Prompt, "- researcher: ") {
+	if a.Model != "" || a.Effort != "high" || len(a.HelperFiles) != 0 || len(a.Subagents) != 0 || strings.Contains(a.Prompt, "- researcher: ") {
 		t.Errorf("model %q effort %q helpers %v subagents %v", a.Model, a.Effort, a.HelperFiles, a.Subagents)
 	}
 	if a.Profile != "local" || a.Prompt == "" {
 		t.Errorf("the step still runs with its prompt: %+v", a.Profile)
+	}
+}
+
+func TestTheEffortOfALocalProfileStepNeedsRevision11(t *testing.T) {
+	k := testkit.New(t)
+	p, r := k.Project("shop", nil)
+	local := func(rev int) func(i *store.WorkerInfo) {
+		return func(i *store.WorkerInfo) {
+			i.Revision = rev
+			i.Profiles = []protocol.Profile{
+				{Name: "claude", Harness: "claude", Status: "ready"},
+				{Name: "local", Harness: "opencode", Model: "qwen3", Status: "ready", Local: true}}
+		}
+	}
+	old := k.Worker("old", 2, local(protocol.RevisionLocalEffort-1))
+	k.Task(p, r, k.Spec("name: T\nsteps:\n  - {id: code, type: agent, profile: local, effort: low}\n"), nil)
+	// an older worker would run the step without the effort: it gets nothing
+	if resp := k.Claim(old); resp.Assignment != nil {
+		t.Fatalf("%+v", resp.Assignment)
+	}
+	cur := k.Worker("cur", 2, local(protocol.Revision))
+	if a := k.MustClaim(cur); a.Effort != "low" || a.Model != "" || a.Local != nil {
+		t.Fatalf("effort %q model %q local %+v", a.Effort, a.Model, a.Local)
+	}
+	// without an effort of the step nothing is sent: the component's is for Claude and Codex.
+	// Such a step, and an effort on Claude, still run on the older worker
+	k.Task(p, r, k.Spec("name: T\nsteps:\n  - {id: code, type: agent, profile: local}\n"), nil)
+	if a := k.MustClaim(old); a.Profile != "local" || a.Effort != "" {
+		t.Fatalf("profile %q effort %q", a.Profile, a.Effort)
+	}
+	k.Task(p, r, k.Spec("name: T\nsteps:\n  - {id: code, type: agent, profile: claude, effort: low}\n"), nil)
+	if a := k.MustClaim(old); a.Profile != "claude" || a.Effort != "low" {
+		t.Fatalf("profile %q effort %q", a.Profile, a.Effort)
 	}
 }

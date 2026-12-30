@@ -195,7 +195,7 @@ func TestOldJSONStillDecodes(t *testing.T) {
 }
 
 func TestRevisionConstants(t *testing.T) {
-	if protocol.Version != 1 || protocol.Revision != 10 || protocol.RevisionServiceSecrets != 10 || protocol.RevisionTesters != 3 || protocol.MinRevision != 2 || protocol.FileReport != "report.md" || protocol.DirArtifacts != "artifacts" ||
+	if protocol.Version != 1 || protocol.Revision != 11 || protocol.RevisionServiceSecrets != 10 || protocol.RevisionTesters != 3 || protocol.MinRevision != 2 || protocol.FileReport != "report.md" || protocol.DirArtifacts != "artifacts" ||
 		protocol.SuffixArtifacts != "/artifacts" || protocol.MaxReportBytes != 32<<10 || protocol.MaxArtifacts != 10 ||
 		protocol.MaxArtifactBytes != 5<<20 || protocol.MaxArtifactsTotal != 20<<20 || protocol.LogMark != "\x1e" {
 		t.Fatal("round 1 constant changed")
@@ -240,7 +240,7 @@ func TestRevision3JSONStillDecodes(t *testing.T) {
 }
 
 func TestRevision5Constants(t *testing.T) {
-	if protocol.Revision != 10 || protocol.RevisionServiceSecrets != 10 || protocol.RevisionServices != 9 || protocol.LabelService != "farm.service" || protocol.EnvFarmPassword != "FARM_PASSWORD" || protocol.ReasonServiceFailed != "service_failed" || protocol.RevisionCache != 8 || protocol.RevisionMachine != 5 || protocol.RevisionMachineEffort != 6 || protocol.RevisionInstall != 7 {
+	if protocol.Revision != 11 || protocol.RevisionServiceSecrets != 10 || protocol.RevisionServices != 9 || protocol.LabelService != "farm.service" || protocol.EnvFarmPassword != "FARM_PASSWORD" || protocol.ReasonServiceFailed != "service_failed" || protocol.RevisionCache != 8 || protocol.RevisionMachine != 5 || protocol.RevisionMachineEffort != 6 || protocol.RevisionLocalEffort != 11 || protocol.RevisionInstall != 7 {
 		t.Fatal("revision constants changed")
 	}
 	b, _ := json.Marshal(protocol.Assignment{})

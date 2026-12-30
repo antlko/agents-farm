@@ -35,6 +35,29 @@ describe('New task', () => {
     expect(panel().getByRole('button', { name: 'Start task' })).toBeEnabled()
   })
 
+  it('Do not ask me questions turns the questions of every step off and on', async () => {
+    const user = userEvent.setup()
+    const { server } = renderApp('/tasks/new')
+    await user.selectOptions(await screen.findByLabelText('Pipeline'), 'Plan first')
+    const box = await screen.findByRole('checkbox', { name: 'Do not ask me questions' })
+    expect(box).toBeChecked() // no built-in component asks
+    await user.click(box)
+    expect(box).not.toBeChecked()
+    expect(screen.getByLabelText('Questions')).toHaveDisplayValue('May ask once') // the plan step
+    await user.click(box)
+    expect(box).toBeChecked()
+    expect(screen.queryByText(/Changed for this task only/)).not.toBeInTheDocument()
+    // the setting of a step and the box are one thing
+    await user.selectOptions(screen.getByLabelText('Questions'), 'May ask once')
+    expect(box).not.toBeChecked()
+    await user.click(box)
+    await user.type(screen.getByLabelText('What should be done, and why?'), 'Plan it')
+    await user.click(await screen.findByRole('button', { name: 'Start task' }))
+    await screen.findByRole('tablist', { name: 'Task sections' })
+    const sent = server.calls.find((c) => c.method === 'POST' && c.path === '/api/tasks')!.body as { pipeline: { steps: { asks: string }[] } }
+    expect(sent.pipeline.steps.every((s) => s.asks === '' || s.asks === 'never')).toBe(true)
+  })
+
   it('has no deferred controls', async () => { // round 2: project memory is built (the Suggest facts box), so it is no longer in this list
     renderApp('/tasks/new')
     await screen.findByText('Describe the task')

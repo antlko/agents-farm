@@ -22,8 +22,13 @@ const Version = 1
 // Revision 9 is services: the assignment carries plain environment values and a list
 // of containers the worker starts next to the step. Revision 10: those containers may take
 // project secrets (${NAME} in their environment); the names travel in
-// Assignment.ServiceSecrets.
-const Revision = 10
+// Assignment.ServiceSecrets. Revision 11: the worker uses Assignment.Effort for a step on
+// one of its own local profiles.
+const Revision = 11
+
+// RevisionLocalEffort is the revision a worker needs for a step that sets an effort and
+// runs on a local profile of the worker: an older worker would run it without one.
+const RevisionLocalEffort = 11
 
 // RevisionServices is the revision a worker needs for a step that has services
 // (Assignment.Env or Assignment.Services). An older worker would run the step

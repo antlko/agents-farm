@@ -66,11 +66,11 @@ The first step that runs fixes the commit of the branch the task starts from. Al
 
 A task says **Needs you** for three reasons only:
 
-1. **A question.** A plan or agent step may stop once, before it works, and ask you something. A step does this only when its **Questions** setting says so: **Never asks** (the value of every built-in component), **May ask once**, or **May ask once, unless a plan ran before**. The setting is on the step (pipeline page and New task) and, for all steps that use a component, on the component's page. The step's own setting wins. The task page shows the question and waits for your answer.
+1. **A question.** A plan or agent step may stop once, before it works, and ask you something. A step does this only when its **Questions** setting says so: **Never asks** (the value of every built-in component), **May ask once**, or **May ask once, unless a plan ran before**. The setting is on the step (pipeline page and New task) and, for all steps that use a component, on the component's page. The step's own setting wins. **Do not ask me questions** on the page New task switches it for every step of the task at once. The task page shows the question and waits for your answer.
 2. **An Approve step.** A pipeline that has one waits for you there, with the changes and the results of the checks.
 3. **A lost worker.** When a worker stops answering in the middle of a step and the project says **Ask me**, the farm asks whether to wait or to start the step again elsewhere. See [If a worker disappears](#worker-disappears).
 
-Nothing else stops a task for you. An agent that was not allowed to ask chooses the most reasonable option and writes it down under Decisions in its report.
+Nothing else stops a task for you. An agent that is not allowed to ask looks up what is unclear in the code, the docs, the history and the web, chooses the most reasonable option and writes what it assumed in the plan or the report. Only when the work is truly impossible does it stop: then the task fails as blocked and says why.
 
 **The time limit** counts only the time steps run, not the time the task waits (and nothing for a run that ended on a usage limit). A project starts with 8 hours; you can choose 1, 2, 4, 8, 24 or 72 hours, for the project and for each task. When it is used up, the task fails and cannot be retried. A task keeps the limit it was created with: changing the project does not change tasks that are queued or running.
 

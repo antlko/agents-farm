@@ -7,10 +7,12 @@ The start page answers three questions: what waits for you, what runs now, and w
 - **The tiles** count tasks that need you, failed, run, or wait. A click on one filters the list of tasks below. The fifth tile counts the [alerts](#alerts) and opens their page.
 - **Workers** shows each machine, its free slots, and whether it is signed in to Claude and Codex. A Local column (when a worker has local models) says Online, "2 of 3 online", Offline or Key needed; a click opens the list with Add model ([Local model](#local-model)).
 - **Model machines** (shown when there is one) lists each machine, whether it is free or in use by a task, and how many tasks wait for it. A click opens its page ([Model machine](#model-machine)).
-- **Tasks** lists the tasks of all projects, with search and filters. The keys J and K move through the list, Enter opens a task.
+- **Tasks** lists the tasks of all projects, with search and filters, 10 on a page (20 on the page of a project). **Previous** and **Next** turn the pages. The keys J and K move through the list, Enter opens a task.
 - **Connect worker** shows the command that adds a machine. It works once, for one hour.
 
 The page updates by itself.
+
+On a phone the pages are in the menu at the top left, and a touch anywhere on a worker, a model machine, a task, a project or a pipeline opens it.
 
 ## Projects {#tab-projects}
 
@@ -61,7 +63,7 @@ Alerts are grouped by worker. A red one is an error: with it a worker takes no t
 ## New task {#new-task}
 
 1. Choose the **project**. The pipeline, the time limit and the other values start as the project has them.
-2. Describe **what should be done, and why**. One sentence is enough to start. "Done when" tells the agents how to know that it works.
+2. Describe **what should be done, and why**. One sentence is enough to start. "Done when" tells the agents how to know that it works. With **Do not ask me questions** ticked the task never waits for an answer: a plan comes with the research and the assumptions of the agent instead. It is ticked when no step of the pipeline may ask. An Approve step still waits for you ([when a task needs you](#needs-you)).
 3. Choose the **repository** and the branch to start from.
 4. Choose the **pipeline**. You can change its steps for this one task; the saved pipeline stays as it is.
 5. Choose a **worker**, or leave it to the farm.

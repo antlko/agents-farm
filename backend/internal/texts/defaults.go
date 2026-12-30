@@ -96,7 +96,9 @@ var All = []Text{
 			". If there are none, do not create that file.\n\n" + questionFormat,
 		Required: questionTokens()},
 	{Key: KeyCannotAsk, Group: groupFiles, Title: "No questions", When: "Plan and agent steps that may not ask.",
-		Default: "- You cannot ask questions in this step. If the work is truly impossible, explain why in " + questionFile +
+		Default: "- You cannot ask questions in this step, and nobody is waiting to answer. Look up what is unclear in the code, the docs, the history and, where it helps, the web; " +
+			"then choose the most reasonable option, continue, and say in the report what you assumed and why.\n" +
+			"- Only if the work is truly impossible, explain why in " + questionFile +
 			" in the format below and stop; the task will be marked as blocked.\n\n" + questionFormat,
 		Required: []Token{{questionFile, "the farm reads from this file why the work is blocked"}}},
 

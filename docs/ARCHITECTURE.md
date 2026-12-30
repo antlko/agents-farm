@@ -565,6 +565,8 @@ All step calls take `?attempt=N`; the server checks this node holds that attempt
 
 **Revision 5.** The assignment gains `local` (null when unused, last field): `{"endpoint","model","context","harness"}` for a step that runs on a model machine. The worker runs that harness against the endpoint with no profile of its own and builds the OpenCode image on first use if it is missing. `RevisionMachine = 5`: an older worker is never given such a step.
 
+**Revision 11.** `effort` of the assignment also counts for a step on a local profile of the worker (before, the worker ignored it and the server sent none). Only the step's own effort is sent, never the component's. `RevisionLocalEffort = 11`: such a step with an effort is not given to an older worker (`stepNeedsUpdate`, which looks at the worker's profile); without an effort nothing changes.
+
 Unused objects are null. `reason_code`: `setup_failed, timeout, harness_failed, no_verdict, clone_failed, patch_failed, push_failed, out_of_memory, stopped_on_worker, container_gone, usage_limit, sign_in_required, draining`.
 
 Public: `GET /install.sh` (with `PUBLIC_URL` filled in), `GET /dl/farm-node-{linux,darwin}-{amd64,arm64}`, `GET /dl/SHA256SUMS`.
@@ -678,8 +680,8 @@ Tokens, spacing, copy and components: follow `docs/research/ui-mockup.md`. Light
 | Route | Content |
 |---|---|
 | `/setup`, `/login` | The setup code hint shows the command `docker compose logs server` |
-| `/` | Control room as in the mock. Zero workers: "Connect your first worker", then create a project, then a task; each step checks itself off from real data |
-| `/tasks/new` | Mock, minus deferred controls. Repository is a single choice. The side panel uses `preview`. The select Commit author shows when the pipeline has a pull request step and a profile exists |
+| `/` | Control room as in the mock; the tasks come in pages (`limit`, `offset`; 10 rows, 20 on a project's page). Zero workers: "Connect your first worker", then create a project, then a task; each step checks itself off from real data |
+| `/tasks/new` | Mock, minus deferred controls. Repository is a single choice. The side panel uses `preview`. The box Do not ask me questions sets `asks` of the plan and agent steps in the task's copy (it is ticked when none may ask). The select Commit author shows when the pipeline has a pull request step and a profile exists |
 | `/tasks/:id` | Header with the server's `actions`; pipeline strip; tabs Diff (tests listed separately), Log (live, attempt picker), Details. Primary button named by effect; the card Pull request (title, description, commit message, author; save, reset) shows while the task waits for approval or its pull request step failed; Approve saves unsaved edits first |
 | `/projects`, `/projects/new`, `/projects/:id` | Settings: Repositories, Workers, Commands, Instructions, Secrets (+ access log), Limits |
 | `/workers/:id` | Slots, memory, disk, profiles, problems with fixes, running steps with "last output 9 s ago", Pause, Rename, Remove |
@@ -693,7 +695,7 @@ Tokens, spacing, copy and components: follow `docs/research/ui-mockup.md`. Light
 - Claude and Codex columns: `Ready`, `Sign-in required`, `Limit reached, resets in 2 h`, `Not used`. Header note: "Agent sign-in".
 - Row actions: approval `Review diff`; question `Answer`; worker lost `Decide`; failed `Open log`; running `Watch`; queued `Open`; done `Open PR` or `Open`.
 - No output for 10 min: "No output for 12 min" in amber.
-- UX rules: `J`/`K`/`Enter`, status always a word, confirmation only for deletion, usable Control room and Task page at 390 px, contrast at least 4.5:1.
+- UX rules: `J`/`K`/`Enter`, status always a word, confirmation only for deletion, one layout for every width (below 760 px the menu is a list behind a button, below 721 px a table row is a card that opens as a whole), contrast at least 4.5:1.
 
 ## 9. Repository layout
 ```

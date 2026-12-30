@@ -363,6 +363,12 @@ func TestRevision3WorkerIsNoted(t *testing.T) {
 	if wk := hello(3); !wk.Outdated || wk.UpdateRequired || wk.OutdatedText != "An update is available. Until then this worker does not run steps with special file rights, such as Research." {
 		t.Errorf("revision 3: %+v", wk)
 	}
+	// every newer revision names what it lacks, and not something it can do
+	for rev, want := range map[int]string{6: "local models cannot be added", 7: "steps that use services", 8: "steps that use services", 9: "a secret of the project", 10: "an effort for its own local model"} {
+		if wk := hello(rev); !wk.Outdated || !strings.Contains(wk.OutdatedText, want) {
+			t.Errorf("revision %d: %q", rev, wk.OutdatedText)
+		}
+	}
 	if wk := hello(protocol.Revision); wk.Outdated || wk.OutdatedText != "" {
 		t.Errorf("newest: %+v", wk)
 	}

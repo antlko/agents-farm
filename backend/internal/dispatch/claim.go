@@ -569,8 +569,11 @@ func (d *Dispatcher) lease(ctx context.Context, t *flow.Tx, c Candidate, repo st
 		}
 	}
 	if runsAgent {
-		// a local profile has its own model on the worker: none is sent
-		if !local {
+		// a local profile has its own model on the worker: none is sent, only the effort the
+		// step names (on a model machine it travels in a.Local)
+		if local {
+			a.Effort = localEffort(v, c.Spec)
+		} else {
 			a.Model, a.Effort = StepModel(comp, c.Spec, harness)
 		}
 	}

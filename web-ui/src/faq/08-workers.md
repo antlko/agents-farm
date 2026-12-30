@@ -43,7 +43,7 @@ Every worker asks for work every 3 seconds. The server goes through the waiting 
 1. It is online, not paused, and has no problem that stops work, such as a full disk.
 2. The project may use it. The project settings allow all workers or only the chosen ones.
 3. The task is not bound to another worker, and the step has no other `worker` of its own ([a worker for a step](#step-worker)). When you remove a worker, its tasks are free for any other.
-4. It is new enough for the step. A step that uses [services](#services) needs a worker of revision 9 (revision 10 when a service uses a secret of the project).
+4. It is new enough for the step. A step that uses [services](#services) needs a worker of revision 9 (revision 10 when a service uses a secret of the project), and one that sets an effort for the worker's own local model needs revision 11.
 5. It has what the step needs, for example a browser, or a [service](#services) that the project switched on by name.
 6. It has the program of the step, is signed in to it, and has not reached a limit. A step on a [model machine](#model-machine) needs none of this: it needs only that the machine is online, free and has the model loaded.
 7. The project has not reached its number of tasks at the same time. A task that has started already is not stopped by this.
@@ -107,7 +107,8 @@ The ports are the usual ones from each server's documentation; check yours. Take
 - **A worker on Windows that is already connected** and has its own Docker in Ubuntu: first remove it in Ubuntu (`sudo apt-get remove -y docker.io`), then run the PowerShell command with `-DockerDesktop` again, without a token (a new token makes a second worker). The installer stops with these words if Ubuntu still has its own Docker. Untested.
 - **The repository's own settings do not count.** An `opencode.json` or `.opencode` folder in the repository is ignored for a local profile (they could send the key and the code elsewhere), and Claude Code gets its address from a settings file of the command line. The farm tells every agent to read `AGENTS.md`; whether OpenCode also loads it by itself is not confirmed.
 - **One step at a time.** A local server usually answers one request at a time, so the profile takes one step at once. Slots are shared with the other profiles of the worker.
-- **No model on the step.** A step on a local profile uses the model of the profile; the model and effort of the step and its component are not used, and neither are helpers. (A step that names a model machine is another thing: it chooses the model itself.)
+- **No model on the step.** A step on a local profile uses the model of the profile; the model of the step and its component is not used, and neither are helpers.
+- **Effort.** The step settings show **Effort** under **Runs with** when a local model of the worker is chosen: **Server's choice** (nothing is sent) or a level. When the dashboard made the profile, these are the levels its model machine reports for the model, and there is no choice when it reports none; else low, medium and high. A model without levels may ignore the choice. The effort of the component is not used. The worker needs revision 11. (A step that names a model machine is another thing: it chooses the model itself.)
 - **Where it shows.** The worker's page has a **Local models** card (one line each: the model, its machine when the dashboard made it, how it is, Remove; a search box and a scroll from more than 8). In the Workers table a Local column appears when a worker has such a profile and says only **Online**, "2 of 3 online", **Offline** or **Key needed**; a click opens the list with **Add model**. A local Claude profile is not in the Claude column.
 - **Add and remove from the dashboard.** **Add model** on the card asks for a model machine, then a model of it, and does what Install to worker does. **Remove** takes a local OpenCode profile (whoever made it) away from the worker's `config.yaml`, with the key stored for it; a local profile that uses another program, and the sign-ins of Claude and Codex, are never touched by the farm. A second machine with the same model gets a profile of its own, and an existing profile is never pointed at another machine. Without a model machine the card says how to connect one.
 - **The key** is kept on the worker and never sent to the farm. An agent in the container can read it (see [what an agent can read](#what-agents-can-read)). On a network you do not trust, plain `http` sends the key and the code unencrypted; over Tailscale it is fine.
@@ -190,17 +191,19 @@ Projects with the same repository share one copy, so clearing it in one shows le
 
 ## Updating a worker {#update-worker}
 
-Update the server first, then the workers when it suits you. The page of a worker shows the command when there is an update. Each version of the worker program has a revision number; the current one is 10. A project that uses services only runs its agent and check steps on workers of revision 9 or newer, and of revision 10 when a service uses a secret of the project.
+Update the server first, then the workers when it suits you. The page of a worker shows the command when there is an update. Each version of the worker program has a revision number; the current one is 11. A project that uses services only runs its agent and check steps on workers of revision 9 or newer, and of revision 10 when a service uses a secret of the project.
 
 | The worker is | What it still does |
 |---|---|
-| one version behind (revision 8) | Everything, except steps that use [services](#services). Such a step waits for another worker |
-| two versions behind | Also its cache is not shown and cannot be cleared from the dashboard (Project, Settings, Cache) |
-| three versions behind | Also local models cannot be added to it or removed from the dashboard (Install to worker, Add model) |
-| four versions behind | Also no effort on a step on a model machine |
-| five versions behind | Also no steps on a model machine |
-| six versions behind | Also no steps with special file rights, such as the pipeline Research |
-| seven versions behind | Also no checks with a prompt and no project functions |
+| one version behind (revision 10) | Everything, except steps that set an effort for the worker's own [local model](#local-model). Such a step waits for another worker |
+| revision 9 | Also no steps whose [services](#services) use a secret of the project |
+| revision 8 | Also no steps that use services |
+| revision 7 | Also its cache is not shown and cannot be cleared from the dashboard (Project, Settings, Cache) |
+| revision 6 | Also local models cannot be added to it or removed from the dashboard (Install to worker, Add model) |
+| revision 5 | Also no effort on a step on a model machine |
+| revision 4 | Also no steps on a model machine |
+| revision 3 | Also no steps with special file rights, such as the pipeline Research |
+| revision 2 | Also no checks with a prompt and no project functions |
 | older | No new steps until it is updated |
 
 A step that a worker is too old for waits for another worker and does not hold up the steps behind it. A step on a model machine needs a worker of revision 5 or newer (6 with an effort).

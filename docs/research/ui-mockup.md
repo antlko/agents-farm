@@ -61,7 +61,7 @@ Click sets the task status filter (again = back to All); selected card gets hue 
 - Columns (px): `Task` (name 500 + 13px subtitle), `Project` (100), `Status` (110), `Pipeline` (180), `Changes` (100), `Worker` (120), `Updated` (70, "2 min"/"1 h"/"2 d"), unnamed action (112; secondary button min-width 92, 13px).
 - Pipeline cell: stage label over 36x4 segments (gap 3): green passed, amber waits for you, red failed, blue running, `#DCE1E8` not started.
 - Changes: "+214" green, "−38" red (U+2212); omitted when zero.
-- 8 rows, then text button "Show N more". Empty: "No tasks match these filters." + "Clear filters" (resets chip, search, project, worker).
+- 8 rows, then text button "Show N more" (now: pages of 10 with Previous and Next). Empty: "No tasks match these filters." + "Clear filters" (resets chip, search, project, worker).
 
 | Status (dot) | Stage labels | Subtitle examples | Action |
 |---|---|---|---|

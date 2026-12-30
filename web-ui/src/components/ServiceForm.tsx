@@ -1,9 +1,11 @@
-import { useId, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import { ApiError, errorText } from '../api/client'
+import { useProject, useProjectMutations } from '../api/hooks'
 import type { Service, ServiceField, ServiceInput } from '../api/types'
 import { Button, Dialog, Field, HelpTip, Notice } from '../ui'
 import { ServiceConnect } from './ServiceConnect'
-import { ServiceSecretsWarning } from './ServiceSecretsWarning'
+import { MIN_SECRET, ServiceSecrets, type SecretState } from './ServiceSecrets'
+import { secretRefs } from '../lib/composeSecrets'
 
 /** The kinds of an existing service. A kind only fills the rows; the server treats them all alike. */
 export const EXISTING_KINDS: { id: string; label: string; rows: { key: string; secret: boolean }[] }[] = [
@@ -84,6 +86,18 @@ export function ServiceForm({
   const [compose, setCompose] = useState(s?.compose ?? target.preset?.compose ?? '')
   const [rows, setRows] = useState<Row[]>(() => (started ? [] : rowsOf(s, s?.kind || 'postgres')))
   const [local, setLocal] = useState<Record<string, string>>({})
+  // the values of project secrets typed in this form; they are saved just before the service
+  const inProject = owner === 'projects'
+  const project = useProject(inProject ? ownerId : 0)
+  const { putSecret } = useProjectMutations(ownerId)
+  const [typed, setTyped] = useState<Record<string, string>>({})
+  const secrets: SecretState = {
+    have: !inProject ? null : project.data && new Set(project.data.secrets.map((x) => x.name)),
+    typed,
+    onType: (n, v) => setTyped((t) => ({ ...t, [n]: v })),
+  }
+  const [unfinished, setUnfinished] = useState<string[]>([])
+  const onInvalid = useCallback((service: string, bad: boolean) => setUnfinished((l) => (l.includes(service) === bad ? l : bad ? [...l, service] : l.filter((x) => x !== service))), [])
 
   const envOf = (r: Row) => (r.envEdited ? r.env : suggestEnv(name, r.key))
   const setRow = (i: number, patch: Partial<Row>) => setRows((all) => all.map((r, j) => (j === i ? { ...r, ...patch } : r)))
@@ -93,8 +107,9 @@ export function ServiceForm({
   const other = Object.entries(api).filter(([k]) => !known.has(k)).map(([, v]) => v)
   const kindOf = s?.kind ?? kind
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (busy || putSecret.isPending) return
     const bad: Record<string, string> = {}
     rows.forEach((r, i) => {
       // a saved secret that becomes visible is never shown again, so its value must be typed
@@ -102,8 +117,16 @@ export function ServiceForm({
       if (r.secret && !r.saved && r.value === '') bad[`fields.${i}.value`] = 'Type a value.'
       if (r.secret && r.value !== '' && r.value.length < 4) bad[`fields.${i}.value`] = 'Use at least 4 characters.'
     })
+    const values = started ? secretRefs(compose).filter((n) => secrets.have && !secrets.have.has(n) && (typed[n] ?? '') !== '') : []
+    if (started && unfinished.length > 0) bad.variables = `Finish or remove the marked variables of ${unfinished.join(', ')}.`
+    else if (values.some((n) => typed[n]!.length < MIN_SECRET)) bad.variables = `A secret has at least ${MIN_SECRET} characters.`
     setLocal(bad)
     if (Object.keys(bad).length > 0) return
+    try {
+      for (const n of values) await putSecret.mutateAsync({ name: n, value: typed[n]! })
+    } catch {
+      return // the error is shown above the buttons; what was typed stays
+    }
     const fields: ServiceField[] = started ? [] : rows.map((r) => ({ key: r.key, env: envOf(r), secret: r.secret, value: r.value, has_value: false }))
     onSave({ name, type: target.type, kind: started ? (s?.kind ?? target.preset?.id ?? 'compose') : kindOf, note, fields, compose: started ? compose : '' })
   }
@@ -112,7 +135,7 @@ export function ServiceForm({
 
   return (
     <Dialog title={title} onClose={onClose} wide>
-      <form className="stack" onSubmit={submit} noValidate>
+      <form className="stack" onSubmit={(e) => void submit(e)} noValidate>
         <Field label="Name" htmlFor={`${id}-name`} error={fieldError('name')} hint={started ? 'The step reaches the service by this name.' : 'Letters, digits and dashes.'}>
           <input id={`${id}-name`} className="mono" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" spellCheck={false} placeholder={started ? 'postgres' : 'crm-db'} />
         </Field>
@@ -147,8 +170,8 @@ export function ServiceForm({
           >
             <textarea id={`${id}-compose`} className="mono compose-text" rows={14} value={compose} onChange={(e) => setCompose(e.target.value)} spellCheck={false} placeholder={'services:\n  db:\n    image: postgres:17'} />
           </Field>
-          <ServiceConnect compose={compose} note={note} onCompose={setCompose} />
-          <ServiceSecretsWarning compose={compose} projectId={owner === 'projects' ? ownerId : undefined} usedBy={s?.used_by ?? []} />
+          <ServiceConnect compose={compose} note={note} onCompose={setCompose} secrets={secrets} onInvalid={onInvalid} />
+          <ServiceSecrets compose={compose} state={secrets} usedBy={s?.used_by ?? []} />
           </>
         ) : (
           <div className="stack">
@@ -223,9 +246,14 @@ export function ServiceForm({
             {errorText(error)}
           </Notice>
         )}
+        {(local.variables || putSecret.isError) && (
+          <Notice tone="error" role="alert">
+            {local.variables || errorText(putSecret.error)}
+          </Notice>
+        )}
         <div className="row-end">
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" busy={busy}>
+          <Button type="submit" variant="primary" busy={busy || putSecret.isPending}>
             {s ? 'Save' : 'Add service'}
           </Button>
         </div>
