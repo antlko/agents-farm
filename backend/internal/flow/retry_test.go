@@ -405,3 +405,35 @@ func TestRetryFromIsNeverEmptyWhenARetryIsOffered(t *testing.T) {
 	harnessFailed(k, w, k.MustClaim(w), "boom")
 	check(k, task.ID, "failed after a pushed pull request")
 }
+
+// a step that is done and cannot run again (its worker or model may be gone since) does
+// not stand in the way of changing the ones that do run; one the work can go back to does
+func TestRetryChecksOnlyTheStepsThatCanRunAgain(t *testing.T) {
+	k, w, task := stateKit(t, sPlan+sCode+sReviewBack1+sApprove)
+	k.Must(k.Result(w, k.MustClaim(w), protocol.ResultRequest{Outcome: "passed", Report: sp("# Plan\n\nDo it."), ReportSource: sp(protocol.ReportFile), DurationS: 1}))
+	k.Pass(w, k.MustClaim(w))
+	harnessFailed(k, w, k.MustClaim(w), "boom")
+	broken := func(key string) pipeline.Spec {
+		s, err := flow.SpecOf(k.Reload(task.ID))
+		k.Must(err)
+		for i := range s.Steps {
+			if s.Steps[i].ID == key {
+				s.Steps[i].Worker = "gone"
+			}
+			if s.Steps[i].ID == "review" {
+				s.Steps[i].Model = "claude-sonnet-4-6"
+			}
+		}
+		return s
+	}
+	// the review can send the work back to the code, so the code is checked too
+	s := broken("code")
+	flowErr(t, k.F.RetryWith(k.Ctx, task.ID, flow.RetryInput{From: "review", Pipeline: &s}), dto.ErrInvalid, "steps.code.worker")
+	// the plan runs again only when the retry starts there
+	s = broken("plan")
+	flowErr(t, k.F.RetryWith(k.Ctx, task.ID, flow.RetryInput{From: "plan", Pipeline: &s}), dto.ErrInvalid, "steps.plan.worker")
+	k.Must(k.F.RetryWith(k.Ctx, task.ID, flow.RetryInput{From: "review", Pipeline: &s}))
+	if a := k.MustClaim(w); a.Step.Key != "review" || a.Model != "claude-sonnet-4-6" {
+		t.Fatalf("assignment %s %q", a.Step.Key, a.Model)
+	}
+}

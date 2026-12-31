@@ -31,7 +31,7 @@ export const otherHelp = {
   'task.branch': { label: 'Branch', text: 'The work starts from this branch, and a pull request goes into it. The farm never pushes to it directly.', faq: 'pull-request' },
   'retry.from': { label: 'Start from', text: 'The steps after it run again; the ones before it are not repeated. You can choose any step from the last pull request on to the one the task stands at.', faq: 'retry' },
   'retry.text': { label: 'Message', text: 'The agents read it as an addition to the task, in this step and in every later one. It stays in the task, and you can read it under Details.', faq: 'retry' },
-  'retry.steps': { label: 'Steps that run again', text: 'The model, effort and browser you set here count for this task only; the saved pipeline stays as it is. A step that does not run again is not shown.', faq: 'retry' },
+  'retry.steps': { label: 'Steps that run again', text: 'What you set here counts for this task only; the saved pipeline stays as it is. A step that does not run again is not shown.', faq: 'retry' },
   'retry.keep': { label: 'Keep what was done', text: 'The agent finds the changes and reports made so far and builds on them. Without the tick a new task starts from the beginning, and this one stays as it is.', faq: 'retry' },
   'retry.limit': { label: 'Time limit', text: 'The task used all of its time. Choose a larger limit to go on. Only the time steps run counts, not the waiting.', faq: 'task-states' },
   'tasks.started': { label: 'Started', text: 'When the first step began, and below it the time the agents worked in all. Waiting for a worker or for you is not counted.', faq: 'tab-control-room' },

@@ -13,18 +13,18 @@ import { StepModelFields, useWorkerProfiles } from './StepModel'
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
-/** One step of the window: its name, model and effort, and the Browser box. */
+/** One step of the window: its name, where its model runs, program, model and effort, and the Browser box. */
 function RetryStep({ step, original, onPatch, projectId, issues, profiles, harnesses }: { step: PipelineStep; original?: PipelineStep; onPatch: (p: Partial<PipelineStep>) => void; projectId: number; issues: StepIssue[]; profiles: string[]; harnesses: Record<string, string> }) {
   const info = useStepInfo(projectId, harnesses)
   const prefix = `retry-${step.id}`
   const own = issues.filter((i) => i.step === step.id)
-  // model, effort and program are shown at their fields; the rest of what is wrong with the step stands under it
-  const loose = [...new Set(own.filter((i) => !['profile', 'model', 'effort'].includes(i.field)).map((i) => i.message))]
+  // machine, program, model and effort are shown at their fields; the rest of what is wrong with the step stands under it
+  const loose = [...new Set(own.filter((i) => !['machine', 'profile', 'model', 'effort'].includes(i.field)).map((i) => i.message))]
   return (
     <li className="retry-step" aria-label={stepName(step)}>
       <span className="retry-step-name strong">{stepName(step)}</span>
       <div className="retry-step-fields">
-        <StepModelFields step={step} onPatch={onPatch} projectId={projectId} profiles={profiles} harnesses={harnesses} info={info} issues={own} idPrefix={prefix} withProgram={false} />
+        <StepModelFields step={step} onPatch={onPatch} projectId={projectId} profiles={profiles} harnesses={harnesses} info={info} issues={own} idPrefix={prefix} />
         <label className="check-row retry-browser">
           <input type="checkbox" checked={step.browser !== false} onChange={(e) => onPatch(browserPatch(e.target.checked, step, original))} />
           <span>Browser</span>
@@ -74,6 +74,8 @@ export function RetryDialog({ task, onClose }: { task: TaskDetail; onClose: () =
   const issues = stepIssues(m.error)
   const known = new Set(['from', 'text', 'time_limit_s'])
   const noticeText = m.isError && !err?.fields.from && !err?.fields.text && !err?.fields.time_limit_s && !issues.some((i) => i.step !== '') ? errorText(m.error) : null
+  // a step that does not stand in the window (an earlier one the work can go back to) is named with its problem
+  const hiddenIssues = issues.filter((i) => i.step !== '' && !runs.some((s) => s.id === i.step))
   const wholeIssues = issues.filter((i) => i.step === '' && !(err && Object.keys(err.fields).some((k) => known.has(k))))
 
   function patch(id: string, p: Partial<PipelineStep>) {
@@ -183,6 +185,11 @@ export function RetryDialog({ task, onClose }: { task: TaskDetail; onClose: () =
         {wholeIssues.map((i) => (
           <p key={i.message} className="field-error" role="alert">
             {i.message}
+          </p>
+        ))}
+        {hiddenIssues.map((i) => (
+          <p key={`${i.step}-${i.message}`} className="field-error" role="alert">
+            {nameOf(i.step)}: {i.message}
           </p>
         ))}
         {noticeText && (

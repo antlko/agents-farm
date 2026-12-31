@@ -268,10 +268,9 @@ func (t *Tx) machineHints(ctx context.Context, task store.Task) error {
 	return nil
 }
 
-// MachinesFrom are the model machines the task can still use when it stands at
-// step position pos: the steps from pos on, and the steps a later check or
-// reviewer can send it back to (on_fail, on_reject goto), each once, in step order.
-func MachinesFrom(spec pipeline.Spec, pos int) []string {
+// reachFrom is the first step that can still run when the task stands at pos: pos
+// itself, or an earlier step a check or reviewer from there on can send the work back to.
+func reachFrom(spec pipeline.Spec, pos int) int {
 	pos = max(0, min(pos, len(spec.Steps)))
 	low := pos
 	// a goto can lead back to a step that itself has a goto: repeat, scanning from
@@ -288,6 +287,14 @@ func MachinesFrom(spec pipeline.Spec, pos int) []string {
 			}
 		}
 	}
+	return low
+}
+
+// MachinesFrom are the model machines the task can still use when it stands at
+// step position pos: the steps from pos on, and the steps a later check or
+// reviewer can send it back to (on_fail, on_reject goto), each once, in step order.
+func MachinesFrom(spec pipeline.Spec, pos int) []string {
+	low := reachFrom(spec, pos)
 	var out []string
 	for _, st := range spec.Steps[low:] {
 		if st.Machine != "" && !slices.Contains(out, st.Machine) {

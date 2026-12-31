@@ -3,12 +3,12 @@ import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react'
 import type { StepIssue } from '../api/client'
 import { useAgents, useLlmNodes, useProjects, useWorkers } from '../api/hooks'
 import { componentFor } from '../api/models'
-import type { AgentAsks, LlmNode, PipelineStep, Project, Spec, StepType, Worker } from '../api/types'
+import type { AgentAsks, PipelineStep, Project, Spec, StepType, Worker } from '../api/types'
 import { Button, Field, HelpTip } from '../ui'
 import { MAX_RETURNS, backTargets, numberProblem, outcomeOf, runsAgent, secretProblem, secretText, setOutcome, setPrompt, stepName, updateStep, usualReturns, type Outcome } from '../lib/pipelineEdit'
 import { listed } from '../lib/format'
 import type { StepInfo } from '../lib/stepInfo'
-import { MACHINE_PROGRAMS, NewTabLink, StepModelFields } from './StepModel'
+import { NewTabLink, StepModelFields } from './StepModel'
 import { PromptPreview } from './PromptPreview'
 import { NumberText, SlotsInput, type Draft } from './SlotsInput'
 import { TagInput, type TagMark, type TagOption } from './TagInput'
@@ -168,23 +168,11 @@ export function StepSettings({ spec, step, onChange, project, profiles, harnesse
   const uid = useId()
 
   const set = (patch: Partial<PipelineStep>) => onChange(updateStep(spec, step.id, patch))
-  /** the model machine the step runs on; '' = the worker's own program */
-  function chooseMachine(name: string) {
-    if (name === '') {
-      set({ machine: '', model: '', profile: profiles[0] ?? '' })
-      return
-    }
-    const m = machines.find((x) => x.name === name)
-    // the model that is loaded is the natural start; nothing is chosen for the person when there is none
-    const first = m?.models.find((e) => e.state === 'loaded') ?? m?.models.find((e) => e.state === 'installed') ?? m?.models[0]
-    set({ machine: name, profile: step.machine !== '' && MACHINE_PROGRAMS.includes(step.profile) ? step.profile : 'opencode', model: first?.model ?? '', effort: '', subagents: [] })
-  }
   const prefix = `step-${step.id}`
   const isCheck = step.type === 'check'
   const runs = runsAgent(step)
   const works = FIXED_TEXT[step.type] === undefined
   const viaMachine = step.machine !== ''
-  const machine: LlmNode | undefined = machines.find((m) => m.name === step.machine)
   const harness = viaMachine ? 'machine' : info.harness(step)
   const component = info.component(step)
   const hasScript = step.run.trim() !== ''
@@ -356,19 +344,6 @@ export function StepSettings({ spec, step, onChange, project, profiles, harnesse
               {workerList.map((w) => (
                 <option key={w.id} value={w.name}>
                   {w.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        {showMachine && (
-          <Field label="Model runs on" help="step.machine" htmlFor={`${prefix}-machine`} error={errorOf('machine')} warning={viaMachine && !machine && machines.length > 0 ? `There is no model machine called "${step.machine}".` : undefined}>
-            <select id={`${prefix}-machine`} value={step.machine} onChange={(e) => chooseMachine(e.target.value)}>
-              <option value="">Cloud or the worker's own model</option>
-              {viaMachine && !machine && <option value={step.machine}>{step.machine}</option>}
-              {machines.map((m) => (
-                <option key={m.id} value={m.name}>
-                  {m.name}
                 </option>
               ))}
             </select>

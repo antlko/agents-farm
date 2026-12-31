@@ -149,7 +149,7 @@ func (t *Tx) retry(ctx context.Context, task store.Task, steps []store.Step, in 
 	if err := t.actionBusy(ctx, task); err != nil {
 		return err
 	}
-	changed, err := t.changePipeline(ctx, proj, &task, steps, in.Pipeline)
+	changed, err := t.changePipeline(ctx, proj, &task, steps, from, in.Pipeline)
 	if err != nil {
 		return err
 	}
@@ -262,8 +262,9 @@ func (t *Tx) savingWork(ctx context.Context, task store.Task, step store.Step) e
 
 // changePipeline replaces the task's own pipeline copy by the one the person sent and
 // returns the names of the steps whose settings changed. The steps must be the same, in
-// the same order; only their settings may differ. nil = nothing changes.
-func (t *Tx) changePipeline(ctx context.Context, proj store.Project, task *store.Task, steps []store.Step, want *pipeline.Spec) ([]string, error) {
+// the same order; only their settings may differ. A problem of a step that cannot run
+// again from there (its model is gone, say) does not matter. nil = nothing changes.
+func (t *Tx) changePipeline(ctx context.Context, proj store.Project, task *store.Task, steps []store.Step, from int, want *pipeline.Spec) ([]string, error) {
 	if want == nil {
 		return nil, nil
 	}
@@ -289,6 +290,10 @@ func (t *Tx) changePipeline(ctx context.Context, proj store.Project, task *store
 	if err != nil {
 		return nil, err
 	}
+	low := reachFrom(spec, from)
+	problems = slices.DeleteFunc(problems, func(p StepProblem) bool {
+		return slices.IndexFunc(spec.Steps, func(s pipeline.Step) bool { return s.ID == p.StepID }) < low
+	})
 	if len(problems) > 0 {
 		errs := make([]pipeline.Error, len(problems))
 		for i, p := range problems {

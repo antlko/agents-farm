@@ -888,21 +888,15 @@ pre.le,
   overflow-wrap: anywhere;
 }
 .retry-step-fields {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 12px;
-  align-items: flex-start;
+  align-items: start;
   min-width: 0;
 }
-.retry-step-fields > .field,
-.retry-step-fields > .model-picker {
-  flex: 1 1 220px;
-  min-width: 0;
-}
+.retry-step-fields > .model-picker,
 .retry-browser {
-  /* level with the selects, which stand under their labels */
-  margin-top: 24px;
-  min-height: 36px;
+  grid-column: 1 / -1;
 }
 .retry-step > .field-error {
   grid-column: 2;
@@ -914,8 +908,8 @@ pre.le,
   .retry-step-name {
     padding-top: 0;
   }
-  .retry-browser {
-    margin-top: 0;
+  .retry-step-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
   .retry-step > .field-error {
     grid-column: 1;

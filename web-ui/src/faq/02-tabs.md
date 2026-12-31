@@ -99,7 +99,7 @@ You see only the buttons that are possible now:
 
 - **Start from**: the step that runs first. You can choose any step from after the last pull request on to the one the task stands at, never a later one, so nothing jumps over an approval. It shows only when there is a choice. The steps after it run again, and the rounds of every step start from zero.
 - **Anything to add? (optional)**: a message for the agents, up to 20000 characters, for example one more criterion. It is added to the task in the prompt of every step, also of the reviewer and the testers, and stays on the page of the task under **Details, Added on retry**.
-- **Steps**: the model, the effort and the **Browser** box of every step that runs again and uses an agent. They count for this task only; the saved pipeline stays as it is. A project function has no such part.
+- **Steps**: where the model runs, the program, the model, the effort and the **Browser** box of every step that runs again and uses an agent. A step on a model machine can go on with Claude or Codex: choose **Cloud or the worker's own model** under **Model runs on**, then the program and the model. They count for this task only; the saved pipeline stays as it is. A project function has no such part.
 - **Time limit**: shown only when the time of the task is used up. Choose a larger one. When none is large enough, only a new task helps.
 - **Keep what was done so far**: ticked at first.
 

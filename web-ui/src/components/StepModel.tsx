@@ -68,15 +68,13 @@ export interface StepModelFieldsProps {
   /** what is wrong with this step: the issues of the model fields are shown at them */
   issues: StepIssue[]
   idPrefix: string
-  /** false: the program (Runs with) is not asked, only model and effort */
-  withProgram?: boolean
 }
 
 /**
- * The program, model and effort of a step that runs an agent: the component's own model as the base, a worker's local
+ * Where the model of a step runs, its program, model and effort: the component's own model as the base, a worker's local
  * model, or a model on a model machine. Shared by the step settings and the Retry window.
  */
-export function StepModelFields({ step, onPatch, projectId, profiles, harnesses, info, issues, idPrefix: prefix, withProgram = true }: StepModelFieldsProps) {
+export function StepModelFields({ step, onPatch, projectId, profiles, harnesses, info, issues, idPrefix: prefix }: StepModelFieldsProps) {
   const agents = useAgents(projectId)
   const workers = useWorkers()
   const machines = useLlmNodes().data ?? []
@@ -91,9 +89,11 @@ export function StepModelFields({ step, onPatch, projectId, profiles, harnesses,
   }
   const viaMachine = step.machine !== ''
   const machine: LlmNode | undefined = machines.find((m) => m.name === step.machine)
+  const notThere = step.model !== '' && !!machine && !machine.models.some((m) => m.model === step.model)
   // the levels the machine reports for the chosen model; a saved level that is not among them stays visible, with an error
   const levels = machine?.models.find((m) => m.model === step.model)?.efforts ?? []
-  const effortOff = step.effort !== '' && !!machine && !levels.includes(step.effort)
+  // nothing is said about the effort of a model the machine does not have: the model is what is wrong
+  const effortOff = step.effort !== '' && !!machine && !notThere && !levels.includes(step.effort)
   const harness = viaMachine ? 'machine' : info.harness(step)
   // a worker's own local model: the levels its model machine reports, else the three that model servers usually take
   const ownModels = (workers.data ?? []).flatMap((w) => w.profiles).filter((p) => p.local && p.name === step.profile)
@@ -115,6 +115,19 @@ export function StepModelFields({ step, onPatch, projectId, profiles, harnesses,
   const localOptions = profileOptions.filter((p) => p !== '' && isLocal(p))
   const showProfile = !viaMachine && (profiles.length > 1 || !known || profileIssue)
 
+  /** the model machine the step runs on; '' = a cloud model or the worker's own */
+  function chooseMachine(name: string) {
+    setGone({ at: name, model: '', effort: '' })
+    if (name === '') {
+      // an agent of the cloud first: a worker's own local model only when there is nothing else
+      set({ machine: '', model: '', effort: '', profile: profiles.find((p) => !isLocal(p)) ?? profiles[0] ?? '' })
+      return
+    }
+    const m = machines.find((x) => x.name === name)
+    // the model that is loaded is the natural start; nothing is chosen for the person when there is none
+    const first = m?.models.find((e) => e.state === 'loaded') ?? m?.models.find((e) => e.state === 'installed') ?? m?.models[0]
+    set({ machine: name, profile: viaMachine && MACHINE_PROGRAMS.includes(step.profile) ? step.profile : 'opencode', model: first?.model ?? '', effort: '', subagents: [] })
+  }
   /** a model belongs to one program: with another one the component's own is used, and a line says so */
   function chooseProfile(profile: string) {
     const other = info.program(profile) !== harness
@@ -132,9 +145,21 @@ export function StepModelFields({ step, onPatch, projectId, profiles, harnesses,
 
   return (
     <>
+        {(machines.length > 0 || viaMachine) && (
+          <Field label="Model runs on" help="step.machine" htmlFor={`${prefix}-machine`} error={errorOf('machine')} warning={viaMachine && !machine && machines.length > 0 ? `There is no model machine called "${step.machine}".` : undefined}>
+            <select id={`${prefix}-machine`} value={step.machine} onChange={(e) => chooseMachine(e.target.value)}>
+              <option value="">Cloud or the worker's own model</option>
+              {viaMachine && !machine && <option value={step.machine}>{step.machine}</option>}
+              {machines.map((m) => (
+                <option key={m.id} value={m.name}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         {viaMachine && (
           <>
-            {withProgram && (
             <Field label="Runs with" help="step.profile" htmlFor={`${prefix}-profile`} error={errorOf('profile')}>
               <select id={`${prefix}-profile`} value={step.profile || 'opencode'} onChange={(e) => set({ profile: e.target.value })}>
                 {MACHINE_PROGRAMS.map((p) => (
@@ -144,11 +169,10 @@ export function StepModelFields({ step, onPatch, projectId, profiles, harnesses,
                 ))}
               </select>
             </Field>
-            )}
-            <Field label="Model" help="step.machine_model" htmlFor={`${prefix}-model`} error={errorOf('model') ?? (step.model === '' ? 'Choose a model.' : undefined)}>
+            <Field label="Model" help="step.machine_model" htmlFor={`${prefix}-model`} error={errorOf('model') ?? (step.model === '' ? 'Choose a model.' : undefined)} warning={notThere ? `${step.machine} does not list ${step.model} now.` : undefined}>
               <select id={`${prefix}-model`} value={step.model} onChange={(e) => chooseMachineModel(e.target.value)}>
                 {step.model === '' && <option value="">Choose a model</option>}
-                {step.model !== '' && machine && !machine.models.some((m) => m.model === step.model) && <option value={step.model}>{step.model} (not on this machine)</option>}
+                {notThere && <option value={step.model}>{step.model} (not on this machine)</option>}
                 {step.model !== '' && !machine && <option value={step.model}>{step.model}</option>}
                 {(machine?.models ?? []).map((m) => (
                   <option key={m.model} value={m.model}>
@@ -182,7 +206,7 @@ export function StepModelFields({ step, onPatch, projectId, profiles, harnesses,
             )}
           </>
         )}
-        {withProgram && showProfile && (
+        {showProfile && (
           <Field
             label="Runs with"
             help="step.profile"

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { renderApp } from '../test-utils'
 import type { TaskDetail } from '../api/types'
 import type { MockResponse } from '../mock/server'
+import { llmNode } from '../mock/llm'
 
 const actions = () => within(document.querySelector('.task-actions') as HTMLElement)
 const dialog = () => within(screen.getByRole('dialog', { name: 'Retry' }))
@@ -108,6 +109,35 @@ describe('The Retry window', () => {
     await user.click(dialog().getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(retryCall(server, 130)).toBeDefined())
     expect(retryCall(server, 130)!.body).toEqual({ from: 'review' }) // nothing changed
+  })
+
+  it('a step on a model machine can go to Claude; a model the machine lost is said, without a word about its effort', async () => {
+    const user = userEvent.setup()
+    const { server } = await failedTask(
+      (t) => { Object.assign(t.pipeline.steps.find((s) => s.id === 'review')!, { machine: 'gaming-pc', profile: 'opencode', model: 'gone-35b', effort: 'medium' }) },
+      { llmNodes: [llmNode(7, 'gaming-pc')] },
+    )
+    await open(user)
+    const review = within(dialog().getByRole('listitem', { name: 'Review' }))
+    expect(await review.findByText('gaming-pc does not list gone-35b now.')).toBeInTheDocument()
+    expect(review.queryByText(/does not list Medium/)).not.toBeInTheDocument()
+    await user.selectOptions(review.getByLabelText('Model runs on'), "Cloud or the worker's own model")
+    expect(review.getByLabelText('Runs with')).toHaveValue('claude')
+    await user.selectOptions(await review.findByLabelText('Model'), 'Opus 5')
+    await user.click(dialog().getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(retryCall(server, 130)).toBeDefined())
+    const body = retryCall(server, 130)!.body as { pipeline: { steps: { id: string }[] } }
+    expect(body.pipeline.steps.find((s) => s.id === 'review')).toMatchObject({ machine: '', profile: 'claude', model: 'claude-opus-5' })
+  })
+
+  it('names a problem of a step that is not in the window', async () => {
+    const user = userEvent.setup()
+    const said = 'The worker gone does not exist.'
+    const refuse = (_m: string, p: string): MockResponse | null => (p.endsWith('/retry') ? { status: 400, body: { error: 'invalid', message: said, fields: { pipeline: said, 'steps.code.worker': said } } } : null)
+    await failedTask(undefined, { fail: refuse })
+    await open(user)
+    await user.click(dialog().getByRole('button', { name: 'Retry' }))
+    expect(await dialog().findByText('Code: The worker gone does not exist.')).toBeInTheDocument()
   })
 
   it('a step that has browser: false starts unticked; the effort of a step can be changed', async () => {
