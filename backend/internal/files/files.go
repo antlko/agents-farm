@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -28,6 +29,12 @@ func New(root string) (*Store, error) {
 // LogPath is the relative path of a step attempt's log.
 func LogPath(taskID, stepID int64, attempt int) string {
 	return fmt.Sprintf("tasks/%d/%d-%d.log", taskID, stepID, attempt)
+}
+
+// LogTimesPath is the relative path of the small file next to a log that says when its
+// bytes were written: one line "<byte offset> <unix seconds>" per second at most.
+func LogTimesPath(taskID, stepID int64, attempt int) string {
+	return fmt.Sprintf("tasks/%d/%d-%d.times", taskID, stepID, attempt)
 }
 
 // DiffPath is the relative path of a step attempt's patch.
@@ -286,6 +293,64 @@ func (s *Store) Tail(rel string, n int) string {
 		lines = lines[len(lines)-n:]
 	}
 	return string(bytes.Join(lines, []byte("\n")))
+}
+
+// AppendLogTime records that the log bytes from offset on were written at the given
+// second. Nothing is written when the last entry has the same second.
+func (s *Store) AppendLogTime(rel string, offset, unix int64) error {
+	// only the end of the file is needed: the last line
+	tail, _, _ := s.ReadFrom(rel, max(s.Size(rel)-64, 0), 64)
+	if last := strings.TrimRight(string(tail), "\n"); last != "" {
+		if i := strings.LastIndexByte(last, '\n'); i >= 0 {
+			last = last[i+1:]
+		}
+		if _, at, ok := parseLogTime(last); ok && at == unix {
+			return nil
+		}
+	}
+	return s.Append(rel, []byte(fmt.Sprintf("%d %d\n", offset, unix)))
+}
+
+func parseLogTime(line string) (offset, unix int64, ok bool) {
+	a, b, found := strings.Cut(strings.TrimSpace(line), " ")
+	if !found {
+		return 0, 0, false
+	}
+	var err1, err2 error
+	offset, err1 = strconv.ParseInt(a, 10, 64)
+	unix, err2 = strconv.ParseInt(b, 10, 64)
+	return offset, unix, err1 == nil && err2 == nil && offset >= 0
+}
+
+// ReadLogTimes returns the entries of a times file that tell about the log from byte
+// offset on: the last one at or before offset, then every later one. A missing file, or
+// a line that cannot be read, gives no entry.
+func (s *Store) ReadLogTimes(rel string, offset int64) ([][2]int64, error) {
+	b, err := s.Read(rel)
+	if err != nil {
+		return nil, err
+	}
+	out := [][2]int64{}
+	var before *[2]int64
+	for _, line := range strings.Split(string(b), "\n") {
+		off, at, ok := parseLogTime(line)
+		if !ok {
+			continue
+		}
+		if off <= offset {
+			before = &[2]int64{off, at}
+			continue
+		}
+		if before != nil {
+			out = append(out, *before)
+			before = nil
+		}
+		out = append(out, [2]int64{off, at})
+	}
+	if before != nil {
+		out = append(out, *before)
+	}
+	return out, nil
 }
 
 // Remove deletes a file; a missing file is not an error.

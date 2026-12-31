@@ -5,6 +5,7 @@ import { modelLabel } from '../api/models'
 import { Card, CardHeader, CopyCommand } from '../ui'
 import { dateTime, duration, hours, plainMarkdown } from '../lib/format'
 import { POLICY_LABEL, runWord } from '../lib/labels'
+import { FoldedText } from './FoldedText'
 
 /** What a switch of the model says: what was unloaded and what was loaded, or what is going on. */
 function machineRunText(r: MachineRun): string {
@@ -30,9 +31,24 @@ export function TaskDetails({ task }: { task: TaskDetail }) {
         <CardHeader title="Task" />
         <dl className="kv">
           <dt>What to change</dt>
-          <dd className="prewrap">{task.description || 'No description'}</dd>
+          <dd>{task.description ? <FoldedText text={task.description} /> : 'No description'}</dd>
           <dt>Done when</dt>
-          <dd>{task.done_when || <span className="muted">Not set</span>}</dd>
+          <dd>{task.done_when ? <FoldedText text={task.done_when} /> : <span className="muted">Not set</span>}</dd>
+          {task.retry_messages.length > 0 && (
+            <>
+              <dt>Added on retry</dt>
+              <dd>
+                <ul className="retry-messages">
+                  {task.retry_messages.map((m, i) => (
+                    <li key={i}>
+                      <span className="sub">{dateTime(m.at)}</span>
+                      <FoldedText text={m.text} lines={6} />
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </>
+          )}
           <dt>Repository</dt>
           <dd>
             <code>{task.repository.url}</code> from <code>{task.repository.base_branch}</code>

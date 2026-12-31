@@ -134,6 +134,12 @@ type TaskRow struct {
 	PRURL       *string    `json:"pr_url"`
 	Branch      *string    `json:"branch"`
 	UpdatedAt   time.Time  `json:"updated_at"`
+	// StartedAt is when the first step began (nil = it never ran), FinishedAt when the
+	// task ended (nil = it has not). RunTimeS is the time agents and scripts worked on it,
+	// waiting not counted (what the time limit counts).
+	StartedAt  *time.Time `json:"started_at"`
+	FinishedAt *time.Time `json:"finished_at"`
+	RunTimeS   int        `json:"run_time_s"`
 }
 
 // StatusCounts follow the project filter only.
@@ -304,7 +310,6 @@ type TaskDetail struct {
 	Pipeline     pipeline.Spec   `json:"pipeline"`
 	OnNodeLost   string          `json:"on_node_lost"`
 	TimeLimitS   int             `json:"time_limit_s"`
-	RunTimeS     int             `json:"run_time_s"`
 	WorkerPin    *WorkerRef      `json:"worker_pin"`
 	QueueReason  *string         `json:"queue_reason"`
 	FailureMsg   *string         `json:"failure_message"`
@@ -328,6 +333,13 @@ type TaskDetail struct {
 	// Round 3. EarlierReports is the newest report of every agent step except the
 	// one in Report, in step order.
 	EarlierReports []Report `json:"earlier_reports"`
+	// RetryFrom are the steps a retry may start from (RetryRequest.From), in step
+	// order; empty when the task cannot be retried. CommitAuthorID is the profile the
+	// commits are made as (nil = the farm's own). RetryMessages are the messages the
+	// user added when restarting the task, oldest first.
+	RetryFrom      []string       `json:"retry_from"`
+	CommitAuthorID *int64         `json:"commit_author_id"`
+	RetryMessages  []RetryMessage `json:"retry_messages"`
 }
 
 // CreateTaskRequest is POST /api/tasks.
@@ -402,18 +414,37 @@ type AnswerRequest struct {
 	Answers []string `json:"answers,omitempty"`
 }
 
-// WorkerLostRequest is POST /api/tasks/{id}/worker-lost. Browser is optional: see
-// RetryRequest (only with action retry).
+// WorkerLostRequest is POST /api/tasks/{id}/worker-lost.
 type WorkerLostRequest struct {
-	Action  string `json:"action"`
-	Browser *bool  `json:"browser,omitempty"`
+	Action string `json:"action"`
 }
 
-// RetryRequest is the optional body of POST /api/tasks/{id}/retry (an empty body is
-// fine). Browser, when given, sets whether the step that is queued again gets the
-// browser: in the task's own pipeline copy only.
+// MaxRetryTextLen is the most characters of the message of a retry.
+const MaxRetryTextLen = 20000
+
+// RetryRequest is the optional body of POST /api/tasks/{id}/retry (an empty body is a
+// plain retry of the step the task stands at). From is the step key to start from ("" =
+// the step the task stands at; never after it). Text is a message for the agents. Pipeline,
+// when given, is the task's own copy with changed step settings (the same steps in the
+// same order). TimeLimitS, when above 0, is a new time limit for the task.
 type RetryRequest struct {
-	Browser *bool `json:"browser,omitempty"`
+	From       string         `json:"from"`
+	Text       string         `json:"text"`
+	Pipeline   *pipeline.Spec `json:"pipeline"`
+	TimeLimitS int            `json:"time_limit_s"`
+}
+
+// RetryMessage is a message the user added when a task was started again.
+type RetryMessage struct {
+	At   time.Time `json:"at"`
+	Text string    `json:"text"`
+}
+
+// LogTimes is GET /api/tasks/{id}/steps/{step_id}/log-times: pairs of [byte offset in
+// the stored log, unix seconds], ascending. From that byte on the log was written at about
+// that time. Empty for a log without times.
+type LogTimes struct {
+	Times [][2]int64 `json:"times"`
 }
 
 // DiffFile is one changed file. Patch is truncated to MaxDiffBytesPerFile.

@@ -796,6 +796,37 @@ pre.le,
 .le-other > summary {
   cursor: pointer;
 }
+.le-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  /* not baseline: an entry that is skipped while off screen (content-visibility) has none */
+  align-items: start;
+}
+.le-time {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  padding-top: 3px;
+  white-space: nowrap;
+}
+.le-day {
+  font-size: var(--fs-small);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-divider);
+  padding: 4px 0 2px;
+}
+@media (max-width: 640px) {
+  .le-row {
+    column-gap: 6px;
+  }
+  .le-time {
+    font-size: 11px;
+  }
+}
 .show-earlier {
   align-self: center;
   background: none;
@@ -804,4 +835,89 @@ pre.le,
   padding: 4px 12px;
   cursor: pointer;
   font: inherit;
+}
+
+/* a long text cut to a few lines, with a button to open it */
+.folded {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--fold-lines, 8);
+  line-clamp: var(--fold-lines, 8);
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.folded.is-open {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
+}
+.fold-toggle {
+  margin-left: -10px;
+}
+.retry-messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* the Retry window */
+.retry-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.retry-step {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: start;
+  padding: 8px 10px;
+  border: 1px solid var(--border-divider);
+  border-radius: var(--radius-control);
+}
+.retry-step-name {
+  padding-top: 6px;
+  overflow-wrap: anywhere;
+}
+.retry-step-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.retry-step-fields > .field,
+.retry-step-fields > .model-picker {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.retry-browser {
+  /* level with the selects, which stand under their labels */
+  margin-top: 24px;
+  min-height: 36px;
+}
+.retry-step > .field-error {
+  grid-column: 2;
+}
+@media (max-width: 640px) {
+  .retry-step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .retry-step-name {
+    padding-top: 0;
+  }
+  .retry-browser {
+    margin-top: 0;
+  }
+  .retry-step > .field-error {
+    grid-column: 1;
+  }
 }

@@ -15,7 +15,7 @@ vi.setConfig({ testTimeout: 30_000 })
 describe('Questions of a step', () => {
   it('shows the value that counts and stores a different one on the step only', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     const questions = await screen.findByLabelText('Questions')
     expect(questions).toHaveDisplayValue('Never asks')
     await user.selectOptions(questions, 'May ask once')
@@ -28,7 +28,7 @@ describe('Questions of a step', () => {
   })
 
   it('has no such control on a reviewer or an approval', async () => {
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     await screen.findByLabelText('Questions')
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: /^Review/ }))

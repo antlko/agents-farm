@@ -85,7 +85,10 @@ type Input struct {
 	Title        string
 	Description  string
 	DoneWhen     string
-	StepPrompt   string // extra instructions from the pipeline step
+	// Restarts are the messages the user added when the task was started again, oldest
+	// first; they stand under "Done when" in every step type.
+	Restarts   []string
+	StepPrompt string // extra instructions from the pipeline step
 
 	Memory            []store.MemoryHit
 	MemoryPlaceholder bool           // preview: one line says where the notes go
@@ -104,6 +107,12 @@ type Input struct {
 	Checks       []string
 	Diff         string
 	ChangedFiles []string // a check gets the names of the changed files only
+
+	// WorkFiles and WorkReports are "Work already done in this task": the files the
+	// changes made so far touch, and the newest reports of agent steps after this one.
+	// Set for a plan or agent step of a task that was started again; both empty = no part.
+	WorkFiles   []string
+	WorkReports []StepReport
 
 	HasScript         bool   // check with a prompt: its script ran first
 	NeedsBrowser      bool   // the step needs a browser: the browser image is in use
@@ -356,6 +365,15 @@ func (b *builder) start() {
 	if s := strings.TrimSpace(in.DoneWhen); s != "" {
 		t.WriteString("\n## Done when\n\n" + s + "\n")
 	}
+	var later []string
+	for _, r := range in.Restarts {
+		if r = strings.TrimSpace(r); r != "" {
+			later = append(later, r)
+		}
+	}
+	if len(later) > 0 {
+		t.WriteString("\n## Added by the user later\n\n" + strings.Join(later, "\n\n") + "\n")
+	}
 	b.add(dto.PromptSourceTask, "The task", t.String()+"\n", "")
 }
 
@@ -492,11 +510,13 @@ func (b *builder) data() {
 	case pipeline.TypeAgent:
 		b.plan()
 		b.reports()
+		b.work()
 		b.feedback()
 		b.checks()
 		b.changes()
 	case pipeline.TypePlan:
 		b.reports()
+		b.work()
 		b.feedback()
 		b.plan()
 		b.checks()
@@ -542,6 +562,13 @@ func (b *builder) reports() {
 		b.task("The author's report", list[0].Text+"\n\n")
 		return
 	}
+	b.shared(texts.KeyReportsNote, "# Reports of earlier steps\n\n", "\n\n")
+	b.task("Reports of earlier steps", reportsText(list))
+}
+
+// reportsText writes reports under their step names; whole reports are left out,
+// oldest first, when together they pass MaxReportsBytes.
+func reportsText(list []StepReport) string {
 	first, size := len(list), 0
 	for first > 0 {
 		size += min(len(list[first-1].Text), MaxReportBytes) // without the mark of a cut one
@@ -550,12 +577,49 @@ func (b *builder) reports() {
 		}
 		first--
 	}
-	b.shared(texts.KeyReportsNote, "# Reports of earlier steps\n\n", "\n\n")
 	var t strings.Builder
 	for _, r := range list[first:] {
 		t.WriteString("## " + oneLine(r.Name, MaxLineChars) + "\n\n" + r.Text + "\n\n")
 	}
-	b.task("Reports of earlier steps", t.String())
+	return t.String()
+}
+
+// work is what a task that was started again already holds: the workspace has the
+// changes made so far, and the steps that come later wrote reports the agent has not
+// seen. Plan and agent steps only; nothing when there is neither a change nor a report.
+func (b *builder) work() {
+	in := b.in
+	if in.StepType != pipeline.TypePlan && in.StepType != pipeline.TypeAgent {
+		return
+	}
+	var list []StepReport
+	if b.comp.Receive(agents.ReceiveReports) {
+		for _, r := range in.WorkReports {
+			if s := capText(r.Text, MaxReportBytes); s != "" {
+				list = append(list, StepReport{r.Name, s})
+			}
+		}
+	}
+	if len(in.WorkFiles) == 0 && len(list) == 0 {
+		return
+	}
+	b.shared(texts.KeyWorkDone, "# Work already done in this task\n\n", "\n\n")
+	var t strings.Builder
+	if len(in.WorkFiles) > 0 {
+		t.WriteString("Files changed so far:\n")
+		for i, f := range in.WorkFiles {
+			if i >= MaxChangedFiles {
+				fmt.Fprintf(&t, "- and %d more\n", len(in.WorkFiles)-i)
+				break
+			}
+			t.WriteString("- " + oneLine(f, 200) + "\n")
+		}
+		t.WriteString("\n")
+	}
+	if len(list) > 0 {
+		t.WriteString("Reports of steps that ran before:\n\n" + reportsText(list))
+	}
+	b.task("Work already done", t.String())
 }
 
 func (b *builder) feedback() {

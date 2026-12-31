@@ -1,4 +1,3 @@
 {
-  "action": "retry",
-  "browser": false
+  "action": "retry"
 }

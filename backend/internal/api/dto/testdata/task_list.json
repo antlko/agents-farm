@@ -29,7 +29,10 @@
       },
       "pr_url": "https://github.com/acme/payments/pull/84",
       "branch": "farm/task-127-card-limits",
-      "updated_at": "2026-12-22T14:32:00Z"
+      "updated_at": "2026-12-22T14:32:00Z",
+      "started_at": "2026-12-22T14:32:00Z",
+      "finished_at": "2026-12-22T14:32:00Z",
+      "run_time_s": 840
     }
   ],
   "total": 31,

@@ -59,8 +59,8 @@ The first step that runs fixes the commit of the branch the task starts from. Al
 | Running | A worker works on a step |
 | Needs you | The task waits for you: [three causes](#needs-you). It holds no worker while it waits for an approval or an answer |
 | Done | All steps have passed |
-| Failed | A step could not finish, a check failed too often, or the time limit is over. The page says what happened and what you can do |
-| Canceled | You stopped it. This cannot be undone |
+| Failed | A step could not finish, a check failed too often, or the time limit is over. The page says what happened and what you can do. [Retry](#retry) is offered for every cause |
+| Canceled | You stopped it. The work so far is kept, and you can [retry](#retry) it later |
 
 ## When a task needs you {#needs-you}
 
@@ -72,6 +72,6 @@ A task says **Needs you** for three reasons only:
 
 Nothing else stops a task for you. An agent that is not allowed to ask looks up what is unclear in the code, the docs, the history and the web, chooses the most reasonable option and writes what it assumed in the plan or the report. Only when the work is truly impossible does it stop: then the task fails as blocked and says why.
 
-**The time limit** counts only the time steps run, not the time the task waits (and nothing for a run that ended on a usage limit). A project starts with 8 hours; you can choose 1, 2, 4, 8, 24 or 72 hours, for the project and for each task. When it is used up, the task fails and cannot be retried. A task keeps the limit it was created with: changing the project does not change tasks that are queued or running.
+**The time limit** counts only the time steps run, not the time the task waits (and nothing for a run that ended on a usage limit). A project starts with 8 hours; you can choose 1, 2, 4, 8, 24 or 72 hours, for the project and for each task. When it is used up, the task fails. You can [retry](#retry) it with a larger limit. A task keeps the limit it was created with: changing the project does not change tasks that are queued or running.
 
 **What a finished task leaves:** an open pull request, a pushed branch (on other git servers than GitHub and GitLab), a patch to download when the pipeline has no pull request, or a report when no file was changed.

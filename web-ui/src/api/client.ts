@@ -1,5 +1,5 @@
 // Same-origin JSON client. Cookie auth, relative URLs, errors in the server's {error,message,fields} shape.
-import type { ErrorBody } from './types'
+import type { ErrorBody, LogTimes } from './types'
 
 export class ApiError extends Error {
   readonly status: number
@@ -150,6 +150,17 @@ export async function fetchLog(taskId: number, stepId: number, attempt: number, 
     size: Number.isFinite(size) && res.headers.get('X-Log-Size') !== null ? size : offset + bytes.length,
     complete: res.headers.get('X-Log-Complete') === 'true',
   }
+}
+
+/**
+ * When the bytes of a log were written: pairs [byte offset, unix seconds]. The first pair is the last one at or before
+ * `offset`, then all after it. [] for a log without times.
+ */
+export async function fetchLogTimes(taskId: number, stepId: number, attempt: number, offset: number): Promise<[number, number][]> {
+  const res = await doFetch(`/api/tasks/${taskId}/steps/${stepId}/log-times?attempt=${attempt}&offset=${offset}`, { headers: { Accept: 'application/json' } })
+  if (!res.ok) throw await toError(res)
+  const body = (await res.json()) as Partial<LogTimes>
+  return Array.isArray(body.times) ? body.times : []
 }
 
 export function errorText(e: unknown): string {

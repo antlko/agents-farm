@@ -175,7 +175,9 @@ func (f *Flow) CheckHeld(ctx context.Context, q store.Q, workerID, stepID int64,
 
 // SetRunPatch records an uploaded patch for the attempt. The attempt is checked
 // again under the run lock: the body may have taken long, and the step may have
-// ended, been taken over or been given to another attempt in the meantime.
+// ended, been taken over or been given to another attempt in the meantime. The
+// changes of an attempt that was canceled a moment ago are taken into the task at
+// once (nobody sends a result for it); see PatchTarget.
 func (f *Flow) SetRunPatch(ctx context.Context, workerID, stepID int64, attempt int, rel, sum string) error {
 	return f.Run(ctx, func(t *Tx) error {
 		task, step, run, err := t.held(ctx, workerID, stepID, attempt)
@@ -183,7 +185,34 @@ func (f *Flow) SetRunPatch(ctx context.Context, workerID, stepID int64, attempt 
 			return err
 		}
 		if !current(step, run, attempt) {
-			return ErrStale()
+			if !f.keepsCanceled(task, step, run, attempt, t.now) {
+				return ErrStale()
+			}
+			if t.F.Files.Size(rel) == 0 {
+				return ErrStale() // nothing to keep
+			}
+			if err := t.Q.SetRunPatch(ctx, run.ID, rel, sum); err != nil {
+				return err
+			}
+			run.PatchPath, run.PatchSHA256 = &rel, &sum
+			body, err := t.F.Files.ReadVerified(rel, sum)
+			if err != nil {
+				if msg := PatchProblem(err); msg != "" {
+					return invalid("patch", "%s Upload it again.", msg)
+				}
+				return err
+			}
+			var add, del int
+			for _, file := range ParseDiff(body) {
+				add, del = add+file.Additions, del+file.Deletions
+			}
+			if ok, err := t.adoptKept(ctx, &task, &run, add, del); err != nil || !ok {
+				return err
+			}
+			if err := t.saveTask(&task); err != nil {
+				return err
+			}
+			return t.event(ctx, task, step.Key, keptText(add, del))
 		}
 		if !KeepsChanges(task, step, run) {
 			return invalid("", "This step may not change files, so it has no patch.")
@@ -298,6 +327,8 @@ func (f *Flow) Result(ctx context.Context, workerID, stepID int64, attempt int, 
 		case protocol.OutcomeRejected:
 			next = t.onRejected(ctx, &task, steps, idx, spec, sp, &run, req)
 		case protocol.OutcomeError:
+			// the changes made before the error are the task's: a retry goes on from them
+			t.keepWork(ctx, &task, &run, req)
 			next = t.onError(ctx, &task, steps, idx, sp, req)
 		case protocol.OutcomeQuestion:
 			next = t.onQuestion(ctx, &task, &steps[idx], spec, &run, req)

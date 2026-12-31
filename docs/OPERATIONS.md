@@ -177,6 +177,11 @@ What changes for you:
 - **Order:** the server only. The migration adds a table and four columns and is quick; no protocol change, so workers need no update. It is forward-only: back up the database first.
 - Existing tasks keep the farm's own author and a written text. From now on the pull request text holds the task and the Summary of the report, not Decisions, checks or a link to the farm.
 
+### Upgrading to the retry release (migration 0017, protocol revision 12)
+- **Order:** the server first (the migration only widens a check on the notes and is quick; forward-only, so back up the database first), then the workers. A worker below revision 12 keeps working, but the changes of a step you cancel on it, or that ended in an error there (timeout, out of memory, harness failure, `farm-node stop`), are not kept: a retry then starts that step again from the changes the task had before. A newer worker with an older server ends a canceled step silently as before.
+- A canceled task can be retried now, from a step of your choice and with a message; a failed one may be retried from an earlier step too, also after the round limit or the time limit (give a larger limit when it is used up). Steps already passed stay; the changes, reports and notes are kept. When you cancel a step, **Retry** waits up to a minute for the worker to send its changes.
+- A log gets a small `.times` file next to it (one line per second at most) so the dashboard can show the time of its lines; older logs show none.
+
 ### Upgrading to the alerts release (migration 0013)
 - The server creates the table `read_alerts` (alerts marked as read). Nothing else to do; workers need no update. Going back means restoring the backup, as with every migration.
 - A local model that does not answer or is not loaded is no longer an alert; the dashboard shows it as Offline.
@@ -195,7 +200,7 @@ It asks for the new password twice and ends all sessions. It needs a terminal; f
 
 ## Moving or removing a worker
 
-- Remove it from the dashboard (Worker page) and run `farm-node uninstall` on the machine. A task that was running there, or waiting for it to come back, now asks what to do (retry on another worker); a removed worker is never waited for.
+- Remove it from the dashboard (Worker page) and run `farm-node uninstall` on the machine. A task that was running there, or waiting for it to come back, now asks what to do (retry on another worker, from the step it was at or an earlier one); a removed worker is never waited for.
 - Wrong server address: `farm-node set-server URL`.
 - Worker was removed in the dashboard but still runs: `farm-node doctor` says the key was rejected; reconnect with `farm-node setup --server URL --token reg_...`.
 

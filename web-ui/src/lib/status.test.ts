@@ -3,7 +3,7 @@ import { actionLabel, orderedActions, profileCell, programOf, harnessLabel, rowA
 
 const row = (over: Partial<TaskRow>): TaskRow => ({
   id: 7, title: 't', subtitle: '', project: { id: 1, name: 'p', color: '#000' }, status: 'running', human_reason: null, failure_code: null,
-  stage_label: '', segments: [], additions: 0, deletions: 0, worker: null, pr_url: null, branch: null, updated_at: '', ...over,
+  stage_label: '', segments: [], additions: 0, deletions: 0, worker: null, pr_url: null, branch: null, updated_at: '', started_at: null, finished_at: null, run_time_s: 0, ...over,
 })
 
 describe('status words', () => {

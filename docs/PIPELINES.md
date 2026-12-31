@@ -64,7 +64,7 @@ The built-in pipelines use the profile `claude`: a worker must offer it (`farm-n
 
 - `on_node_lost`: the task's value wins, then the pipeline's, then the project's.
 - The time limit of a project is 8 hours when you do not choose another, and at most 72 hours (project and task). Migration `0011` moved projects that still had 2 hours to 8 hours and lowered a higher value to 72 hours; tasks keep their own limit.
-- The time a step spent on a worker that was lost is not charged to the time limit of the task. **Retry** is refused once the limit is used up.
+- The time a step spent on a worker that was lost is not charged to the time limit of the task. **Retry** of a task that used up its limit asks for a larger one (up to 72 hours). A retry can also change the settings of the steps (model, browser, and so on) for that task only: the saved pipeline stays as it is.
 - The pull request text is written by the farm from the task and the report (Summary only), with secrets, addresses and emails taken out. You can edit it, and choose the commit author, until the pull request step starts. A pipeline without an approval before it gives no chance to edit. See the FAQ section "The text of a pull request".
 - A pull request that is being opened holds no slot, and removing a worker does not break it.
 - Secret names such as `PATH`, `HOME`, `DOCKER_*`, `GIT_*`, `FARM_*` and `*_PROXY` are reserved; a step that names one fails at start.

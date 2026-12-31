@@ -200,6 +200,12 @@ export interface TaskRow {
   pr_url: string | null
   branch: string | null
   updated_at: Timestamp
+  /** when the first step began; null = not started */
+  started_at: Timestamp | null
+  /** when the task ended; null while it is open */
+  finished_at: Timestamp | null
+  /** seconds the agents worked in all, not counting the waiting */
+  run_time_s: number
 }
 export interface StatusCounts {
   all: number
@@ -318,7 +324,6 @@ export interface TaskDetail extends TaskRow {
   pipeline: Spec
   on_node_lost: NodeLostPolicy
   time_limit_s: number
-  run_time_s: number
   worker_pin: WorkerRef | null
   queue_reason: string | null
   failure_message: string | null
@@ -346,6 +351,15 @@ export interface TaskDetail extends TaskRow {
   proposals: Proposal[]
   /** the newest report of every agent step except the one in `report`, in step order */
   earlier_reports: Report[]
+  /** the step keys a retry may start from, in step order; [] = no retry */
+  retry_from: string[]
+  commit_author_id: number | null
+  /** the messages added on retry, oldest first */
+  retry_messages: RetryMessage[]
+}
+export interface RetryMessage {
+  at: Timestamp
+  text: string
 }
 export interface Question {
   title: string
@@ -441,12 +455,21 @@ export interface TextRequest {
 }
 export interface WorkerLostRequest {
   action: 'wait' | 'retry'
-  /** only with retry: whether the step that runs again gets the browser (this task's copy of the pipeline only) */
-  browser?: boolean
 }
-/** The optional body of POST /api/tasks/{id}/retry; an empty body is the plain retry. */
+/** The optional body of POST /api/tasks/{id}/retry; an empty body is the plain retry of the step the task stands at. */
 export interface RetryRequest {
-  browser?: boolean
+  /** step key; absent = the step the task stands at */
+  from?: string
+  /** a message for the agents, at most 20000 characters */
+  text?: string
+  /** the task's own copy with changed step settings (same steps, same order) */
+  pipeline?: Spec | null
+  /** absent = unchanged; more than the time used */
+  time_limit_s?: number
+}
+/** GET /api/tasks/{id}/steps/{step}/log-times: [byte offset, unix seconds], ascending */
+export interface LogTimes {
+  times: [number, number][]
 }
 export interface DiffFile {
   path: string

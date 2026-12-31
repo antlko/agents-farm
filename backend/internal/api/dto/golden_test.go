@@ -84,6 +84,7 @@ func row() dto.TaskRow {
 		Segments:  []string{"passed", "running", "waiting", "failed", "pending", "skipped"},
 		Additions: 214, Deletions: 38, Worker: &dto.WorkerRef{ID: 3, Name: "pve-vm"},
 		PRURL: ptr("https://github.com/acme/payments/pull/84"), Branch: ptr("farm/task-127-card-limits"), UpdatedAt: t0,
+		StartedAt: &t0, FinishedAt: &t0, RunTimeS: 840,
 	}
 }
 
@@ -114,7 +115,7 @@ func TestGoldenOverviewAndTasks(t *testing.T) {
 	golden(t, "task_detail", dto.TaskDetail{
 		TaskRow: row(), Description: "Add limits", DoneWhen: "Tests pass",
 		Repository: dto.RepositoryRef{ID: 5, Name: "payments", URL: "https://github.com/acme/payments", Provider: "github", BaseBranch: "main"},
-		BaseSHA:    ptr("0123abc"), PipelineName: "Default", Pipeline: spec(), OnNodeLost: "ask", TimeLimitS: 7200, RunTimeS: 840,
+		BaseSHA:    ptr("0123abc"), PipelineName: "Default", Pipeline: spec(), OnNodeLost: "ask", TimeLimitS: 7200,
 		WorkerPin: &dto.WorkerRef{ID: 3, Name: "pve-vm"}, QueueReason: ptr("Starts when windows is free"), FailureMsg: ptr("Tests failed 4 times, agent stopped"),
 		Question:  ptr("How long?"),
 		Questions: []dto.Question{{Title: "How long?", Details: "I checked the config.", Options: []string{"1 hour", "2 hours"}, Recommended: ptr(1)}},
@@ -131,6 +132,7 @@ func TestGoldenOverviewAndTasks(t *testing.T) {
 		Actions: []string{"approve", "send_back", "cancel"},
 		Action:  "", SuggestFacts: true, Proposals: []dto.Proposal{proposalFull()},
 		EarlierReports: []dto.Report{{Title: "What we have", Body: "## Summary\nRead.", Details: "", Source: "file", StepKey: "research", Attempt: 1, At: t0}},
+		RetryFrom:      []string{"plan", "code"}, CommitAuthorID: ptr(int64(3)), RetryMessages: []dto.RetryMessage{{At: t0, Text: "Also cover empty cards"}},
 	})
 	golden(t, "create_task_request", dto.CreateTaskRequest{ProjectID: 1, RepositoryID: 5, BaseBranch: "main", Description: "Add limits", DoneWhen: "",
 		PipelineName: "Default", Pipeline: spec(), WorkerID: ptr(int64(3)), OnNodeLost: "ask", TimeLimitS: 7200, SuggestFacts: ptr(false), CommitAuthorID: ptr(int64(2))})
@@ -149,8 +151,11 @@ func TestGoldenOverviewAndTasks(t *testing.T) {
 	golden(t, "question_minimal", dto.Question{Title: "How long?", Details: "", Options: []string{}, Recommended: nil})
 	golden(t, "report", dto.Report{Title: "Added card limits", Body: "## Summary\nDone.", Details: "", Source: "file", StepKey: "code", Attempt: 2, At: t0})
 	golden(t, "artifact", dto.Artifact{ID: 7, Name: "after.png", ContentType: "image/png", Size: 2048, StepKey: "code", Attempt: 1})
-	golden(t, "worker_lost_request", dto.WorkerLostRequest{Action: "retry", Browser: ptr(false)})
-	golden(t, "retry_request", dto.RetryRequest{Browser: ptr(false)})
+	golden(t, "worker_lost_request", dto.WorkerLostRequest{Action: "retry"})
+	golden(t, "retry_request", dto.RetryRequest{From: "plan", Text: "Also cover empty cards", Pipeline: ptr(spec()), TimeLimitS: 14400})
+	golden(t, "retry_request_plain", dto.RetryRequest{})
+	golden(t, "log_times", dto.LogTimes{Times: [][2]int64{{0, 1767139200}, {5120, 1767139203}}})
+	golden(t, "log_times_empty", dto.LogTimes{Times: [][2]int64{}})
 	golden(t, "task_diff", dto.TaskDiff{BaseSHA: "0123abc", PatchSHA256: "ab12", Files: []dto.DiffFile{
 		{Path: "a_test.go", OldPath: ptr("old_test.go"), Status: "renamed", Additions: 3, Deletions: 1, IsTest: true, Binary: false, Patch: "@@ -1 +1 @@\n", Truncated: true}}})
 }

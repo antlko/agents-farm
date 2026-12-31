@@ -238,9 +238,9 @@ describe('agents', () => {
 
 describe('shared texts', () => {
   const texts = (s: MockServer) => call<SharedText[]>(s, 'GET', '/api/texts').body
-  it('26 texts in groups; one changed, one outdated with an alert', () => {
+  it('27 texts in groups; one changed, one outdated with an alert', () => {
     const s = demo()
-    expect(TEXTS).toHaveLength(26)
+    expect(TEXTS).toHaveLength(27)
     expect(texts(s).filter((t) => t.changed).map((t) => [t.key, t.missing.length])).toEqual([['finish', 0], ['facts-format', 1]])
     const alert = call<Overview>(s, 'GET', '/api/overview').body.alerts.find((a) => a.code === 'text_outdated')!
     expect(alert).toMatchObject({ severity: 'warning', worker_id: null, fix: 'Open Agents, Shared texts' })
@@ -269,7 +269,7 @@ describe('farm files', () => {
     expect([...r.bytes!.slice(0, 4)]).toEqual([0x50, 0x4b, 3, 4])
     const paths = s.farmFiles.write().map((f) => f.path)
     expect(paths).toEqual(expect.arrayContaining(['README.md', 'pipelines/README.md', 'pipelines/default-2.yaml', 'agents/coder-2.md', 'texts/finish.md']))
-    expect(paths).toHaveLength(2 + s.pipelines.length + s.agents.resolve(null).length + 26)
+    expect(paths).toHaveLength(2 + s.pipelines.length + s.agents.resolve(null).length + 27)
     // the check sum of a ZIP entry, as every program computes it ("123456789" is the usual example)
     expect(new DataView(zip([{ path: 'a', body: '123456789' }]).buffer).getUint32(14, true)).toBe(0xcbf43926)
   })

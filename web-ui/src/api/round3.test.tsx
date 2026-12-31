@@ -52,7 +52,7 @@ describe('shared texts', () => {
   it('saves, refuses a text without a needed word, and resets', async () => {
     const { wrapper } = setup({ seed: 'full' })
     const { result } = renderHook(() => ({ list: useTexts(), m: useTextMutations() }), { wrapper })
-    await waitFor(() => expect(result.current.list.data).toHaveLength(26))
+    await waitFor(() => expect(result.current.list.data).toHaveLength(27))
     await result.current.m.put.mutateAsync({ key: 'start', body: 'Read AGENTS.md.' })
     await waitFor(() => expect(result.current.list.data![0]).toMatchObject({ key: 'start', changed: true, body: 'Read AGENTS.md.' }))
     const e = await result.current.m.put.mutateAsync({ key: 'finish', body: 'Done.' }).catch((x: ApiError) => x)

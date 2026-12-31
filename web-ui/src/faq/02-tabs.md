@@ -7,7 +7,7 @@ The start page answers three questions: what waits for you, what runs now, and w
 - **The tiles** count tasks that need you, failed, run, or wait. A click on one filters the list of tasks below. The fifth tile counts the [alerts](#alerts) and opens their page.
 - **Workers** shows each machine, its free slots, and whether it is signed in to Claude and Codex. A Local column (when a worker has local models) says Online, "2 of 3 online", Offline or Key needed; a click opens the list with Add model ([Local model](#local-model)).
 - **Model machines** (shown when there is one) lists each machine, whether it is free or in use by a task, and how many tasks wait for it. A click opens its page ([Model machine](#model-machine)).
-- **Tasks** lists the tasks of all projects, with search and filters, 10 on a page (20 on the page of a project). **Previous** and **Next** turn the pages. The keys J and K move through the list, Enter opens a task.
+- **Tasks** lists the tasks of all projects, with search and filters, 10 on a page (20 on the page of a project). The column **Started** says when the first step began and, under it, how long the agents worked in all. Waiting for a worker or for you is not counted. The time goes on counting while the task runs. The filter **Canceled** finds a task you stopped, for example to [retry](#retry) it. **Previous** and **Next** turn the pages. The keys J and K move through the list, Enter opens a task.
 - **Connect worker** shows the command that adds a machine. It works once, for one hour.
 
 The page updates by itself.
@@ -62,7 +62,9 @@ Alerts are grouped by worker. A red one is an error: with it a worker takes no t
 
 ## New task {#new-task}
 
-1. Choose the **project**. The pipeline, the time limit and the other values start as the project has them.
+**New task** first asks for the **project**: a list with the number of repositories (with more than 8 projects there is a search box). With only one project the form opens at once. The project stays in the address, so Back returns to the list. Then:
+
+1. Check the **project**. The pipeline, the time limit and the other values start as the project has them. Another project changes the repository and the pipeline, and keeps your text.
 2. Describe **what should be done, and why**. One sentence is enough to start. "Done when" tells the agents how to know that it works. With **Do not ask me questions** ticked the task never waits for an answer: a plan comes with the research and the assumptions of the agent instead. It is ticked when no step of the pipeline may ask. An Approve step still waits for you ([when a task needs you](#needs-you)).
 3. Choose the **repository** and the branch to start from.
 4. Choose the **pipeline**. You can change its steps for this one task; the saved pipeline stays as it is.
@@ -74,8 +76,8 @@ The box on the right says whether the task can start now, which workers can take
 
 - **The line of steps** on top shows where the task is. A click on a step opens its log.
 - **Result**: the report, the plan, the results of the checks, screenshots, the changes, and facts the agent suggests. A click on a screenshot opens it over the whole window; another click shows it at its own size, and the arrow keys move to the next one.
-- **Log**: what the agent or the script wrote, live.
-- **Details**: the task as you wrote it, every run with its model and time, and the timeline.
+- **Log**: what the agent or the script wrote, live. Each entry of an agent has the time it was written (hours, minutes and seconds, in your time zone; the full date is in the tooltip, and the day stands once where it changes). In the log of a check or a pull request the time stands at the lines where the second changes. Raw and Copy have the time too. A log written before this existed has no times.
+- **Details**: the task as you wrote it (a text of more than about 8 lines is cut, with **Show more**), the messages you added on [retry](#retry), every run with its model and time, and the timeline.
 
 The report is written by the agent. The results under **Checks** are measured by the farm; only the remarks there come from an agent.
 
@@ -86,7 +88,23 @@ You see only the buttons that are possible now:
 | Create PR, Push branch, Approve | The next step starts at once |
 | Send back | An earlier agent or plan step works again, with your note. Also offered when the push was refused |
 | Send answer | The agent gets your answer and goes on |
-| Retry | The failed step runs again, with the reason of the failure. For a step with an agent, a box **Browser** next to the button chooses the browser for this step, in this task only. Not offered in an archived project, and neither is Send back |
-| Keep waiting, Retry on another worker | Your decision when a worker is gone. Keep waiting is not offered when you removed that worker |
+| Retry | Opens the window of [Retry](#retry): where to start from, a message, the model and browser of the steps, and whether to keep the work. Offered for a failed or canceled task. Not offered in an archived project, and neither is Send back |
+| Keep waiting, Retry on another worker | Your decision when a worker is gone. Retry on another worker opens the same window. Keep waiting is not offered when you removed that worker |
 | Download patch | The changes as a file, when the pipeline has no pull request |
-| Cancel task | Stops the task for good. A branch or a pull request that exists already stays |
+| Cancel task | The step stops. The work done so far is kept, and you can [retry](#retry) the task later. A branch or a pull request that exists already stays |
+
+## Retry {#retry}
+
+**Retry** is offered for a failed task (every cause, also when the round limit or the time limit is reached), for a canceled task, and for a step whose worker is lost (**Retry on another worker**). It opens a window:
+
+- **Start from**: the step that runs first. You can choose any step from after the last pull request on to the one the task stands at, never a later one, so nothing jumps over an approval. It shows only when there is a choice. The steps after it run again, and the rounds of every step start from zero.
+- **Anything to add? (optional)**: a message for the agents, up to 20000 characters, for example one more criterion. It is added to the task in the prompt of every step, also of the reviewer and the testers, and stays on the page of the task under **Details, Added on retry**.
+- **Steps**: the model, the effort and the **Browser** box of every step that runs again and uses an agent. They count for this task only; the saved pipeline stays as it is. A project function has no such part.
+- **Time limit**: shown only when the time of the task is used up. Choose a larger one. When none is large enough, only a new task helps.
+- **Keep what was done so far**: ticked at first.
+
+**What is kept.** The changes and the reports made so far stay in the task. The agent that runs again is told that the workspace already holds them, and builds on them (the shared text "Work already done", under [Shared texts](#shared-texts)). When a step was canceled or failed, the unfinished changes of that step are kept too, if the worker runs the new `farm-node`; an older worker keeps nothing of a canceled step (the page of the worker says when it needs an update). What a worker that disappeared did is not kept. When you start from an earlier step, the pull request text is written again if an agent step lies between.
+
+**Start from zero.** Untick the box. The window then starts nothing; its button is **Open new task form**. The form is filled in as the original task was: project, repository, branch, text, "Done when", the pipeline of the task (the saved pipeline of the same name is chosen when it exists), worker, time limit, facts and commit author. Your message is added to the text after an empty line, and so are the messages of earlier retries. The steps you changed in the window replace the pipeline. This task stays as it is. What no longer exists, such as a repository or a worker, is replaced by the usual choice.
+
+Right after **Cancel** the worker may still be saving the work of the stopped step. Then Retry says "Try again in a few seconds".

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { fetchLog } from '../api/client'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { fetchLog, fetchLogTimes } from '../api/client'
 import { subscribeLog } from '../api/events'
 import type { StepDetail, TaskDetail } from '../api/types'
 import { Button, Empty, Notice } from '../ui'
@@ -7,6 +7,7 @@ import { duration } from '../lib/format'
 import { runWord } from '../lib/labels'
 import { copyText } from '../lib/clipboard'
 import { filterEntries, isError, parseLog, plainLog, rawLog, type LogEntry, type LogFilter } from '../lib/log'
+import { clock, day, emptyTimes, fullTime, newScan, scanBytes, timeAt, withTimes, type LineTimes } from '../lib/logTimes'
 import { Markdown } from './Markdown'
 
 interface LogState {
@@ -14,8 +15,10 @@ interface LogState {
   offset: number
   complete: boolean
   error: string | null
+  /** when the lines were written; empty for a log without times. A new object with each reply (the lists inside grow). */
+  times: LineTimes
 }
-const EMPTY: LogState = { text: '', offset: 0, complete: false, error: null }
+const EMPTY: LogState = { text: '', offset: 0, complete: false, error: null, times: emptyTimes() }
 
 /** Reads a step log from our own offset. Re-fetches on a `log` hint and every 3 s while live. */
 export function useLog(taskId: number, stepId: number | null, attempt: number | null, live: boolean): LogState {
@@ -26,6 +29,9 @@ export function useLog(taskId: number, stepId: number | null, attempt: number | 
   const done = useRef(false)
   // one decoder per log: a multi-byte character can be split between two replies
   const decoder = useRef(new TextDecoder('utf-8'))
+  // the lines passed and the times found for them, counted as the bytes arrive
+  const scan = useRef(newScan())
+  const times = useRef(emptyTimes())
   const key = `${taskId}/${stepId}/${attempt}`
   const gen = useRef(0)
   const keyRef = useRef(`${key}#0`) // key plus a counter, so going A to B to A is a new load too
@@ -45,11 +51,17 @@ export function useLog(taskId: number, stepId: number | null, attempt: number | 
         const chunk = await fetchLog(taskId, stepId, attempt, offset.current)
         if (keyRef.current !== myKey) return
         if (chunk.received > 0) {
+          // the times of the bytes that arrived; a log that has none, or a failed call, leaves the log without them
+          const from = offset.current
+          const pairs = await fetchLogTimes(taskId, stepId, attempt, from).catch(() => [])
+          if (keyRef.current !== myKey) return
+          scanBytes(scan.current, chunk.bytes, from, pairs, times.current)
           // advance by what we got: the server caps one reply (about 2 MB), the total size is only a hint
           offset.current += chunk.received
           const text = decoder.current.decode(chunk.bytes, { stream: true })
           const next = offset.current
-          if (text) setState((s) => ({ ...s, text: s.text + text, offset: next, error: null }))
+          const t = times.current
+          if (text) setState((s) => ({ ...s, text: s.text + text, offset: next, error: null, times: { lines: t.lines, secs: t.secs } }))
         }
         const caughtUp = offset.current >= chunk.size
         if (chunk.complete && caughtUp) {
@@ -68,6 +80,8 @@ export function useLog(taskId: number, stepId: number | null, attempt: number | 
     keyRef.current = `${key}#${++gen.current}`
     offset.current = 0
     decoder.current = new TextDecoder('utf-8')
+    scan.current = newScan()
+    times.current = emptyTimes()
     done.current = false
     again.current = false
     setState(EMPTY)
@@ -183,7 +197,7 @@ export function LogView({
 
   const agentLog = !!step && step.type !== 'check' && step.type !== 'pull_request'
   const parsed = useMemo(() => (agentLog ? parseLog(log.text) : null), [agentLog, log.text])
-  const plain = useMemo(() => (agentLog ? '' : plainLog(log.text)), [agentLog, log.text])
+  const plain = useMemo(() => (agentLog ? '' : withTimes(plainLog(log.text), log.times)), [agentLog, log.text, log.times])
   const filtered = useMemo(() => (parsed ? filterEntries(parsed.entries, filter, query) : []), [parsed, filter, query])
   const errorCount = parsed ? parsed.entries.filter(isError).length : 0
   const visible = filtered.slice(Math.max(0, filtered.length - shown))
@@ -214,6 +228,7 @@ export function LogView({
   }
 
   const empty = log.text === ''
+  let lastDay = ''
   const emptyText = log.complete ? 'This step wrote no output.' : live ? 'Waiting for output...' : 'No output yet.'
 
   return (
@@ -269,7 +284,7 @@ export function LogView({
           <Button
             small
             onClick={() =>
-              void copyText(rawLog(log.text)).then((ok) => {
+              void copyText(withTimes(rawLog(log.text), log.times)).then((ok) => {
                 setCopied(ok)
                 setTimeout(() => setCopied(false), 2000)
               })
@@ -303,7 +318,7 @@ export function LogView({
         ) : !agentLog ? (
           <pre className="log-pre">{plain}</pre>
         ) : raw ? (
-          <pre className="log-pre">{rawLog(log.text)}</pre>
+          <pre className="log-pre">{withTimes(rawLog(log.text), log.times)}</pre>
         ) : (
           <>
             {hidden > 0 && (
@@ -311,9 +326,25 @@ export function LogView({
                 Show earlier ({hidden})
               </button>
             )}
-            {visible.map((e) => (
-              <Entry key={e.id} e={e} forceOpen={query.trim() !== ''} />
-            ))}
+            {visible.map((e) => {
+              const secs = timeAt(log.times, e.line)
+              if (secs === null) return <Entry key={e.id} e={e} forceOpen={query.trim() !== ''} />
+              // the day stands once, before the first entry and where it changes
+              const d = day(secs)
+              const newDay = d !== lastDay
+              lastDay = d
+              return (
+                <Fragment key={e.id}>
+                  {newDay && <div className="le-day">{d}</div>}
+                  <div className="le-row">
+                    <time className="le-time" dateTime={new Date(secs * 1000).toISOString()} title={fullTime(secs)}>
+                      {clock(secs)}
+                    </time>
+                    <Entry e={e} forceOpen={query.trim() !== ''} />
+                  </div>
+                </Fragment>
+              )
+            })}
             {filtered.length === 0 && <p className="muted">Nothing matches.</p>}
           </>
         )}

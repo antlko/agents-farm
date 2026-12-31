@@ -260,6 +260,7 @@ The worker and the server agree on a protocol revision. An older worker keeps wo
 
 | Revision | Added | Without it the worker is not given |
 |---|---|---|
+| 12 (work kept) | a step that ends in an error or is canceled sends the changes made so far | an older worker works as before; the changes of a step you cancel on it, or that ended in an error there, are not kept |
 | 11 (effort on a local profile) | `assignment.effort` also counts for a local profile of the worker | steps on such a profile with an `effort` |
 | 10 (secrets of services) | `assignment.service_secrets`: `${NAME}` in the text of a service | steps whose services use a project secret |
 | 9 (services) | `assignment.env` and `assignment.services`: existing services and services the worker starts | agent and check steps of a project that has services (the page says "Update farm-node on this worker") |

@@ -275,8 +275,9 @@ func TestTasksListPreviewAndActions(t *testing.T) {
 		t.Errorf("blank send-back text: %d", r.StatusCode)
 	}
 	e.mustStatus(e.browser("POST", fmt.Sprintf("/api/tasks/%d/cancel", td.ID), nil), 200).JSON(&td)
-	if td.Status != "canceled" || len(td.Actions) != 0 {
-		t.Fatalf("canceled %+v", td.TaskRow)
+	// a canceled task can be retried now
+	if td.Status != "canceled" || strings.Join(td.Actions, ",") != "retry" || len(td.RetryFrom) != 1 {
+		t.Fatalf("canceled %+v %v", td.TaskRow, td.Actions)
 	}
 	if r := e.browser("POST", fmt.Sprintf("/api/tasks/%d/cancel", td.ID), nil); r.StatusCode != 409 {
 		t.Fatalf("cancel twice: %d", r.StatusCode)

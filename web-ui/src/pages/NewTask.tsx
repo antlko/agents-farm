@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { ApiError, errorText, stepIssues, type StepIssue } from '../api/client'
-import { useAgents, useCommitAuthors, useCreateTask, usePipelines, usePreview, useProjects, useWorkers } from '../api/hooks'
-import type { NodeLostPolicy, Pipeline, PipelineStep, Project, Spec } from '../api/types'
-import { Button, Dot, Empty, ErrorState, Field, HelpTip, LinkButton, Loading, PageTitle, ProjectMarker, type HelpId } from '../ui'
+import { useAgents, useCommitAuthors, useCreateTask, usePipelines, usePreview, useProjects, useTask, useWorkers } from '../api/hooks'
+import type { NodeLostPolicy, Pipeline, PipelineStep, Project, Spec, TaskDetail } from '../api/types'
+import { Button, Card, CardHeader, Dot, Empty, ErrorState, Field, HelpTip, LinkButton, Loading, Notice, PageTitle, ProjectMarker, type HelpId } from '../ui'
 import { hours } from '../lib/format'
 import { POLICY_LABEL, TIME_LIMITS } from '../lib/labels'
 import { useLeaveGuard } from '../lib/leaveGuard'
 import { pipelineAsks, setPipelineAsks, specChanged } from '../lib/pipelineEdit'
 import { componentOf } from '../api/models'
 import { pushOnly as isPushOnly } from '../lib/status'
+import type { FromRetry } from '../lib/retry'
 import { StepEditor } from '../components/StepEditor'
+import { useWorkerProfiles } from '../components/StepModel'
 import { TaskSidePanel } from '../components/TaskSidePanel'
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
@@ -36,40 +38,60 @@ function Section({ title, help, children }: { title: string; help?: HelpId; chil
   )
 }
 
-function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipeline[] }) {
+/** What a task started again hands to the form: the task, and what the Retry window had (null when it was not open). */
+export interface Prefill {
+  task: TaskDetail
+  retry: FromRetry | null
+}
+
+/** The description of the first task, the messages added to it later, and the one just typed, one after the other. */
+function descriptionFrom(p: Prefill): string {
+  return [p.task.description, ...p.task.retry_messages.map((m) => m.text), p.retry?.message ?? ''].filter((s) => s.trim() !== '').join('\n\n')
+}
+
+function Form({ projects, pipelines, initialProjectId, prefill }: { projects: Project[]; pipelines: Pipeline[]; initialProjectId: number; prefill: Prefill | null }) {
   const nav = useNavigate()
-  const [params] = useSearchParams()
+  const [, setParams] = useSearchParams()
   const workers = useWorkers()
   const create = useCreateTask()
   const authors = useCommitAuthors()
+  const from = prefill?.task ?? null
 
-  const initial = projects.find((p) => p.id === Number(params.get('project'))) ?? projects[0]!
+  const initial = projects.find((p) => p.id === initialProjectId) ?? projects[0]!
   const [projectId, setProjectId] = useState(initial.id)
   const project = projects.find((p) => p.id === projectId) ?? initial
 
-  const [repoId, setRepoId] = useState<number | null>(project.repositories[0]?.id ?? null)
+  // what the first task had, where it still exists; the rest is what a new task usually starts with
+  const fromRepo = from ? initial.repositories.find((r) => r.id === from.repository.id) : undefined
+  const fallbackRepo = initial.repositories[0]
+  const [repoId, setRepoId] = useState<number | null>((fromRepo ?? fallbackRepo)?.id ?? null)
   const repo = project.repositories.find((r) => r.id === repoId) ?? null
-  const [branch, setBranch] = useState(project.repositories[0]?.base_branch ?? 'main')
-  const [description, setDescription] = useState('')
-  const [doneWhen, setDoneWhen] = useState('')
+  const [branch, setBranch] = useState(fromRepo ? from!.repository.base_branch : (fallbackRepo?.base_branch ?? 'main'))
+  const [description, setDescription] = useState(prefill ? descriptionFrom(prefill) : '')
+  const [doneWhen, setDoneWhen] = useState(from?.done_when ?? '')
+  // the guard asks only about what the person typed or changed: a form filled in from a task is not "changed" by itself
+  const [edited, setEdited] = useState(false)
   // None is a real choice: a project without a default pipeline starts with nothing chosen
   const defaultPipeline = pipelines.find((p) => p.id === project.default_pipeline_id) ?? null
-  const [pipelineId, setPipelineId] = useState<number | null>(defaultPipeline?.id ?? null)
+  // the task's own copy; the saved pipeline of the same name when there is one, else the copy has an entry of its own
+  const savedOfTask = from ? pipelines.find((p) => p.name === from.pipeline_name) : undefined
+  const [own] = useState(() => (from && !savedOfTask ? { name: from.pipeline_name, spec: clone(prefill!.retry?.pipeline ?? from.pipeline) } : null))
+  const [pipelineId, setPipelineId] = useState<number | null>(from ? (savedOfTask?.id ?? null) : (defaultPipeline?.id ?? null))
   const saved = pipelines.find((p) => p.id === pipelineId) ?? null
-  const [spec, setSpec] = useState<Spec | null>(saved ? clone(saved.spec) : null)
+  const [spec, setSpec] = useState<Spec | null>(() => (from ? clone(prefill!.retry?.pipeline ?? from.pipeline) : saved ? clone(saved.spec) : null))
   const [selected, setSelected] = useState(spec?.steps[0]?.id ?? '')
   /** texts in the step settings that cannot be a value: the task would start without them */
   const [unfinished, setUnfinished] = useState<StepIssue[]>([])
-  const [workerId, setWorkerId] = useState<number | null>(null)
+  const [workerId, setWorkerId] = useState<number | null>(from?.worker_pin?.id ?? null)
   // null: nothing chosen here, so the pipeline's value counts, else the project's (the order of the server)
-  const [chosenPolicy, setPolicy] = useState<NodeLostPolicy | null>(null)
+  const [chosenPolicy, setPolicy] = useState<NodeLostPolicy | null>(from?.on_node_lost ?? null)
   const policy = chosenPolicy ?? (spec?.on_node_lost || project.on_node_lost)
-  const [limit, setLimit] = useState(project.time_limit_s)
+  const [limit, setLimit] = useState(from?.time_limit_s ?? project.time_limit_s)
   const [repoFilter, setRepoFilter] = useState('')
   // null: the project's default (the box shows it). Set once the person touches the box.
-  const [suggestFacts, setSuggestFacts] = useState<boolean | null>(null)
+  const [suggestFacts, setSuggestFacts] = useState<boolean | null>(from ? from.suggest_facts : null)
   /** null = the farm's own author */
-  const [authorId, setAuthorId] = useState<number | null>(null)
+  const [authorId, setAuthorId] = useState<number | null>(from?.commit_author_id ?? null)
 
   /** when the server refused the task: a newer preview knows better than that answer */
   const [refusedAt, setRefusedAt] = useState(0)
@@ -83,6 +105,8 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
   function chooseProject(p: Project) {
     forget()
     setProjectId(p.id)
+    // the address says which project this is, without a new place in the history
+    setParams((q) => { const n = new URLSearchParams(q); n.set('project', String(p.id)); return n }, { replace: true })
     setRepoId(p.repositories[0]?.id ?? null)
     setBranch(p.repositories[0]?.base_branch ?? 'main')
     const pl = pipelines.find((x) => x.id === p.default_pipeline_id) ?? null
@@ -96,15 +120,21 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
   }
   function choosePipeline(pl: Pipeline | null) {
     forget()
+    setEdited(true)
     setPipelineId(pl?.id ?? null)
     setSpec(pl ? clone(pl.spec) : null)
     setSelected(pl?.spec.steps[0]?.id ?? '')
     setPolicy(null)
   }
 
+  // the server refuses a worker the project may not use
+  const allowed = (workers.data ?? []).filter((w) => project.all_workers || project.worker_ids.includes(w.id))
+  // the worker of the first task, when it still exists and the project may use it; otherwise any suitable one
+  const worker = workerId !== null && (!workers.data || allowed.some((w) => w.id === workerId)) ? workerId : null
+
   const previewReq = useMemo(
-    () => (spec && repoId ? { project_id: projectId, repository_id: repoId, pipeline: spec, worker_id: workerId } : null),
-    [spec, repoId, projectId, workerId],
+    () => (spec && repoId ? { project_id: projectId, repository_id: repoId, pipeline: spec, worker_id: worker } : null),
+    [spec, repoId, projectId, worker],
   )
   const debounced = useDebounced(previewReq, 300)
   const preview = usePreview(debounced)
@@ -114,6 +144,7 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
   const problems = preview.isError ? stepIssues(preview.error) : settled ? [] : refused
   function changeSpec(s: Spec) {
     forget()
+    setEdited(true)
     setSpec(s)
   }
 
@@ -121,25 +152,14 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
   const usualAsks = (s: PipelineStep) => componentOf(s, agents.data ?? [])?.asks ?? ''
   const canAsk = !!spec && !!agents.data && spec.steps.some((s) => s.type === 'plan' || s.type === 'agent')
 
-  const profiles = useMemo(() => {
-    const names = new Set<string>()
-    for (const w of workers.data ?? []) for (const p of w.profiles) names.add(p.name)
-    return names.size ? [...names] : ['claude', 'codex']
-  }, [workers.data])
-  const harnesses = useMemo(() => {
-    const m: Record<string, string> = { claude: 'claude', codex: 'codex' }
-    for (const w of workers.data ?? []) for (const p of w.profiles) m[p.name] = p.local ? 'local' : p.harness
-    return m
-  }, [workers.data])
+  const { profiles, harnesses } = useWorkerProfiles()
 
   const blocked = (preview.data?.blocked_steps ?? []).map((b) => ({ step: b.step_id, field: b.field, message: b.text }))
   const changed = !!(spec && saved && specChanged(spec, saved.spec))
   // half-written work is not lost to a link without asking (a created task goes on by itself)
-  useLeaveGuard(!create.isSuccess && (description.trim() !== '' || doneWhen.trim() !== '' || changed))
+  useLeaveGuard(!create.isSuccess && (!from || edited) && (description.trim() !== '' || doneWhen.trim() !== '' || changed))
   const visibleRepos = project.repositories.filter((r) => r.name.toLowerCase().includes(repoFilter.toLowerCase()) || r.url.toLowerCase().includes(repoFilter.toLowerCase()))
 
-  // the server refuses a worker the project may not use
-  const allowed = (workers.data ?? []).filter((w) => project.all_workers || project.worker_ids.includes(w.id))
 
   const provider = project.repositories.find((r) => r.id === repoId)?.provider ?? 'github'
   const pushOnly = isPushOnly(provider)
@@ -158,21 +178,28 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
         done_when: doneWhen.trim(),
         pipeline_name: saved?.name ?? spec.name,
         pipeline: spec,
-        worker_id: workerId,
+        worker_id: worker,
         on_node_lost: policy,
         time_limit_s: limit,
         suggest_facts: suggestFacts,
-        commit_author_id: showAuthor ? authorId : null,
+        commit_author_id: showAuthor && authorList.some((a) => a.id === authorId) ? authorId : null,
       },
       { onSuccess: (t) => nav(`/tasks/${t.id}`), onError: () => setRefusedAt(Date.now()) },
     )
   }
 
-  if (pipelines.length === 0)
+  if (pipelines.length === 0 && !own)
     return <Empty title="No pipeline is available" action={<LinkButton to="/pipelines">Open Pipelines</LinkButton>}>A task needs a pipeline. Create one on the Pipelines page.</Empty>
 
   const createErr = create.error instanceof ApiError ? create.error : null
   return (
+    <>
+    {from && (
+      <p className="from-line sub" role="status">
+        Filled in from <Link to={`/tasks/${from.id}`}>task #{from.id}</Link>
+        {from.title ? `: ${from.title}` : ''}. Change what you need.
+      </p>
+    )}
     <div className="two-col">
       <form
         className="card form-card"
@@ -182,12 +209,14 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
         }}
       >
         <Section title="Project" help="newtask.project">
-          <div className="toggle-row" role="radiogroup" aria-label="Project">
-            {projects.map((p) => (
-              <button key={p.id} type="button" role="radio" aria-checked={p.id === projectId} className={`toggle${p.id === projectId ? ' is-on' : ''}`} onClick={() => chooseProject(p)}>
-                <ProjectMarker name={p.name} color={p.color} />
-              </button>
-            ))}
+          <div className="project-row">
+            <select aria-label="Project" value={projectId} onChange={(e) => chooseProject(projects.find((p) => p.id === Number(e.target.value))!)}>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
             <Link to="/projects/new" className="text-link">
               New project
             </Link>
@@ -196,10 +225,10 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
 
         <Section title="Task">
           <Field label="What should be done, and why?" htmlFor="task-desc" error={createErr?.fields.description}>
-            <textarea id="task-desc" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="For example: The settings page crashes when the name is empty. Show an error instead." />
+            <textarea id="task-desc" rows={4} value={description} onChange={(e) => { setEdited(true); setDescription(e.target.value) }} placeholder="For example: The settings page crashes when the name is empty. Show an error instead." />
           </Field>
           <Field label="Done when (optional)" htmlFor="task-done" hint="How will you know it works?">
-            <input id="task-done" value={doneWhen} onChange={(e) => setDoneWhen(e.target.value)} />
+            <input id="task-done" value={doneWhen} onChange={(e) => { setEdited(true); setDoneWhen(e.target.value) }} />
           </Field>
           {spec && canAsk && (
             <div className="label-row">
@@ -241,6 +270,11 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
                   </label>
                 ))}
               </div>
+              {from && !fromRepo && projectId === initial.id && repoId === fallbackRepo?.id && (
+                <p className="sub" role="status">
+                  The repository of task #{from.id} is not in this project any more. {fallbackRepo?.name} is chosen.
+                </p>
+              )}
               <Field label="Branch to start from" htmlFor="task-branch" help="task.branch">
                 <input id="task-branch" className="mono" value={branch} onChange={(e) => setBranch(e.target.value)} />
               </Field>
@@ -255,8 +289,22 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
           </div>
           <div className="pipeline-select">
             <label className="visually-hidden" htmlFor="pipeline-select">Pipeline</label>
-            <select id="pipeline-select" value={pipelineId ?? ''} onChange={(e) => choosePipeline(pipelines.find((p) => p.id === Number(e.target.value)) ?? null)}>
-              {pipelineId === null && <option value="">Choose a pipeline</option>}
+            <select
+              id="pipeline-select"
+              value={pipelineId ?? (spec && own ? 'own' : '')}
+              onChange={(e) => {
+                if (e.target.value === 'own' && own) {
+                  forget()
+                  setEdited(true)
+                  setPipelineId(null)
+                  setSpec(clone(own.spec))
+                  setSelected(own.spec.steps[0]?.id ?? '')
+                  setPolicy(null)
+                } else choosePipeline(pipelines.find((p) => p.id === Number(e.target.value)) ?? null)
+              }}
+            >
+              {pipelineId === null && !spec && <option value="">Choose a pipeline</option>}
+              {own && <option value="own">{own.name} (of task #{from!.id})</option>}
               {pipelines.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -307,7 +355,7 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
 
         <Section title="Run" help="newtask.project">
           <Field label="Worker" htmlFor="task-worker">
-            <select id="task-worker" value={workerId ?? ''} onChange={(e) => {
+            <select id="task-worker" value={worker ?? ''} onChange={(e) => {
                 forget()
                 setWorkerId(e.target.value ? Number(e.target.value) : null)
               }}>
@@ -330,7 +378,7 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
           </Field>
           <Field label="Time limit" htmlFor="task-limit" help="task.time_limit">
             <select id="task-limit" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
-              {[...new Set([...TIME_LIMITS, project.time_limit_s])].sort((a, b) => a - b).map((s) => (
+              {[...new Set([...TIME_LIMITS, project.time_limit_s, limit])].sort((a, b) => a - b).map((s) => (
                 <option key={s} value={s}>
                   {hours(s)}
                 </option>
@@ -377,28 +425,100 @@ function Form({ projects, pipelines }: { projects: Project[]; pipelines: Pipelin
         onSubmit={submit}
       />
     </div>
+    </>
   )
+}
+
+/** How many projects are listed before a search box is offered. */
+const SEARCH_FROM = 8
+
+/** The first step of a new task: which project it is for. The choice goes into the address, so Back returns here. */
+function ProjectChoice({ projects, onChoose, note }: { projects: Project[]; onChoose: (p: Project) => void; note?: string }) {
+  const [q, setQ] = useState('')
+  const shown = projects.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()))
+  return (
+    <Card className="project-choice-card">
+      <CardHeader title="Choose a project" help="newtask.choose_project">
+        <LinkButton to="/projects/new">New project</LinkButton>
+      </CardHeader>
+      <div className="stack choice-body">
+        {note && <Notice tone="neutral" role="status">{note}</Notice>}
+        {projects.length > SEARCH_FROM && (
+          <input type="search" aria-label={`Find in ${projects.length} projects`} placeholder={`Find in ${projects.length} projects`} value={q} onChange={(e) => setQ(e.target.value)} />
+        )}
+        {shown.length === 0 ? (
+          <p className="muted">No project matches.</p>
+        ) : (
+          <ul className="choice-list" aria-label="Projects">
+            {shown.map((p) => (
+              <li key={p.id}>
+                <button type="button" className="choice-row" onClick={() => onChoose(p)}>
+                  <ProjectMarker name={p.name} color={p.color} />
+                  <span className="muted">{p.repositories.length === 1 ? '1 repository' : `${p.repositories.length} repositories`}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+/** The state the Retry window hands over, when it is of the right shape. */
+function retryState(state: unknown): FromRetry | null {
+  const s = state as Partial<FromRetry> | null
+  return s && typeof s === 'object' && typeof s.message === 'string' ? { message: s.message, pipeline: s.pipeline ?? null } : null
 }
 
 export function NewTaskPage() {
   const projects = useProjects()
   const pipelines = usePipelines()
-  return (
-    <>
-      <PageTitle title="New task" />
-      {projects.isPending || pipelines.isPending ? (
-        <Loading />
-      ) : projects.isError ? (
-        <ErrorState error={projects.error} onRetry={() => void projects.refetch()} />
-      ) : pipelines.isError ? (
-        <ErrorState error={pipelines.error} onRetry={() => void pipelines.refetch()} />
-      ) : projects.data.length === 0 ? (
+  const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  const fromId = Number(params.get('from')) || 0
+  const fromTask = useTask(fromId, fromId > 0)
+  const projectParam = params.get('project')
+  const waiting = projects.isPending || pipelines.isPending || (fromId > 0 && fromTask.isPending)
+  // the task it is started again from, when it loads; a task that does not load is left out, with a line saying so
+  const prefill: Prefill | null = fromId > 0 && fromTask.data ? { task: fromTask.data, retry: retryState(location.state) } : null
+
+  function body() {
+    if (projects.isError) return <ErrorState error={projects.error} onRetry={() => void projects.refetch()} />
+    if (pipelines.isError) return <ErrorState error={pipelines.error} onRetry={() => void pipelines.refetch()} />
+    if (!projects.data || !pipelines.data) return <Loading />
+    if (projects.data.length === 0)
+      return (
         <Empty title="Create a project first" action={<LinkButton to="/projects/new" variant="primary">New project</LinkButton>}>
           A project tells the farm which repository to work in, how to test it and which workers may be used. It takes about a minute.
         </Empty>
-      ) : (
-        <Form projects={projects.data} pipelines={pipelines.data} />
-      )}
+      )
+    const list = projects.data
+    // a project in the address, else the one of the task, else the only one there is; otherwise the person chooses
+    const named = projectParam !== null ? list.find((p) => p.id === Number(projectParam)) : undefined
+    const ofTask = projectParam === null && prefill ? list.find((p) => p.id === prefill.task.project.id) : undefined
+    const only = projectParam === null && list.length === 1 ? list[0] : undefined
+    const chosen = named ?? ofTask ?? only
+    if (!chosen) {
+      const gone = prefill && projectParam === null && !ofTask ? `The project of task #${prefill.task.id} is not available. Choose another one: the form is filled in as far as it fits.` : undefined
+      return <ProjectChoice projects={list} note={gone} onChoose={(p) => setParams((q) => { const n = new URLSearchParams(q); n.set('project', String(p.id)); return n })} />
+    }
+    return (
+      <>
+        {fromId > 0 && fromTask.isError && (
+          <Notice tone="warning" role="status">
+            Task #{fromId} could not be read, so the form is empty.
+          </Notice>
+        )}
+        <Form key={fromId} projects={list} pipelines={pipelines.data} initialProjectId={chosen.id} prefill={prefill} />
+      </>
+    )
+  }
+
+  return (
+    <>
+      <PageTitle title="New task" />
+      {waiting ? <Loading /> : body()}
     </>
   )
 }

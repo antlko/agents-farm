@@ -502,7 +502,12 @@ func (s *Step) watchAndClassify(ctx context.Context, id string) finish {
 	if reason := s.stopped(); reason != "" {
 		if reason == StopLocal {
 			s.log.Line("[farm] Stopped on this worker with: farm-node stop")
-			return s.fail(protocol.ReasonStoppedOnWorker, "The step was stopped on the worker with farm-node stop.")
+			f := s.fail(protocol.ReasonStoppedOnWorker, "The step was stopped on the worker with farm-node stop.")
+			s.carryOnError(ctx, &f)
+			return f
+		}
+		if reason == StopCanceled {
+			s.keepCanceledWork(ctx)
 		}
 		return finish{silent: true}
 	}
@@ -542,12 +547,14 @@ func (s *Step) classify(ctx context.Context, st container.State, tail [][]byte) 
 		s.log.Line("[farm] The step ran over its time limit and was stopped.")
 		f := s.fail(protocol.ReasonTimeout, fmt.Sprintf("The step ran over its time limit of %d minutes and was stopped.", (a.TimeoutS+59)/60))
 		f.res.ExitCode = intp(exit)
+		s.carryOnError(ctx, &f)
 		return f
 	case st.OOMKilled && exit != 0:
 		limit := s.memoryText()
 		s.log.Line("[farm] The step ran out of memory. Its limit is " + limit + ".")
 		f := s.fail(protocol.ReasonOutOfMemory, "It reached its limit of "+limit+".")
 		f.res.ExitCode = intp(exit)
+		s.carryOnError(ctx, &f)
 		return f
 	case exit == setupFailedExit:
 		f := s.fail(protocol.ReasonSetupFailed, "The project's setup script failed. See the log for its output.")
@@ -707,6 +714,7 @@ func (s *Step) classifyAgentOutcome(ctx context.Context, exit int, out harness.O
 		}
 		f := s.fail(protocol.ReasonHarnessFailed, s.log.Mask(msg))
 		f.res.ExitCode, f.res.Usage = intp(exit), out.Usage
+		s.carryOnError(ctx, &f)
 		return f
 	}
 	q, err := ReadOutFile(outDir, protocol.FileQuestion, 64<<10)
@@ -831,6 +839,33 @@ func (s *Step) carryWork(ctx context.Context, f *finish) {
 	s.log.Line(fmt.Sprintf("[farm] Keeping the changes made so far: +%d -%d.", add, del))
 	f.patch = patch
 	f.patchInfo = &protocol.PatchInfo{Additions: add, Deletions: del}
+}
+
+// carryOnError keeps the work of an agent step that ended in an error whose container ran:
+// the changes go to the server with the error, and the next attempt starts from them.
+// Best effort: when the patch cannot be made or sent, the error is reported as it is.
+func (s *Step) carryOnError(ctx context.Context, f *finish) {
+	s.carryWork(ctx, f)
+	f.carried = f.patch != nil
+}
+
+// keepCanceledWork sends the changes of a step the server canceled, after its container
+// is dead. Nothing else is sent for it. It is bounded (two minutes) and best effort: a
+// refusal (an older server, a task that started again) or any error is only logged.
+func (s *Step) keepCanceledWork(ctx context.Context) {
+	if !collectsPatch(s.a) || ctx.Err() != nil {
+		return
+	}
+	kctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	var f finish
+	s.carryWork(kctx, &f)
+	if f.patch == nil {
+		return
+	}
+	if _, err := s.r.Client.PutPatch(kctx, s.a.StepID, s.a.Attempt, f.patch); err != nil && !client.IsStale(err) && ctx.Err() == nil {
+		s.r.Log.Warn("the changes of a canceled step were not sent", "step", s.a.StepID, "err", err)
+	}
 }
 
 // classifyReview reads /farm/out/review.json of a reviewer or a tester (who is

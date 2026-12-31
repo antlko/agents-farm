@@ -70,7 +70,7 @@ But the step **fails with "no changes"** in these cases, so an agent that did no
 - An earlier step has changed files already.
 - A check or a review sent the work back, and the agent changed nothing.
 
-Then you can press Retry, or Send back with a note. Next to Retry there is a box **Browser** (only when the failed step runs an agent): it starts as the step has it, and it counts for this task only. See [Browser](#browser).
+Then you can press [Retry](#retry), or Send back with a note. In the window of Retry each step that runs again has a box **Browser**: it starts as the step has it, and it counts for this task only. See [Browser](#browser).
 
 Without a pull request step the changes are not pushed. The page of the task offers them as a patch.
 
@@ -114,7 +114,7 @@ Before the text is used, the farm takes out what must not be public: the values 
 
 While the task waits for approval, the card **Pull request** on the page of the task shows the text. You can change it and press **Save**, or press **Approve**, which saves it first. A text that holds something the farm would remove is refused, and the message names the kind (for example "email"), never the value. **Reset** brings the written text back.
 
-You can change the text until the pull request step starts. If that step failed, you can change it before **Retry**. **Send back** drops your text, because the changes will be made again; the chosen author stays.
+You can change the text until the pull request step starts. If that step failed, you can change it before **[Retry](#retry)**. **Send back** drops your text, because the changes will be made again; the chosen author stays.
 
 A pipeline without an approval before the pull request step gives you no chance to change the text. For a plain git repository there is no pull request, so the card shows only the commit message and the author.
 
@@ -136,9 +136,9 @@ A check or a review can send the task back to an earlier agent step: `on_fail: {
 
 `max` is 1 to 10 and counts the **returns**. A check with `max: 3` runs at most 4 times: once, and once after each return.
 
-When the limit is reached, or when the step has no way back, the task fails. You can send it back with a note of your own.
+When the limit is reached, or when the step has no way back, the task fails. You can send it back with a note of your own, or [retry](#retry) it with a message: the rounds start from zero again.
 
-If no agent or plan step stands before the check, there is nothing to send the task back to. The button is not there, and Retry is not there either. Start a new task when the cause is fixed.
+If no agent or plan step stands before the check, there is nothing to send the task back to. Send back is not offered. You can [retry](#retry) the check itself, or start a new task when the cause is fixed.
 
 A step after the pull request cannot send the task back to a step before it.
 
@@ -183,7 +183,7 @@ A laptop sleeps, a machine restarts. When the farm has not heard from a worker f
 |---|---|
 | `ask` | The task waits for you: wait for the worker, or start the step again on another one |
 | `wait` | The step waits until this worker is back |
-| `retry` | The step starts over at once on any suitable worker |
+| `retry` | The step starts over at once on any suitable worker. What the lost worker did is not kept |
 
 If the worker comes back while the step still waits for it, the work goes on where it was. A worker that you **removed** never comes back, so the farm does not wait for it: the task asks you instead, and the only choice is to start the step again on another worker (this also holds for `wait`). A step that has its own `worker` waits for that worker also with `retry`: it does not start on another one.
 

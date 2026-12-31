@@ -84,7 +84,7 @@ test-browser: ## Browser image test: builds the optional Chromium layer and open
 	$(call need,docker,Install Docker Desktop or Docker Engine)
 	cd backend && FARM_BROWSER_TESTS=1 FARM_DOCKER_TESTS=1 go test -race -count=1 -run TestBrowserImage ./internal/node/runner
 
-e2e: ## End-to-end run: real server + Postgres in Docker, two workers, scripted agent (31 scenarios, 10 to 20 min)
+e2e: ## End-to-end run: real server + Postgres in Docker, two workers, scripted agent (32 scenarios, 10 to 20 min)
 	scripts/e2e.sh
 
 ##@ Run

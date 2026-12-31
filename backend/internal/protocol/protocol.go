@@ -23,8 +23,14 @@ const Version = 1
 // of containers the worker starts next to the step. Revision 10: those containers may take
 // project secrets (${NAME} in their environment); the names travel in
 // Assignment.ServiceSecrets. Revision 11: the worker uses Assignment.Effort for a step on
-// one of its own local profiles.
-const Revision = 11
+// one of its own local profiles. Revision 12: a step that keeps its changes sends them also
+// when it ends in an error or is canceled (PUT patch is accepted for a canceled run), so a
+// retry goes on from them.
+const Revision = 12
+
+// RevisionCancelPatch is the revision from which a worker uploads the changes of a step
+// that was canceled or ended in an error. An older worker sends none.
+const RevisionCancelPatch = 12
 
 // RevisionLocalEffort is the revision a worker needs for a step that sets an effort and
 // runs on a local profile of the worker: an older worker would run it without one.

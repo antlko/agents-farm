@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
@@ -462,7 +463,8 @@ func (a *API) putPatch(w http.ResponseWriter, r *http.Request, wk store.Worker) 
 	if !ok {
 		return
 	}
-	task, step, run, err := a.F.CheckHeld(r.Context(), a.St.Q(), wk.ID, id, at)
+	// a step that is held, or one that was canceled a moment ago (its changes are kept)
+	task, step, run, canceled, err := a.F.PatchTarget(r.Context(), a.St.Q(), wk.ID, id, at)
 	if err != nil {
 		httpx.FromError(w, err)
 		return
@@ -474,7 +476,7 @@ func (a *API) putPatch(w http.ResponseWriter, r *http.Request, wk store.Worker) 
 	// a body that never ends must not hold the request forever
 	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(patchUploadTime))
 	// the file is named by its content: nothing already stored is ever replaced
-	rel, sum, _, err := a.Files.WriteAddressed(fmt.Sprintf("tasks/%d", task.ID),
+	rel, sum, n, err := a.Files.WriteAddressed(fmt.Sprintf("tasks/%d", task.ID),
 		func(sum string) string { return files.DiffPathSHA(task.ID, step.ID, at, sum) }, r.Body, protocol.MaxPatchBytes)
 	var mbe *http.MaxBytesError
 	if errors.Is(err, files.ErrTooLarge) || errors.As(err, &mbe) {
@@ -483,6 +485,12 @@ func (a *API) putPatch(w http.ResponseWriter, r *http.Request, wk store.Worker) 
 	}
 	if err != nil {
 		httpx.FromError(w, err)
+		return
+	}
+	if canceled && n == 0 {
+		// an empty patch of a canceled step keeps nothing
+		_ = a.Files.Remove(rel)
+		httpx.FromError(w, flow.ErrStale())
 		return
 	}
 	// the body took time: the attempt is checked again under the run lock
@@ -532,11 +540,15 @@ func (a *API) logs(w http.ResponseWriter, r *http.Request, wk store.Worker) {
 		if !trunc {
 			room := protocol.MaxLogTotal - have
 			if int64(len(data)) <= room {
-				err = a.Files.Append(rel, data)
+				if err = a.Files.Append(rel, data); err == nil {
+					a.logTime(task.ID, step.ID, at, have, len(data))
+				}
 			} else {
 				trunc = true
 				if room > 0 {
-					err = a.Files.Append(rel, data[:room])
+					if err = a.Files.Append(rel, data[:room]); err == nil {
+						a.logTime(task.ID, step.ID, at, have, int(room))
+					}
 				}
 				if err == nil {
 					err = a.Files.Append(rel, []byte(truncMarker))
@@ -561,6 +573,17 @@ func (a *API) logs(w http.ResponseWriter, r *http.Request, wk store.Worker) {
 	}
 	a.Hub.Publish(dto.EventLog, dto.HintLog{TaskID: task.ID, StepID: step.ID, Attempt: at, Size: size})
 	httpx.JSON(w, http.StatusOK, protocol.LogsResponse{NextOffset: next})
+}
+
+// logTime notes when the bytes appended at offset were written: one entry per second at
+// most. A failure is only logged, the upload does not depend on it.
+func (a *API) logTime(taskID, stepID int64, attempt int, offset int64, n int) {
+	if n <= 0 {
+		return
+	}
+	if err := a.Files.AppendLogTime(files.LogTimesPath(taskID, stepID, attempt), offset, a.F.Now().Unix()); err != nil {
+		slog.Warn("log times could not be saved", "task", taskID, "step", stepID, "err", err)
+	}
 }
 
 func (a *API) result(w http.ResponseWriter, r *http.Request, wk store.Worker) {

@@ -28,6 +28,9 @@
   "pr_url": "https://github.com/acme/payments/pull/84",
   "branch": "farm/task-127-card-limits",
   "updated_at": "2026-12-22T14:32:00Z",
+  "started_at": "2026-12-22T14:32:00Z",
+  "finished_at": "2026-12-22T14:32:00Z",
+  "run_time_s": 840,
   "description": "Add limits",
   "done_when": "Tests pass",
   "repository": {
@@ -145,7 +148,6 @@
   },
   "on_node_lost": "ask",
   "time_limit_s": 7200,
-  "run_time_s": 840,
   "worker_pin": {
     "id": 3,
     "name": "pve-vm"
@@ -358,6 +360,17 @@
       "step_key": "research",
       "attempt": 1,
       "at": "2026-12-22T14:32:00Z"
+    }
+  ],
+  "retry_from": [
+    "plan",
+    "code"
+  ],
+  "commit_author_id": 3,
+  "retry_messages": [
+    {
+      "at": "2026-12-22T14:32:00Z",
+      "text": "Also cover empty cards"
     }
   ]
 }

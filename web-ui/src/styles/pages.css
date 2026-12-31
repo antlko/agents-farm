@@ -410,7 +410,18 @@ a.counter:hover {
   border-top: 1px solid var(--border-divider);
 }
 .tasks-table {
-  min-width: 880px;
+  min-width: 980px;
+}
+.tasks-table td.cell-started {
+  white-space: nowrap;
+}
+.tasks-table td.cell-started > span {
+  display: block;
+}
+.th-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 /* names and times stay on one line; the room goes to the task and the empty Changes column shrinks */
 .tasks-table td[data-label='Worker'],
@@ -1384,4 +1395,52 @@ li.model-grid + li.model-grid {
     border-top: 1px solid var(--border-divider);
     padding-top: 8px;
   }
+}
+
+/* New task: the choice of a project, and the project select inside the form */
+.project-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.project-row select {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+.choice-body {
+  padding: 12px 16px 16px;
+}
+.choice-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-divider);
+  border-radius: var(--radius-control);
+}
+.choice-list > li + li {
+  border-top: 1px solid var(--border-divider);
+}
+.choice-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+.choice-row:hover {
+  background: var(--bg-hover-row);
+}
+.from-line {
+  margin: 0 0 12px;
 }

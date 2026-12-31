@@ -102,7 +102,7 @@ Version 0.1, built for one person with a few machines. Read this before you trus
 
 | Part | State |
 |---|---|
-| Server, dashboard, task flow, queue, leases, worker CLI | Built and tested. `make e2e` runs the whole system (real server, Postgres, workers, scripted agent) through 31 scenarios on macOS |
+| Server, dashboard, task flow, queue, leases, worker CLI | Built and tested. `make e2e` runs the whole system (real server, Postgres, workers, scripted agent) through 32 scenarios on macOS |
 | Claude Code | Has run real tasks on macOS with a subscription login. Subagents, skills and the browser step are not confirmed with it |
 | Codex | **Untested with the real CLI.** Built from the vendor's documentation and tested against fakes. Helpers are not sent to Codex steps |
 | Model machine with Strata | On Windows, installing `farm-llm` and loading a model have run. **A pipeline step on that model is not confirmed**, and `farm-llm` on Linux and macOS is not run on real machines |
@@ -209,7 +209,7 @@ make test        # Go tests (no database) and dashboard tests
 make test-db     # Go tests against a throwaway Postgres 17 container
 make test-docker # worker tests that run real containers
 make test-browser # the optional browser image (downloads about 1 GB)
-make e2e         # the end-to-end run (31 scenarios, 10 to 20 minutes, needs Docker)
+make e2e         # the end-to-end run (32 scenarios, 10 to 20 minutes, needs Docker)
 ```
 
 | Check | Command |

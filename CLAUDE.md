@@ -19,7 +19,7 @@ Keep this file small. Read the doc for the topic, not everything.
 | Model catalogue, built-in agents and their texts, project functions | `backend/internal/{catalog,agents,actions}/` (prompts are built in `backend/internal/prompt/`) |
 | Design tokens (frozen) | `web-ui/src/styles/tokens.css` |
 | User docs: install, worker (and the LLM node), pipelines (tests, agents, models), security, operations (upgrades), roadmap | `README.md`, `docs/{GETTING_STARTED,WORKER,PIPELINES,SECURITY,OPERATIONS,ROADMAP}.md` |
-| End-to-end run (31 scenarios) and its scripted agent | `scripts/e2e.sh`, `test/e2e/agent.sh`, `test/e2e/{fakestrata,fakeollama}.go` |
+| End-to-end run (32 scenarios) and its scripted agent | `scripts/e2e.sh`, `test/e2e/agent.sh`, `test/e2e/{fakestrata,fakeollama}.go` |
 | CI and image publishing (image tag = git tag, with the `v`) | `.github/workflows/{ci,docker-publish}.yml` |
 
 ## Layout
@@ -27,7 +27,7 @@ Keep this file small. Read the doc for the topic, not everything.
 
 ## Commands
 `make help` lists everything. Main ones: `make build` (both binaries + dashboard), `make lint`, `make test`, `make test-db` (throwaway Postgres 17), `make test-docker` (worker tests with real containers, `FARM_DOCKER_TESTS=1`), `make test-browser` (the optional browser image, `FARM_BROWSER_TESTS=1`, downloads about 1 GB), `make dev`, `make node-dist`, `make e2e`.
-`make e2e` needs Docker, git, curl, jq, openssl, zip, unzip; 10 to 20 min (31 scenarios); own compose project `farm-e2e-<pid>`, removes what it creates (`E2E_ONLY="1 5"`, `E2E_KEEP=1`, `E2E_TMP=dir`).
+`make e2e` needs Docker, git, curl, jq, openssl, zip, unzip; 10 to 20 min (32 scenarios); own compose project `farm-e2e-<pid>`, removes what it creates (`E2E_ONLY="1 5"`, `E2E_KEEP=1`, `E2E_TMP=dir`).
 Single checks: `cd backend && go test -race -count=1 ./...`; `npm --prefix web-ui run typecheck | test | build`.
 Go DTO or pipeline change: `cd backend && go test ./internal/protocol ./internal/api/dto -update`, then `npm --prefix web-ui test`.
 

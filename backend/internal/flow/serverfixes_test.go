@@ -12,7 +12,9 @@ import (
 	"agent-farm/internal/testkit"
 )
 
-func TestNoRetryWhenTimeBudgetIsSpent(t *testing.T) {
+// A task that used its time limit can be retried only with a larger limit: Retry is
+// offered, and the window asks for the new limit.
+func TestRetryWhenTimeBudgetIsSpentNeedsALargerLimit(t *testing.T) {
 	k := testkit.New(t)
 	p, r := k.Project("shop", nil)
 	w := k.Worker("office", 2, nil)
@@ -25,15 +27,12 @@ func TestNoRetryWhenTimeBudgetIsSpent(t *testing.T) {
 	if got.Status != "failed" || str(got.FailureCode) != "timeout" {
 		t.Fatalf("task %s/%s", got.Status, str(got.FailureCode))
 	}
-	if acts := flow.ActionsFor(got, k.Steps(task.ID), 200); len(acts) != 0 {
+	if acts := flow.ActionsFor(got, k.Steps(task.ID), 200); len(acts) != 1 || acts[0] != dto.ActionRetry {
 		t.Fatalf("budget spent, actions %v", acts)
 	}
-	if acts := flow.ActionsFor(got, k.Steps(task.ID), 50); len(acts) != 1 || acts[0] != dto.ActionRetry {
-		t.Fatalf("budget left, actions %v", acts)
-	}
 	err := k.F.Retry(k.Ctx, task.ID)
-	if fe, ok := err.(*flow.Error); !ok || !strings.Contains(fe.Msg, "time limit") {
-		t.Fatalf("retry must be refused with a reason: %v", err)
+	if fe, ok := err.(*flow.Error); !ok || fe.Code != dto.ErrInvalid || fe.Fields["time_limit_s"] == "" || !strings.Contains(fe.Msg, "time limit") {
+		t.Fatalf("retry must be refused with a reason on the field: %#v", err)
 	}
 }
 

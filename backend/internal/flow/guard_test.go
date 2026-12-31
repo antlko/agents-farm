@@ -104,9 +104,18 @@ func guardSeeds(t *testing.T, first, count int) {
 				log = append(log, "back")
 				continue
 			}
-			if ended && hasAction(acts, dto.ActionRetry) {
+			if ended && hasAction(acts, dto.ActionRetry) && str(tk.FailureCode) != dto.FailRoundLimit {
 				k.Must(k.F.Retry(k.Ctx, task.ID))
 				log = append(log, "retry")
+				continue
+			}
+			// a task at its round limit is retried from a step of choice half of the time: it
+			// must never go past an approval nobody gave again
+			if ended && hasAction(acts, dto.ActionRetry) && r.Intn(2) == 0 {
+				from := flow.RetryFrom(tk, steps)
+				k.Must(k.F.RetryWith(k.Ctx, task.ID, flow.RetryInput{From: from[r.Intn(len(from))]}))
+				log = append(log, "retry from")
+				seen["retry from"]++
 				continue
 			}
 			if ended {

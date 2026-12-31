@@ -214,7 +214,7 @@ describe('Task page', () => {
     const t = server.task(130)!
     t.failure_code = 'time_limit'
     server.emit('task', { id: 130 })
-    expect(await screen.findByText(/Create a new task with a higher time limit/)).toBeInTheDocument()
+    expect(await screen.findByText(/Retry it and choose a higher time limit/)).toBeInTheDocument()
     expect(screen.queryByText(/Retry with a longer time limit/)).not.toBeInTheDocument()
   })
 })

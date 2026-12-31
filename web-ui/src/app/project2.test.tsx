@@ -550,7 +550,7 @@ describe('New task: suggest facts', () => {
 
   it('starts from the project default and sends null until the person touches the box', async () => {
     const user = userEvent.setup()
-    const { server } = renderApp('/tasks/new')
+    const { server } = renderApp('/tasks/new?project=1')
     await fill(user)
     const box = screen.getByRole('checkbox', { name: /Suggest facts for project memory/ })
     expect(box).toBeChecked()
@@ -562,7 +562,7 @@ describe('New task: suggest facts', () => {
 
   it('an unchecked box sends false, and a project whose default is off starts unchecked', async () => {
     const user = userEvent.setup()
-    const { server } = renderApp('/tasks/new')
+    const { server } = renderApp('/tasks/new?project=1')
     await fill(user)
     await user.click(screen.getByRole('checkbox', { name: /Suggest facts for project memory/ }))
     await user.click(screen.getByRole('button', { name: 'Start task' }))
@@ -572,10 +572,10 @@ describe('New task: suggest facts', () => {
 
   it('follows the project when another one is chosen', async () => {
     const user = userEvent.setup()
-    const { server } = renderApp('/tasks/new')
+    const { server } = renderApp('/tasks/new?project=1')
     server.projects[1]!.suggest_facts = false
     await fill(user)
-    await user.click(screen.getByRole('radio', { name: 'game' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Project' }), 'game')
     expect(screen.getByRole('checkbox', { name: /Suggest facts for project memory/ })).not.toBeChecked()
   })
 })

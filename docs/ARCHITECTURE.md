@@ -112,7 +112,7 @@ One initial migration, `0001_init.sql`. All ids are `bigint generated always as 
 | `tasks` | `project_id`, `repository_id`, `created_by`, `title`, `description`, `done_when`, `worker_id` null (pin), `on_node_lost`, `time_limit_s`, `pipeline_name`, `pipeline` jsonb (**full copy**), `status`, `human_reason`, `failure_code`, `failure_message`, `current_step_id`, `base_sha`, `patch_path`, `patch_sha256`, `additions`, `deletions`, `tests_changed` bool, `approve_at` (not used any more), `branch`, `head_sha`, `pr_url`, `started_at`, `finished_at`, `updated_at` |
 | `steps` | `task_id`, `position`, `key`, `type`, `name`, `status`, `attempt` int (0 until first queued), `loops_used`, `slots` int (**-1 = whole worker**), `queued_at`, `worker_id`, `lease_expires_at`, `reserved_worker_id`, `phase`. Unique (`task_id`,`key`) |
 | `step_runs` | `step_id`, `attempt`, `worker_id`, `status`, `started_at`, `finished_at`, `duration_s`, `exit_code`, `reason_code`, `message`, `review` jsonb, `question`, `answer`, `peak_ram_mb`, `usage` jsonb, `patch_path`, `patch_sha256`, `log_path`, `log_size`, `log_truncated`. Unique (`step_id`,`attempt`) |
-| `task_notes` | `task_id`, `kind` (`send_back`,`answer`,`check_failed`,`review`), `step_key`, `body` (feedback for the next prompt) |
+| `task_notes` | `task_id`, `kind` (`send_back`,`answer`,`check_failed`,`review`,`retry`,`restart`), `step_key`, `body` (feedback for the next prompt; `retry` is the failure a retry follows, `restart` the message the user gave when the task started again, `''` allowed, migration `0017_retry_notes.sql`) |
 | `task_events` | `task_id`, `at`, `status`, `step_key`, `text` (timeline and 12-hour sparkline) |
 
 ### Round 2 additions (migration `0004_round2.sql`)
@@ -164,6 +164,9 @@ Text rules (`internal/flow/prtext.go`, `internal/redact`):
 - **Redaction:** `redact.Clean(text, Known)` returns the text with each match replaced by `[removed]` and the sorted kinds found (`secret`, `login`, `address`, `email`, `token`, `password`), never values. It is idempotent. `Known` comes from the hook `Flow.KnownFor` (set in `api.New`, `api/prknown.go`; nil in tests = patterns only): project secrets (decrypted), secrets and logins/hosts of the project's services and of the worker services it switched on, the repository token, the git account token and user name, and the host of `PUBLIC_URL`. A value that cannot be decrypted fails the call. Known secrets (at least 6 characters) are hidden in every form the log masker hides (`masker.TextWith`); logins and addresses are whole words of at least 3 characters, except generic ones (`postgres`, `root`, `localhost`, ...). Patterns: private keys, token shapes (`ghp_`, `github_pat_`, `glpat-`, `sk-`, `AKIA`, `xox?-`, JWT, `Bearer`), `password|token|secret|api_key` assignments (after `=` always; after `:` only a value with a digit or symbol), URLs with a user name or password, URLs whose host is an IP, has no dot or ends in `.local .lan .internal .home.arpa .test`, those host names, IPv4 (not `127.0.0.1`, `0.0.0.0`), IPv6, and email addresses (not `git@host`, not `pkg@v1.2.3`). Best effort.
 - **Use:** at claim (`dispatch/claim.go`, inside the transaction that locks the task) and in `ProcessOpenPR`: the stored edit, else the written text, both cleaned again. The branch name `farm/task-<id>-<slug>` is made from the cleaned title (`Flow.BranchFor`). The commit author is the chosen profile, else `COMMIT_AUTHOR_NAME` / `COMMIT_AUTHOR_EMAIL`.
 - **Editing:** allowed while the task is not `canceled` or `completed` and the `pull_request` step is `pending`, `queued` or `error` (a failed step, so Retry uses the edit). Check and write are one flow transaction that locks the task, like Approve and the claim. `SendBack` clears the text and keeps the author; Retry keeps both. A text with something redact would remove is refused (400, field names the kind, never the value).
+
+### Retry notes, log times (migration `0017_retry_notes.sql`, protocol revision 12)
+`task_notes.kind` also accepts `restart` (Down deletes those rows and puts the old check back). A log gets a small file next to it, `DATA_DIR/tasks/<task>/<step>-<attempt>.times`: one line `<byte offset> <unix seconds>` per accepted log chunk, at most one per second, the offset being that of the stored log file (what the log route counts, so a log cut at 50 MB stops getting lines and keeps the old ones). A failure to write it never fails the upload; an older log has none.
 
 ### Services (migration `0015_services.sql`, protocol revision 9)
 A service is something an agent may use, owned by a project or by a worker (exactly one). Two types: `external` (already running; the farm only passes its address and login as variables) and `started` (the worker starts it next to the step, from a Compose text).
@@ -233,8 +236,9 @@ All transitions live in one package, `internal/flow`, each in one DB transaction
 | Answer | Note saved; same step `queued`, attempt+1, with the work so far |
 | Approve | Passes `approval` and queues the next step in the same transaction. No waiting time, no undo |
 | Send back (from `approval`, or `failed` with `round_limit`, `blocked`, `no_changes` or `push_failed`) | Note saved, all `loops_used` = 0, first `agent` step `queued`, later steps `pending` |
-| Retry (other failures) | Same step `queued`, attempt+1 |
-| Cancel | Task `canceled`; a running step is stopped through the next heartbeat |
+| Retry (a `failed` task whatever the code, a `canceled` one, a task whose step is `lost`) | One transaction. `from` (default: the step the task stands at; any step from after the last passed `pull_request` up to the current one, never later, so nothing can run behind an approval that was not given) is queued with attempt+1, the steps after it that are not `pending` become `pending`, every `loops_used` = 0. Patch, `base_sha`, reports, notes and branch stay. Notes: `retry` with the failure for the step that failed (and, when `from` is another step, for `from` with the failed step's name in front) and always a `restart` note for `from` with the user's message. A changed `pipeline` (same steps, ids, types and order; checked like task creation) replaces the task's own copy, never the saved pipeline, and the step names and slots follow it. A larger `time_limit_s` may be given; a task whose used run time is at or over its limit is refused without one. The edited pull request text is cleared when an agent step before the current one is redone. A just canceled step whose worker (revision 12) still lists it in its heartbeat and has no patch yet is waited for for up to 60 s (409 `wrong_state`) |
+| Cancel | Task `canceled`; a running step is stopped through the next heartbeat. A worker of revision 12 then sends the changes of the stopped agent step (`PUT patch` is accepted for a `canceled` run of that worker while the task is `canceled`, its attempt is still the step's, it ended less than 15 minutes ago, no patch is stored yet and the body is not empty), which become the task's changes (timeline: "The changes made so far were kept: +A -D") |
+| Result `error` of an agent step that keeps changes | The patch the worker sent (timeout, out of memory, harness failed, stopped on the worker) is adopted as the task's changes before the step fails. An empty, missing or unusable patch never replaces the changes the task has |
 | Remaining time <= 0 | Task `failed`/`time_limit` |
 
 - `max` counts returns to code. A check runs at most `max+1` times. UI: "Round {loops_used+1} of {max+1}".
@@ -353,14 +357,15 @@ returns `{"items":[TaskRow],"total":31,"status_counts":{"all","needs_human","fai
 TaskRow = {"id":127,"title":"...","subtitle":"Round 2 of 3","project":{"id","name","color"},
   "status":"running","human_reason":null,"failure_code":null,
   "stage_label":"Tests, running","segments":["passed","running","pending","pending","pending"],
-  "additions":214,"deletions":38,"worker":{"id","name"},"pr_url":null,"branch":null,"updated_at":"..."}
+  "additions":214,"deletions":38,"worker":{"id","name"},"pr_url":null,"branch":null,"updated_at":"...",
+  "started_at":null,"finished_at":null,"run_time_s":840}
 ```
-`segments` values: `passed, running, waiting, failed, pending`. `waiting` (amber) means the current step needs the user.
+`started_at` is when the first step began (null: never), `finished_at` when the task ended, `run_time_s` the time agents and scripts worked on it (what the time limit counts; one query for the whole page). `segments` values: `passed, running, waiting, failed, pending`. `waiting` (amber) means the current step needs the user.
 
 `GET /api/tasks/{id}` is TaskRow plus:
 ```json
 {"description":"...","done_when":"","repository":{"id","name","url","provider","base_branch"},"base_sha":"...",
- "pipeline_name":"Default","pipeline":Spec,"on_node_lost":"ask","time_limit_s":7200,"run_time_s":840,
+ "pipeline_name":"Default","pipeline":Spec,"on_node_lost":"ask","time_limit_s":7200,
  "worker_pin":null,"queue_reason":"windows is free, the step starts in a moment","failure_message":null,
  "question":null,"patch_sha256":"...","tests_changed":true,"tokens":{"input":0,"output":0},
  "steps":[{"id":456,"key":"code","type":"agent","name":"Code","profile":"claude","status":"passed","attempt":2,
@@ -371,18 +376,20 @@ TaskRow = {"id":127,"title":"...","subtitle":"Round 2 of 3","project":{"id","nam
  "events":[{"at","status","step_key","text"}],
  "actions":["approve","send_back","cancel"]}
 ```
-`actions` is computed by the server: `approve, send_back, answer, retry, wait_for_worker, retry_elsewhere, cancel`. **The UI shows exactly these.**
+`actions` is computed by the server: `approve, send_back, answer, retry, wait_for_worker, retry_elsewhere, cancel`. **The UI shows exactly these.** `retry` is offered for every `failed` task (also at the round limit, after `send_back`, and with the time used up: the window asks for a larger limit) and every `canceled` task that has a step to start from, not in an archived project. TaskDetail also has `retry_from` (the step keys `from` may name, in step order; empty when there is no retry), `commit_author_id`, and `retry_messages` (`[{"at","text"}]`, the non-empty messages of earlier restarts, oldest first). `run_time_s` is in TaskRow.
 
 | Call | Request | Notes |
 |---|---|---|
 | `POST /api/tasks` | `{"project_id","repository_id","base_branch","description","done_when","pipeline_name","pipeline":Spec,"worker_id":null,"on_node_lost","time_limit_s"}` | 201 TaskDetail. Title = first line, max 80 characters |
 | `POST /api/tasks/preview` | `{"project_id","repository_id","pipeline","worker_id"}` | see below |
 | `POST /api/tasks/{id}/approve` | `{"patch_sha256","step"}` | 409 `diff_changed` if the diff is no longer the one shown; 409 `wrong_state` if `step` (the key of the approval shown, may be empty) is not the approval the task waits at, so a double click passes one approval only |
-| `.../retry`, `.../cancel` | `retry`: optional `{"browser": true\|false}`; none for `cancel` | `retry` (and `send-back`): 409 `wrong_state` in an archived project, where the dashboard does not offer them. An empty body is the plain retry. `browser`, in the same transaction, changes the task's own pipeline copy for the step that runs again (`false`: `browser: false` and no `browser` in its needs; `true`: the field removed); the saved pipeline never changes. 400 `invalid` (field `browser`) for a step that runs no agent. The timeline line says "with the browser" / "without the browser" when the value changed |
+| `.../retry` | optional `{"from":"plan","text":"...","pipeline":Spec,"time_limit_s":14400}`; every field optional, an empty body is the plain retry | Allowed for a `failed` task (every code), a `canceled` one, or a task whose step is `lost`; else 409 `wrong_state`; also 409 in an archived project and while a just canceled worker still saves its work (see section 5). 400 `invalid` with `fields.from` (unknown step, or one that is not in `retry_from`), `text` (over 20000 characters), `time_limit_s` (not above the used run time, over 72 hours, or the limit is used up and none is given), `pipeline` (another step list, or a project function) or `steps.<id>.<field>` (a setting task creation would refuse). Answer: TaskDetail |
+| `.../cancel` | none | |
 | `.../send-back`, `.../answer` | `{"text"}` | text required |
-| `.../worker-lost` | `{"action":"wait"\|"retry","browser"?}` | `wait` for a removed worker: 409 `wrong_state`; `browser` as for retry, with action `retry` only (400 `invalid` with `wait`) |
+| `.../worker-lost` | `{"action":"wait"\|"retry"}` | `wait` for a removed worker: 409 `wrong_state`. The dashboard uses `.../retry` for "Retry on another worker"; this route stays for API users |
 | `GET .../diff` | | `{"base_sha","patch_sha256","files":[{"path","old_path","status","additions","deletions","is_test","binary","patch","truncated"}]}`; max 500 KB per file |
 | `GET .../steps/{step_id}/log?attempt=&offset=` | | `text/plain`; headers `X-Log-Size`, `X-Log-Complete` |
+| `GET .../steps/{step_id}/log-times?attempt=&offset=` | | `{"times":[[0,1767139200],[5120,1767139203]]}`: pairs of a byte offset in the stored log and unix seconds, ascending; from that byte on the log was written at about that time. The first pair is the last one at or before `offset`, then all after it. `[]` for a log without times (an older one) |
 
 Actions return the new TaskDetail, or 409 `wrong_state`.
 
@@ -526,7 +533,7 @@ Response: `{"worker_id","name","slot_cpus":2,"slot_memory_mb":4096,"heartbeat_s"
  "problems":[{"code":"docker_down","message":"Docker is not running","fix":"Start Docker Desktop","blocking":true}]}
 ```
 `state`: `ready|paused|draining`. `phase`: `prepare|agent|check|upload`.
-Response: `{"paused":false,"stop":[{"step_id":456,"attempt":1,"reason":"canceled"|"stale"}]}`. On `stop` the node kills the container, deletes the folder and sends no result.
+Response: `{"paused":false,"stop":[{"step_id":456,"attempt":1,"reason":"canceled"|"stale"}]}`. On `stop` the node kills the container, deletes the folder and sends no result; for the reason `canceled` an agent step that keeps changes first sends them with `PUT patch` (revision 12, see below).
 
 *Instructions (protocol revision 7, migration `0010_worker_instructions.sql`, table `worker_instructions`).* The answer also carries `"instructions":[{"id":7,"kind":"add_local"|"remove_local"|"clear_limit","name":"local-qwen3-30b","endpoint":"http://192.0.2.10:1234","model":"qwen3-30b-a3b","context":32768}]` (never null; `endpoint`, `model` and `context` are empty for a remove), and the request may carry `"instruction_results":[{"id":7,"state":"done"|"failed","message":""}]` (omitted when empty). The dashboard creates them: `POST /api/workers/{id}/local-models` `{machine_id, model}` (202 with the worker; 400 `fields.model|machine`; 409 `worker_update_required` for a worker below revision 7 or one that has not said hello), `DELETE /api/workers/{id}/local-models/{profile}` (a local OpenCode profile of that worker; 404 otherwise) and `DELETE /api/workers/{id}/instructions/{instruction}` (cancel one the worker has not been given yet; one that was sent is not cancelled, 404). States: `pending` (not given yet, e.g. the worker is offline), `sent` (given in a heartbeat answer; given again in every answer until the result arrives; failed with "The worker did not answer in time." after 30 minutes; a `done` that arrives later still counts), `done`, `failed`, `canceled`; a newer request for the same profile cancels the open one. The share address is the machine's report (`share.url` without `/v1`) and the id is the one the loaded entry has on the share (for Ollama and OpenAI-compatible servers the model name); the context is the one saved for the model, else the loaded one. `Worker.instructions`, `Worker.can_install` and `ProfileInfo.machine` (from the newest finished add of that profile) show them. `clear_limit` (migration `0012_instruction_clear_limit.sql`) is created by `POST /api/tasks/{id}/try-again` (200 `{asked, need_update}`; 404 when no worker of the project holds a limit), carries only `name`, and the farm also sets the profile ready in its stored hello. What the worker may do with an instruction is in docs/SECURITY.md and docs/WORKER.md.
 
@@ -565,6 +572,8 @@ All step calls take `?attempt=N`; the server checks this node holds that attempt
 
 **Revision 5.** The assignment gains `local` (null when unused, last field): `{"endpoint","model","context","harness"}` for a step that runs on a model machine. The worker runs that harness against the endpoint with no profile of its own and builds the OpenCode image on first use if it is missing. `RevisionMachine = 5`: an older worker is never given such a step.
 
+**Revision 12.** A step that keeps changes sends its patch also when it ends in an error (`timeout`, `out_of_memory`, `harness_failed`, `stopped_on_worker`; the same `PUT patch` and `result.patch` as for a pass, best effort, an empty patch is not sent, `setup_failed` sends none, the secret check of 7.2 applies; when the server does not take it the error is reported without it). When the stop reason is `canceled` the worker, after the container is dead, collects the changes the same way (at most 2 minutes), sends them with `PUT patch` and ends silently as before; a 409 or any error is only logged. `RevisionCancelPatch = 12`. An older worker sends no patch in these cases; a newer worker with an older server gets 409 and ends silently.
+
 **Revision 11.** `effort` of the assignment also counts for a step on a local profile of the worker (before, the worker ignored it and the server sent none). Only the step's own effort is sent, never the component's. `RevisionLocalEffort = 11`: such a step with an effort is not given to an older worker (`stepNeedsUpdate`, which looks at the worker's profile); without an effort nothing changes.
 
 Unused objects are null. `reason_code`: `setup_failed, timeout, harness_failed, no_verdict, clone_failed, patch_failed, push_failed, out_of_memory, stopped_on_worker, container_gone, usage_limit, sign_in_required, draining`.
@@ -597,7 +606,7 @@ retention: {failed_step_hours: 24, step_log_days: 7, cache_max_disk_percent: 80}
    - Docker keeps the container's output in at most two files of 50 MB (`--log-driver json-file --log-opt max-size=50m --log-opt max-file=2`), so a step that prints without end cannot fill the worker disk through Docker's own log. `docker logs --follow` reads across a rotation (tested); only a replay after a restart of a step that printed more than that starts at the oldest kept bytes.
    - Env values are passed as `-e NAME` with the value in the docker client's environment, never on the command line.
 3. **Stream.** Read `docker logs -f`, render to readable lines, mask, write to file, upload every 1-2 s.
-4. **Collect.** Agent steps: cumulative `git diff --binary --full-index base_sha`. See 7.5 for how.
+4. **Collect.** Agent steps: cumulative `git diff --binary --full-index base_sha`. See 7.5 for how. The same patch is collected, best effort, when the step ends in a timeout, out of memory, a harness failure or `farm-node stop`, and, after the container is dead, when the server canceled the step (revision 12).
 5. **Report, clean.** Check the patch for the step's own secret values (project secrets it was given, the repository token, the agent key and login, in the forms the masker hides, added lines only): a hit fails the step with `patch_failed` and names the secret, never its value; the same check runs before the push. Save a refreshed Codex login (also when the step is stopped or taken away, or the worker shuts down after the container ended). Upload the patch, wait for the log to be fully uploaded, send the result, remove container and network. Delete the folder on success; keep it 24 h on failure, without the copy of the Codex login and env files.
 
 - `pull_request`: fresh clone at `base_sha`, apply the patch, commit with hooks disabled, push only to `farm/task-<id>-<slug>`. The node refuses any ref not starting with `farm/`. Force-push is allowed on that branch only, so a retry is safe. When GitHub refuses a push because it changes a workflow file, the failure text (`flow.errorText`) names the missing permission; the code stays `push_failed`.
@@ -776,7 +785,7 @@ One Mac, no network accounts. Builds the image; starts compose as `farm-e2e-<pid
 | 7 | Two one-slot tasks and a whole-worker task | The small ones overlap; the whole-worker task runs alone and is not overtaken |
 | 8 | Pause from each side; cancel a running task | No new claims; container gone |
 
-Scenarios 9 to 21 came with rounds 1 and 2, 22 to 27 with round 3; the script names each one.
+Scenarios 9 to 21 came with rounds 1 and 2, 22 to 27 with round 3; scenario 32 is retry (a canceled step keeps its changes, a retry with a message and a changed model starts from them); the script names each one.
 
 Afterwards the orchestrator checks in a browser: setup, connect worker dialog, New project, New task, live log, diff, approve.
 

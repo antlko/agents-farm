@@ -172,6 +172,7 @@ func (a *App) coreRoutes() []Route {
 		ses("GET /api/tasks/{id}/diff", plain(a.taskDiff)),
 		ses("GET /api/tasks/{id}/patch", plain(a.taskPatch)),
 		ses("GET /api/tasks/{id}/steps/{step_id}/log", plain(a.stepLog)),
+		ses("GET /api/tasks/{id}/steps/{step_id}/log-times", plain(a.logTimes)),
 
 		ses("GET /api/projects", plain(a.listProjects)),
 		ses("POST /api/projects", plain(a.createProject)),

@@ -11,13 +11,13 @@ import { setNeedsCount, setPageTitle } from '../lib/title'
 import { ago } from '../lib/format'
 
 describe('Cancel task', () => {
-  it('asks first, says the work is discarded, and only then cancels', async () => {
+  it('asks first, says the work is kept and the task can be retried, and only then cancels', async () => {
     const user = userEvent.setup()
     const { server } = renderApp('/tasks/128')
     await user.click(await screen.findByRole('button', { name: 'Cancel task' }))
     const box = screen.getByRole('alertdialog')
-    expect(within(box).getByText(/discarded/)).toBeInTheDocument()
-    expect(within(box).getByText(/cannot be restarted/)).toBeInTheDocument()
+    expect(within(box).getByText(/work done so far is kept/)).toBeInTheDocument()
+    expect(within(box).getByText(/retry the task later/)).toBeInTheDocument()
     expect(server.task(128)!.status).not.toBe('canceled')
     await user.click(within(box).getByRole('button', { name: 'Keep task' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
@@ -123,6 +123,7 @@ describe('LogView reads in bytes', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
+        if (url.includes('/log-times')) return new Response('{"times":[]}', { status: 200 }) // the times of the bytes: none here
         const offset = Number(new URL(url, 'http://x').searchParams.get('offset'))
         calls.push(offset)
         const part = body.slice(offset, offset + cap)
@@ -162,6 +163,7 @@ describe('LogView reads in bytes', () => {
       vi.fn(
         (url: string) =>
           new Promise<Response>((resolve) => {
+            if (url.includes('/log-times')) return resolve(new Response('{"times":[]}', { status: 200 }))
             const step = new URL(url, 'http://x').pathname.split('/')[5]
             release.push(() => resolve(new Response(`log of ${step}\n`, { status: 200, headers: { 'X-Log-Size': '12', 'X-Log-Complete': 'true' } })))
           }),

@@ -7,7 +7,7 @@ const panel = () => within(screen.getByRole('complementary', { name: 'Task summa
 describe('New task', () => {
   it('walks through the side-panel states', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     expect(await screen.findByText('Describe the task')).toBeInTheDocument()
     expect(panel().getByRole('button', { name: 'Start task' })).toBeDisabled()
     await user.type(screen.getByLabelText('What should be done, and why?'), 'Fix the login redirect')
@@ -37,7 +37,7 @@ describe('New task', () => {
 
   it('Do not ask me questions turns the questions of every step off and on', async () => {
     const user = userEvent.setup()
-    const { server } = renderApp('/tasks/new')
+    const { server } = renderApp('/tasks/new?project=1')
     await user.selectOptions(await screen.findByLabelText('Pipeline'), 'Plan first')
     const box = await screen.findByRole('checkbox', { name: 'Do not ask me questions' })
     expect(box).toBeChecked() // no built-in component asks
@@ -59,7 +59,7 @@ describe('New task', () => {
   })
 
   it('has no deferred controls', async () => { // round 2: project memory is built (the Suggest facts box), so it is no longer in this list
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     await screen.findByText('Describe the task')
     for (const text of [/Attach files/i, /Visual test/i, /Save as new pipeline/i, /coming soon/i]) expect(screen.queryByText(text)).not.toBeInTheDocument()
   })
@@ -77,7 +77,7 @@ describe('New task', () => {
   })
 
   it('asks for a project first when there is none', async () => {
-    renderApp('/tasks/new', { seed: 'empty' })
+    renderApp('/tasks/new?project=1', { seed: 'empty' })
     expect(await screen.findByText('Create a project first')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'New project' })).toHaveAttribute('href', '/projects/new')
   })

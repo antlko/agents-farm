@@ -136,7 +136,7 @@ function Callouts({ task }: { task: TaskDetail }) {
   if (task.status === 'needs_human' && task.human_reason === 'worker_lost')
     return (
       <Notice tone="warning" title="The worker went away while this step was running" role="status">
-        <b>Keep waiting</b> continues when the worker comes back. <b>Retry on another worker</b> starts the step again from the last saved work. Check the worker on its{' '}
+        <b>Keep waiting</b> continues when the worker comes back. <b>Retry on another worker</b> starts the step again on another worker. What the lost worker did is not kept. Check the worker on its{' '}
         {task.worker ? <Link to={`/workers/${task.worker.id}`}>page</Link> : 'page'}.
       </Notice>
     )

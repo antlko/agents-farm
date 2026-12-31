@@ -20,7 +20,7 @@ const panel = () => within(screen.getByRole('complementary', { name: 'Task summa
 describe('New task: the steps', () => {
   it('goes red when the chosen worker cannot run a step', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     await user.type(await screen.findByLabelText('What should be done, and why?'), 'Anything')
     await screen.findByText('Starts right away')
     await user.selectOptions(screen.getByLabelText('Worker'), 'office-linux')
@@ -31,7 +31,7 @@ describe('New task: the steps', () => {
 
   it('edits steps for this task only, and can undo', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     const list = await screen.findByRole('list', { name: 'Pipeline steps' })
     expect(names(list)).toEqual(['Code', 'Review', 'Approve', 'Pull request'])
     await add(user, /^Script check/)
@@ -53,7 +53,7 @@ describe('New task: the steps', () => {
 
   it('removes any step, Approve and Pull request too, with undo', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     const list = await screen.findByRole('list', { name: 'Pipeline steps' })
     for (const step of ['Review', 'Approve', 'Pull request']) await user.click(screen.getByRole('button', { name: `Remove ${step}` }))
     expect(names(list)).toEqual(['Code'])
@@ -63,7 +63,7 @@ describe('New task: the steps', () => {
 
   it('does not start while a field holds a text that cannot be its value, and forgets it with another pipeline', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     await user.type(await screen.findByLabelText('What should be done, and why?'), 'Anything')
     await screen.findByText('Starts right away')
     await more(user)
@@ -80,7 +80,7 @@ describe('New task: the steps', () => {
 
   it('moves with Alt and an arrow, says what happened, and keeps the focus on the step', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     const list = await screen.findByRole('list', { name: 'Pipeline steps' })
     await add(user, /^Script check/)
     const row = within(list).getByRole('button', { name: /^Tests/ })
@@ -97,7 +97,7 @@ describe('New task: the steps', () => {
 
   it('a planner is a step like any other: there is no "Plan first" box', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     const list = await screen.findByRole('list', { name: 'Pipeline steps' })
     expect(screen.queryByRole('checkbox', { name: /Plan first/ })).not.toBeInTheDocument()
     await add(user, /^Planner/)
@@ -108,7 +108,7 @@ describe('New task: the steps', () => {
 
   it('Enter in a field of a step does not start the task', async () => {
     const user = userEvent.setup()
-    const { server } = renderApp('/tasks/new')
+    const { server } = renderApp('/tasks/new?project=1')
     await user.type(await screen.findByLabelText('What should be done, and why?'), 'Anything')
     await screen.findByText('Starts right away')
     await user.type(screen.getByLabelText('Step name'), ' it{Enter}')
@@ -162,7 +162,7 @@ describe('New task: the steps', () => {
 
   it('Codex gets the Codex models and no helpers', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     await screen.findByRole('list', { name: 'Pipeline steps' })
     await more(user)
     expect(await screen.findByRole('checkbox', { name: /Researcher/ })).toBeInTheDocument()

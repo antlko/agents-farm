@@ -93,9 +93,9 @@ func TestDiffOfATaskWhosePatchFileWasChangedIsRefused(t *testing.T) {
 	}
 }
 
-// The retry body is optional: none is the plain retry, {"browser": false} also
-// switches the browser off for the step in the task's own copy, a wrong body is refused.
-func TestRetryBodyIsOptionalAndTakesTheBrowser(t *testing.T) {
+// The retry body is optional: none is the plain retry, a wrong body is refused, and a
+// pipeline in the body switches the browser off for the step in the task's own copy only.
+func TestRetryBodyIsOptionalAndTakesThePipeline(t *testing.T) {
 	e := newEnv(t)
 	e.signUp()
 	n := e.newWorker("vm")
@@ -109,11 +109,17 @@ func TestRetryBodyIsOptionalAndTakesTheBrowser(t *testing.T) {
 	fail()
 	e.mustStatus(e.browser("POST", url, nil), 200)
 	fail()
-	if r := e.browser("POST", url, map[string]any{"browser": "yes"}); r.StatusCode != 400 {
+	if r := e.browser("POST", url, map[string]any{"from": 5}); r.StatusCode != 400 {
 		t.Fatalf("a wrong body: %d %s", r.StatusCode, r.Body)
 	}
-	e.mustStatus(e.browser("POST", url, dto.RetryRequest{Browser: ptr(false)}), 200)
 	row, err := e.k.St.Q().TaskByID(e.k.Ctx, task.ID)
+	e.k.Must(err)
+	spec, err := flow.SpecOf(row)
+	e.k.Must(err)
+	off := false
+	spec.Steps[0].Browser = &off
+	e.mustStatus(e.browser("POST", url, dto.RetryRequest{Pipeline: &spec}), 200)
+	row, err = e.k.St.Q().TaskByID(e.k.Ctx, task.ID)
 	e.k.Must(err)
 	if got, err := flow.SpecOf(row); err != nil || got.Steps[0].UsesBrowser() {
 		t.Fatalf("the task's copy: %v %s", err, row.Pipeline)

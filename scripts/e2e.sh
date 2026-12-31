@@ -3,7 +3,7 @@
 #
 # Builds the server image, starts it with Postgres through Docker Compose as a
 # throwaway project (farm-e2e-<pid>), installs TWO workers through the real
-# /install.sh, and drives thirty-one scenarios through the same HTTP API the
+# /install.sh, and drives thirty-two scenarios through the same HTTP API the
 # dashboard uses. The "agent" is a shell script (test/e2e/agent.sh), so no real
 # claude or codex is started and no network account is needed. Everything is
 # removed at the end.
@@ -23,7 +23,7 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT="farm-e2e-$$"
 TAG="e2e-$$"
 RUNNER_IMAGE="${E2E_RUNNER_IMAGE:-farm-e2e-runner:1}"
-ONLY="${E2E_ONLY:-1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31}"
+ONLY="${E2E_ONLY:-1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32}"
 LEASE=15
 
 # ---------- output helpers ----------
@@ -1680,6 +1680,47 @@ scenario_31() {
   api_ok DELETE "/api/projects/$PROJ/services/$sid" >/dev/null
 }
 
+# A step that already wrote a file is canceled: its changes reach the task, the task is retried from the same step with a
+# message and a changed model for this task only, and the second run finds the file and the message.
+scenario_32() {
+  local id sid body detail branch
+  id="$(new_task "$PROJ" "$REPO_ID" "E2E Quick" "[e2e:s32] Write a file, get canceled, start again with a message")"
+  wait_until 120 "the first run to write its file" log_has "$id" code "E2E: s32 work written" 1
+  api_ok POST "/api/tasks/$id/cancel" '{}' >/dev/null
+  expect_eq "task status" "$(task_status "$id")" canceled
+  # the worker kills the container, then sends the changes made so far
+  has_s32_file() { api_ok GET "/api/tasks/$id/diff" | jq -e '.files[] | select(.path=="s32.txt")' >/dev/null; }
+  wait_until 120 "the changes of the canceled step to show in the task's diff" has_s32_file
+  note "ok: the diff of the canceled task has s32.txt"
+  detail="$(task_json "$id")"
+  printf '%s' "$detail" | jq -e '.actions == ["retry"] and .retry_from == ["code"]' >/dev/null || die "actions or retry_from: $(printf '%s' "$detail" | jq -c '[.actions, .retry_from]')"
+  printf '%s' "$detail" | jq -e '.events[].text | select(startswith("The changes made so far were kept"))' >/dev/null || die "the timeline does not say the changes were kept"
+  sid="$(step_id "$id" code)"
+  api_ok GET "/api/tasks/$id/steps/$sid/log-times?attempt=1" | jq -e '.times | length >= 1 and (.[0][0] == 0)' >/dev/null || die "the log of the first run has no times"
+  note "ok: retry is offered from code; the log has times"
+  body="$(printf '%s' "$detail" | jq '{from:"code", text:"e2e-retry-text: also handle the empty case", time_limit_s:14400, pipeline:(.pipeline | .steps[0].model="e2e-model-32")}')"
+  api_ok POST "/api/tasks/$id/retry" "$body" >/dev/null
+  wait_state "$id" needs_human approval 240
+  detail="$(task_json "$id")"
+  printf '%s' "$detail" | jq -e '.time_limit_s == 14400 and (.retry_messages | length == 1) and (.events[].text | select(startswith("Retry: Code queued again: e2e-retry-text")))' >/dev/null || die "the retry is not in the task: $(printf '%s' "$detail" | jq -c '[.time_limit_s, .retry_messages]')"
+  printf '%s' "$detail" | jq -e '.events[].text | select(startswith("Changed for this task: "))' >/dev/null || die "the timeline does not name the changed step"
+  diff="$(api_ok GET "/api/tasks/$id/diff")"
+  seen="$(printf '%s' "$diff" | jq -r '.files[] | select(.path=="s32-seen.txt") | .patch')"
+  for want in '+file: 1' '+text: 1' '+work: 1' '+model: e2e-model-32'; do
+    printf '%s' "$seen" | grep -qF -- "$want" || die "the second run did not see '$want': $seen"
+  done
+  printf '%s' "$diff" | jq -e '.files[] | select(.path=="s32.txt")' >/dev/null || die "the file of the first run is gone from the diff"
+  note "ok: the second run found the file, the message, the work part and the new model"
+  api_ok GET /api/pipelines | jq -e '(if type=="array" then . else .items end)[] | select(.name=="E2E Quick") | .yaml | contains("e2e-model-32") | not' >/dev/null || die "the saved pipeline was changed"
+  api_ok GET "/api/tasks?limit=50" | jq -e --argjson i "$id" '.items[] | select(.id==$i) | .started_at != null and .run_time_s >= 0' >/dev/null || die "the list row has no start time"
+  approve "$id"
+  wait_state "$id" completed "" 120
+  branch="$(branch_of "$id")"
+  [ -n "$branch" ] || die "no branch was pushed"
+  git --git-dir="$REMOTE" show "$branch:s32.txt" >/dev/null || die "the branch lacks the file of the first run"
+  note "ok: pushed $branch with both files"
+}
+
 # ---------- run ----------
 PASSED=""; FAILED=""
 RESULT_LINES=""
@@ -1717,6 +1758,7 @@ for n in $ONLY; do
     29) title="LLM node on Ollama and on a plain OpenAI-compatible server: found by looking, load, unload, no load where it cannot" ;;
     30) title="a model machine per step: hold, load by the farm, switch, a second task waits, manual load refused, release; Install to worker and Remove" ;;
     31) title="Services: a check reaches the Postgres preset by name, the password is not in the log, nothing is left on the workers" ;;
+    32) title="a canceled step keeps its changes; retry with a message and a changed model starts from them; the log has times" ;;
     *) echo "Unknown scenario '$n'" >&2; exit 2 ;;
   esac
   say "${B}Scenario $n: $title${Z}"

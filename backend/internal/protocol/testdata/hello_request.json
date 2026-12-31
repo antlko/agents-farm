@@ -21,7 +21,7 @@
       "max_concurrent": 2
     }
   ],
-  "revision": 11,
+  "revision": 12,
   "docker_cpus": 8,
   "docker_memory_mb": 12000
 }

@@ -742,11 +742,22 @@ func (d *Dispatcher) promptInput(ctx context.Context, t *flow.Tx, task store.Tas
 		FactsInstructions: c.Project.FactsInstructions,
 		HasScript:         strings.TrimSpace(c.Spec.Run) != "", NeedsBrowser: slices.Contains(c.Spec.Needs, protocol.CapBrowser)}
 	var err error
-	if step.Type == pipeline.TypePlan || step.Type == pipeline.TypeAgent {
-		notes, err := t.Q.NotesOfTask(ctx, task.ID)
-		if err != nil {
-			return in, err
+	// what the user added when the task was started again: every step type reads it
+	allNotes, err := t.Q.NotesOfTask(ctx, task.ID)
+	if err != nil {
+		return in, err
+	}
+	restarted := false
+	for _, n := range allNotes {
+		if n.Kind == "restart" {
+			restarted = true
+			if strings.TrimSpace(n.Body) != "" {
+				in.Restarts = append(in.Restarts, n.Body)
+			}
 		}
+	}
+	if step.Type == pipeline.TypePlan || step.Type == pipeline.TypeAgent {
+		notes := allNotes
 		steps, err := t.Q.StepsOfTask(ctx, task.ID)
 		if err != nil {
 			return in, err
@@ -768,6 +779,11 @@ func (d *Dispatcher) promptInput(ctx context.Context, t *flow.Tx, task store.Tas
 		}
 		if in.PreviousReport, _, err = t.Q.LatestStepReport(ctx, step.ID); err != nil {
 			return in, err
+		}
+		if restarted && task.Action == "" {
+			if err := d.workDone(ctx, t, task, steps, step, &in); err != nil {
+				return in, err
+			}
 		}
 	}
 	if task.Action != "" {
@@ -811,6 +827,33 @@ func (d *Dispatcher) promptInput(ctx context.Context, t *flow.Tx, task store.Tas
 		}
 	}
 	return in, nil
+}
+
+// workDone fills "Work already done in this task" of a task that was started again: the
+// files the changes so far touch, and the newest reports of the agent steps that come
+// after this one (the earlier ones are in the prompt already).
+func (d *Dispatcher) workDone(ctx context.Context, t *flow.Tx, task store.Task, steps []store.Step, step store.Step, in *prompt.Input) error {
+	if task.PatchPath != nil {
+		// a patch that cannot be read is left out here: the step that needs the diff says so
+		if b, err := d.F.ReadPatch(task); err == nil {
+			for _, f := range flow.ParseDiff(b) {
+				in.WorkFiles = append(in.WorkFiles, f.Path)
+			}
+		}
+	}
+	for _, s := range steps {
+		if s.Type != pipeline.TypeAgent || s.Position <= step.Position {
+			continue
+		}
+		text, ok, err := t.Q.LatestStepReport(ctx, s.ID)
+		if err != nil {
+			return err
+		}
+		if ok {
+			in.WorkReports = append(in.WorkReports, prompt.StepReport{Name: s.Name, Text: text})
+		}
+	}
+	return nil
 }
 
 // settledSteps are the keys of the checks and reviews whose last verdict was good:

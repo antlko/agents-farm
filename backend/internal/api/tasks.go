@@ -15,6 +15,7 @@ import (
 	"agent-farm/internal/agents"
 	"agent-farm/internal/api/dto"
 	"agent-farm/internal/dispatch"
+	"agent-farm/internal/files"
 	"agent-farm/internal/flow"
 	"agent-farm/internal/httpx"
 	"agent-farm/internal/pipeline"
@@ -57,6 +58,8 @@ type refs struct {
 	// component is, by task id, the title of the component that works now; filled
 	// for running agent steps, where the subtitle names it ("" = none).
 	component map[int64]string
+	// runS is the run time of every task in seconds, from one query for the whole page.
+	runS map[int64]int
 }
 
 func (a *App) loadRefs(ctx context.Context, q store.Q, tasks []store.Task) (refs, error) {
@@ -66,10 +69,14 @@ func (a *App) loadRefs(ctx context.Context, q store.Q, tasks []store.Task) (refs
 		ids = append(ids, t.ID)
 		pids[t.ProjectID] = true
 	}
+	var err error
 	rf := refs{projects: map[int64]store.Project{}, workers: map[int64]store.Worker{}, steps: map[int64][]store.Step{},
-		problems: map[int64][]string{}, component: map[int64]string{}}
+		problems: map[int64][]string{}, component: map[int64]string{}, runS: map[int64]int{}}
 	if len(tasks) == 0 {
 		return rf, nil
+	}
+	if rf.runS, err = q.TasksRunSeconds(ctx, ids, a.F.Now()); err != nil {
+		return rf, err
 	}
 	ps, err := q.ProjectsByIDs(ctx, keys(pids))
 	if err != nil {
@@ -451,6 +458,7 @@ func (a *App) taskRow(rf refs, t store.Task, spec pipeline.Spec, question *strin
 		Status:  t.Status, HumanReason: t.HumanReason, FailureCode: t.FailureCode,
 		StageLabel: stageLabel(t, cur, steps, wname), Segments: segments(t, steps),
 		Additions: t.Additions, Deletions: t.Deletions, Worker: wref, PRURL: t.PRURL, Branch: t.Branch, UpdatedAt: utc(t.UpdatedAt),
+		StartedAt: utcp(t.StartedAt), FinishedAt: utcp(t.FinishedAt), RunTimeS: rf.runS[t.ID],
 	}
 	if queueText != nil && t.Status == dto.TaskQueued {
 		row.Subtitle = *queueText
@@ -829,10 +837,7 @@ func (a *App) detail(ctx context.Context, q store.Q, id int64) (dto.TaskDetail, 
 	if s, ok := qt[t.ID]; ok {
 		qtp = &s
 	}
-	used, err := q.TaskRunSeconds(ctx, t.ID, a.F.Now())
-	if err != nil {
-		return dto.TaskDetail{}, err
-	}
+	used := rf.runS[t.ID]
 	tin, tout, err := q.TaskTokens(ctx, t.ID)
 	if err != nil {
 		return dto.TaskDetail{}, err
@@ -865,15 +870,30 @@ func (a *App) detail(ctx context.Context, q store.Q, id int64) (dto.TaskDetail, 
 	if err != nil {
 		return dto.TaskDetail{}, err
 	}
+	env := a.actionEnv(rf, t, steps)
+	actions := flow.ActionsIn(t, steps, used, env)
+	retryFrom := []string{}
+	if slices.Contains(actions, dto.ActionRetry) || slices.Contains(actions, dto.ActionRetryElsewhere) {
+		retryFrom = flow.RetryFrom(t, steps)
+	}
+	notes, err := q.NotesOfTask(ctx, t.ID)
+	if err != nil {
+		return dto.TaskDetail{}, err
+	}
+	retryMessages := []dto.RetryMessage{}
+	for _, n := range flow.RetryMessages(notes) {
+		retryMessages = append(retryMessages, dto.RetryMessage{At: utc(n.CreatedAt), Text: n.Body})
+	}
 	return dto.TaskDetail{
 		TaskRow: a.taskRow(rf, t, spec, question, nil), Description: t.Description, DoneWhen: t.DoneWhen,
 		Repository: dto.RepositoryRef{ID: repo.ID, Name: repo.Name, URL: repo.URL, Provider: repo.Provider, BaseBranch: t.BaseBranch},
 		BaseSHA:    t.BaseSHA, PipelineName: t.PipelineName, Pipeline: spec, OnNodeLost: t.OnNodeLost, TimeLimitS: t.TimeLimitS,
-		RunTimeS: used, WorkerPin: pin, QueueReason: qtp, FailureMsg: t.FailureMessage, Question: question,
+		WorkerPin: pin, QueueReason: qtp, FailureMsg: t.FailureMessage, Question: question,
 		PatchSHA256: t.PatchSHA256, TestsChanged: t.TestsChanged, Tokens: dto.Tokens{Input: tin, Output: tout, CostUSD: cost},
 		Questions: qlist, Report: rep, Plan: plan, Artifacts: arts,
-		Steps: sd, Events: events, Actions: flow.ActionsIn(t, steps, used, a.actionEnv(rf, t, steps)),
+		Steps: sd, Events: events, Actions: actions,
 		Action: t.Action, SuggestFacts: t.SuggestFacts, Proposals: proposals, EarlierReports: a.earlierReports(t, steps, runs, rep),
+		RetryFrom: retryFrom, CommitAuthorID: t.CommitAuthorID, RetryMessages: retryMessages,
 	}, nil
 }
 
@@ -1192,14 +1212,15 @@ func (a *App) taskAction(fn func(context.Context, int64) error) func(http.Respon
 	}
 }
 
-// retry has an optional body ({"browser": true|false}); an empty one is the plain retry.
+// retry has an optional body (dto.RetryRequest); an empty one is the plain retry of the
+// step the task stands at.
 func (a *App) retry(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return
 	}
 	var req dto.RetryRequest
-	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<10))
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 512<<10))
 	if err != nil {
 		httpx.Err(w, dto.ErrInvalid, "The request body is not valid JSON for this call.", nil)
 		return
@@ -1210,7 +1231,7 @@ func (a *App) retry(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := a.F.RetryWith(r.Context(), id, req.Browser); err != nil {
+	if err := a.F.RetryWith(r.Context(), id, flow.RetryInput{From: req.From, Text: req.Text, Pipeline: req.Pipeline, TimeLimitS: req.TimeLimitS}); err != nil {
 		httpx.FromError(w, err)
 		return
 	}
@@ -1290,7 +1311,7 @@ func (a *App) workerLost(w http.ResponseWriter, r *http.Request) {
 	if !httpx.Read(w, r, &req, 4<<10) {
 		return
 	}
-	if err := a.F.WorkerLostWith(r.Context(), id, req.Action, req.Browser); err != nil {
+	if err := a.F.WorkerLost(r.Context(), id, req.Action); err != nil {
 		httpx.FromError(w, err)
 		return
 	}
@@ -1393,6 +1414,39 @@ func (a *App) stepLog(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set(protocol.HeaderLogSize, strconv.FormatInt(size, 10))
 	w.Header().Set(protocol.HeaderLogDone, strconv.FormatBool(run.Status != "running" && run.Status != "lost"))
 	_, _ = w.Write(body)
+}
+
+// logTimes is GET /api/tasks/{id}/steps/{step_id}/log-times?attempt=N&offset=K: when the
+// bytes of the stored log were written (see files.LogTimesPath), for the log route's offsets.
+func (a *App) logTimes(w http.ResponseWriter, r *http.Request) {
+	tid, ok1 := pathID(w, r, "id")
+	sid, ok2 := pathID(w, r, "step_id")
+	if !ok1 || !ok2 {
+		return
+	}
+	ctx, q := r.Context(), a.St.Q()
+	step, err := q.StepByID(ctx, sid)
+	if err != nil || step.TaskID != tid {
+		httpx.Err(w, dto.ErrNotFound, "That step does not exist.", nil)
+		return
+	}
+	attempt := step.Attempt
+	if v := r.URL.Query().Get("attempt"); v != "" {
+		if attempt, err = strconv.Atoi(v); err != nil || attempt < 1 {
+			httpx.Err(w, dto.ErrInvalid, "attempt must be a number.", nil)
+			return
+		}
+	}
+	offset, _ := strconv.ParseInt(r.URL.Query().Get("offset"), 10, 64)
+	out := dto.LogTimes{Times: [][2]int64{}}
+	if _, err := q.RunByStepAttempt(ctx, sid, attempt); err == nil {
+		if out.Times, err = a.Files.ReadLogTimes(files.LogTimesPath(tid, sid, attempt), max(offset, 0)); err != nil {
+			httpx.FromError(w, err)
+			return
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpx.JSON(w, http.StatusOK, out)
 }
 
 // machineRuns are the model switches of a task by step. A run that is still

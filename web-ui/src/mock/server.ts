@@ -332,6 +332,17 @@ export class MockServer {
     t(133, 'Update dotfiles for new terminal', 3, 'completed', 4, { age: 86400, additions: 12, deletions: 3, pr: 'https://github.com/example/dotfiles/pull/84', worker: 2 })
     t(134, 'Rename config keys', 3, 'needs_human', 1, { age: 7200, reason: 'worker_lost', worker: 4 })
     for (let i = 0; i < 9; i++) t(135 + i, `Housekeeping task ${i + 1}`, (i % 3) + 1, 'completed', 4, { age: 86400 * (i + 2), additions: i * 5, deletions: i, worker: 1 })
+    // old ones, at the end of the list: a canceled task that was retried before, a long text, a task whose time is used up
+    t(144, 'Cache the exchange rates', 1, 'canceled', 1, {
+      age: 86400 * 20, worker: 1, runS: 4380, additions: 40, deletions: 2,
+      retryMessages: [{ at: ago(now, 86400 * 20 + 3600), text: 'Also cover the case where the rates service is down.' }],
+    })
+    t(145, 'Migrate the settings page to the new form library', 1, 'completed', 4, {
+      age: 86400 * 21, worker: 1, runS: 5400, additions: 310, deletions: 190,
+      description: Array.from({ length: 14 }, (_, i) => `${i + 1}. Move the "${['profile', 'billing', 'security', 'alerts', 'API keys', 'team'][i % 6]}" form to the new library and keep its validation messages.`).join('\n'),
+      doneWhen: 'Every form saves, shows its errors next to the field, and the old library is no longer imported.\nThe tests for each form pass.\nNothing else on the page changed.\nThe bundle did not grow.\nThe pages look the same on a phone.\nThe keyboard order is the same as before.\nThe loading states are still shown.\nThe error pages are the same.\nThe docs name the new library.',
+    })
+    t(146, 'Import the whole customer archive', 1, 'failed', 1, { age: 86400 * 22, worker: 1, runS: 7200, timeLimit: 7200, failure: 'time_limit', message: 'The task used all of its time limit (2 h)' })
     // round 1 data on two seeded tasks: a question set and a finished report
     const withData = (id: number, patch: Partial<TaskDetail>) => Object.assign(this.tasks.find((x) => x.id === id)!, patch)
     withData(129, { questions: QUESTIONS_TWO })
@@ -359,6 +370,7 @@ export class MockServer {
   buildTask(a: TaskArgs): TaskDetail {
     const now = this.now()
     const age = a.age ?? 60
+    const runS = a.runS ?? Math.min(age, 3000)
     const p = this.projects.find((x) => x.id === a.projectId)!
     const spec = structuredCloneSpec(a.spec ?? DEFAULT_SPEC)
     const stageStep = Math.min(a.stage, spec.steps.length - 1)
@@ -408,21 +420,33 @@ export class MockServer {
       id: a.id, title: a.title, subtitle, project: { id: p.id, name: p.name, color: p.color }, status: a.status, human_reason: reason as TaskRow['human_reason'],
       failure_code: a.failure ?? null, stage_label: stage, segments, additions: a.additions ?? 0, deletions: a.deletions ?? 0, worker,
       pr_url: a.pr ?? null, branch: a.pr ? `farm/task-${a.id}-change` : null, updated_at: ago(now, age),
-      description: `${a.title}.\n\nPlease keep the change small and add a test.`, done_when: 'The new test passes', repository: this.repoFor(a.projectId, a.repoId),
-      base_sha: 'a1b2c3d4e5f6', pipeline_name: spec.name, pipeline: spec, on_node_lost: 'ask', time_limit_s: 7200, run_time_s: Math.min(age, 3000),
+      started_at: a.status === 'queued' ? null : ago(now, age + runS), finished_at: a.status === 'completed' || a.status === 'failed' || a.status === 'canceled' ? ago(now, age) : null, run_time_s: a.status === 'queued' ? 0 : runS,
+      description: a.description ?? `${a.title}.\n\nPlease keep the change small and add a test.`, done_when: a.doneWhen ?? 'The new test passes', repository: this.repoFor(a.projectId, a.repoId),
+      base_sha: 'a1b2c3d4e5f6', pipeline_name: spec.name, pipeline: spec, on_node_lost: 'ask', time_limit_s: 7200,
       worker_pin: null, queue_reason: a.queueReason ?? null, failure_message: a.message && a.status === 'failed' ? a.message : null, question: a.question ?? null,
       patch_sha256: a.status === 'needs_human' && reason === 'approval' ? 'sha-' + a.id : null, tests_changed: !!a.testsChanged, tokens: { input: 12000, output: 3400, cost_usd: 0 },
       ...detailExtras(),
       steps,
-      action: '', suggest_facts: p.suggest_facts, proposals: [], earlier_reports: [],
+      action: '', suggest_facts: p.suggest_facts, proposals: [], earlier_reports: [], retry_from: [], commit_author_id: null, retry_messages: a.retryMessages ?? [],
       events: [
         { at: ago(now, age + 120), status: 'queued', step_key: 'code', text: 'Task created' },
         { at: ago(now, age), status: 'running', step_key: cur.key, text: `${cur.name} started` },
       ],
       actions: [],
     }
+    if (a.timeLimit) detail.time_limit_s = a.timeLimit
+    detail.retry_from = this.retryFrom(detail)
     detail.actions = this.actionsFor(detail)
     return detail
+  }
+
+  /** the step keys a retry may start from: all steps up to the one the task stands at (the mock has no passed pull request) */
+  retryFrom(t: TaskDetail): string[] {
+    const lost = t.status === 'needs_human' && t.human_reason === 'worker_lost'
+    if (t.status !== 'failed' && t.status !== 'canceled' && !lost) return []
+    let cur = t.steps.findIndex((s) => s.status !== 'passed' && s.status !== 'skipped')
+    if (cur < 0) cur = t.steps.length - 1
+    return t.steps.slice(0, cur + 1).map((s) => s.key)
   }
 
   actionsFor(t: TaskDetail): TaskAction[] {
@@ -434,6 +458,7 @@ export class MockServer {
     if (t.status === 'failed' && t.failure_code === 'push_failed') return ['retry', 'send_back']
     if (t.status === 'failed') return t.failure_code === 'round_limit' ? ['send_back', 'retry', 'cancel'] : ['retry', 'cancel']
     if (t.status === 'running' || t.status === 'queued') return ['cancel']
+    if (t.status === 'canceled') return t.retry_from.length > 0 ? ['retry'] : []
     // nothing was pushed: an agent or plan step can go on
     if (t.status === 'completed' && !t.action && !t.pr_url && !t.branch && !t.pipeline.steps.some((s) => s.type === 'pull_request') && t.pipeline.steps.some((s) => s.type === 'agent' || s.type === 'plan')) return ['send_back']
     return []
@@ -566,6 +591,7 @@ export class MockServer {
       return { status: 200, text, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': `attachment; filename="task-${m[1]}.patch"` } }
     }
     if ((m = path.match(/^\/api\/tasks\/(\d+)\/steps\/(\d+)\/log$/))) return this.log(Number(m[1]), Number(m[2]), Number(q.get('offset') ?? 0))
+    if ((m = path.match(/^\/api\/tasks\/(\d+)\/steps\/(\d+)\/log-times$/))) return this.logTimes(Number(m[1]), Number(m[2]), Number(q.get('offset') ?? 0))
     if ((m = path.match(/^\/api\/tasks\/(\d+)\/try-again$/)) && method === 'POST') {
       const held = this.workers.filter((w) => w.profiles.some((p) => p.status === 'limit_reached'))
       if (held.length === 0) return err(404, 'not_found', 'No worker of this project holds a usage limit now.')
@@ -962,53 +988,116 @@ export class MockServer {
         t.status = 'running'; t.human_reason = null; t.question = null; t.stage_label = 'Code, running'
         break
       }
-      case 'retry':
-        if (!need('retry')) return wrong()
-        if (typeof b.browser === 'boolean') this.setBrowser(t, b.browser)
-        t.status = 'queued'; t.failure_code = null; t.failure_message = null; t.stage_label = 'Not started'
+      case 'retry': {
+        if (!need('retry') && !need('retry_elsewhere')) return wrong()
+        const bad = this.retry(t, b)
+        if (bad) return bad
         break
+      }
       case 'cancel':
         if (!need('cancel')) return wrong()
-        t.status = 'canceled'; t.human_reason = null; t.stage_label = 'Canceled'
+        t.status = 'canceled'; t.human_reason = null; t.stage_label = 'Canceled'; t.finished_at = this.now().toISOString()
         break
       case 'worker-lost':
-        if (b.action === 'retry' && typeof b.browser === 'boolean') this.setBrowser(t, b.browser)
         t.status = 'queued'; t.human_reason = null; t.stage_label = 'Not started'
         break
       default:
         return { status: 404, body: { error: 'not_found', message: 'Unknown action.' } }
     }
     t.updated_at = this.now().toISOString()
+    t.retry_from = this.retryFrom(t)
     t.actions = this.actionsFor(t)
     this.recount()
     this.emit('task', { id })
     return { status: 200, body: t }
   }
 
-  /** a retry's choice of the browser: the task's own copy of the step that runs again */
-  private setBrowser(t: TaskDetail, on: boolean) {
-    const key = t.steps.find((s) => s.status === 'error' || s.status === 'lost')?.key
-    const st = t.pipeline.steps.find((s) => s.id === key)
-    if (!st) return
-    if (on) delete st.browser
-    else {
-      st.browser = false
-      st.needs = st.needs.filter((n) => n !== 'browser')
+  /** POST /api/tasks/{id}/retry (the server's rules: from, text, pipeline, time_limit_s). Answers an error, or null when it is done. */
+  private retry(t: TaskDetail, b: Record<string, unknown>): MockResponse | null {
+    const invalid = (field: string, message: string): MockResponse => ({ status: 400, body: { error: 'invalid', message, fields: { [field]: message } } })
+    const standsAt = t.retry_from[t.retry_from.length - 1] ?? ''
+    const from = typeof b.from === 'string' && b.from !== '' ? b.from : standsAt
+    if (!t.retry_from.includes(from)) return invalid('from', 'The task cannot start again from this step.')
+    const text = typeof b.text === 'string' ? b.text.trim() : ''
+    if ([...text].length > 20000) return invalid('text', 'Write at most 20000 characters.')
+    if (b.pipeline) {
+      if (t.action) return invalid('pipeline', 'A project function has no steps to change.')
+      const spec = b.pipeline as Spec
+      const same = spec.steps.length === t.pipeline.steps.length && spec.steps.every((s, i) => s.id === t.pipeline.steps[i]!.id && s.type === t.pipeline.steps[i]!.type)
+      if (!same) return invalid('pipeline', 'The steps must stay the same: same number, same order.')
+      const no = this.specRefused(spec)
+      if (no) return no
     }
+    const wanted = typeof b.time_limit_s === 'number' ? b.time_limit_s : 0
+    if (wanted > 0 && (wanted <= t.run_time_s || wanted > 259200)) return invalid('time_limit_s', wanted > 259200 ? 'The limit is at most 72 hours.' : 'Choose more than the time already used.')
+    if (t.run_time_s >= t.time_limit_s && wanted === 0) return invalid('time_limit_s', 'The time is used up. Choose a larger limit.')
+    // done: the checks above are all there is to refuse
+    const names: string[] = []
+    if (b.pipeline) {
+      const spec = b.pipeline as Spec
+      spec.steps.forEach((s, i) => {
+        if (JSON.stringify(s) !== JSON.stringify(t.pipeline.steps[i])) names.push(s.name || t.steps[i]!.name)
+        t.steps[i]!.name = s.name || t.steps[i]!.name
+        t.steps[i]!.profile = s.profile
+      })
+      t.pipeline = JSON.parse(JSON.stringify(spec)) as Spec
+    }
+    if (wanted > 0) t.time_limit_s = wanted
+    const at = t.steps.findIndex((s) => s.key === from)
+    const now = this.now().toISOString()
+    t.steps.forEach((s, i) => {
+      s.loops_used = 0
+      if (i === at) s.status = 'queued'
+      else if (i > at && s.status !== 'pending') s.status = 'pending'
+    })
+    t.segments = t.steps.map((_, i) => (i < at ? 'passed' : 'pending'))
+    const name = t.steps[at]!.name
+    const clip = text.length > 80 ? text.slice(0, 79) + '…' : text
+    const line = from === standsAt ? `Retry: ${name} queued again` : `Retry from ${name}`
+    t.events.push({ at: now, status: 'queued', step_key: from, text: text ? `${line}: ${clip}` : line })
+    if (names.length) t.events.push({ at: now, status: 'queued', step_key: from, text: `Changed for this task: ${names.join(', ')}` })
+    if (text) t.retry_messages = [...t.retry_messages, { at: now, text }]
+    t.status = 'queued'; t.human_reason = null; t.failure_code = null; t.failure_message = null; t.stage_label = 'Not started'; t.queue_reason = 'Starts when a worker is free'
+    t.finished_at = null
+    return null
   }
 
-  private log(taskId: number, stepId: number, offset: number): MockResponse {
-    const t = this.task(taskId)
-    const s = t?.steps.find((x) => x.id === stepId)
-    if (!t || !s) return { status: 404, body: { error: 'not_found', message: 'No such step.' } }
+  /** the text of a mock step log, and where its lines begin */
+  private logText(t: TaskDetail, s: StepDetail): { full: string; starts: number[] } {
     const live = s.status === 'running'
     const elapsed = Math.floor((this.now().getTime() - this.startedAt.getTime()) / 1000)
     const count = live ? Math.min(6 + elapsed, 400) : 12
     const lines: string[] = [`$ ${s.name} step started`]
     for (let i = 1; i < count; i++) lines.push(`[${String(i).padStart(3, '0')}] working on ${t.repository.name}: step ${i} ok`)
     if (!live) lines.push(`${s.name} finished`)
-    const full = lines.join('\n') + '\n'
-    return { status: 200, text: full.slice(offset), headers: { 'X-Log-Size': String(full.length), 'X-Log-Complete': live ? 'false' : 'true' } }
+    const starts: number[] = []
+    let at = 0
+    for (const l of lines) {
+      starts.push(at)
+      at += l.length + 1
+    }
+    return { full: lines.join('\n') + '\n', starts }
+  }
+
+  private log(taskId: number, stepId: number, offset: number): MockResponse {
+    const t = this.task(taskId)
+    const s = t?.steps.find((x) => x.id === stepId)
+    if (!t || !s) return { status: 404, body: { error: 'not_found', message: 'No such step.' } }
+    const { full } = this.logText(t, s)
+    return { status: 200, text: full.slice(offset), headers: { 'X-Log-Size': String(full.length), 'X-Log-Complete': s.status === 'running' ? 'false' : 'true' } }
+  }
+
+  /** GET .../log-times: a time for every third line, two seconds apart, ending now for a live log (ASCII text: offsets are bytes) */
+  private logTimes(taskId: number, stepId: number, offset: number): MockResponse {
+    const t = this.task(taskId)
+    const s = t?.steps.find((x) => x.id === stepId)
+    if (!t || !s) return { status: 404, body: { error: 'not_found', message: 'No such step.' } }
+    const { starts } = this.logText(t, s)
+    const first = Math.floor(this.now().getTime() / 1000) - starts.length * 2
+    const all: [number, number][] = starts.flatMap((o, i): [number, number][] => (i % 3 === 0 ? [[o, first + i * 2]] : []))
+    const before = all.filter(([o]) => o <= offset)
+    const times = [...before.slice(-1), ...all.filter(([o]) => o > offset)]
+    return { status: 200, body: { times } }
   }
 
   private createProject(b: Record<string, unknown>): MockResponse {
@@ -1078,6 +1167,12 @@ export interface TaskArgs {
   pr?: string
   queueReason?: string
   spec?: Spec
+  /** seconds the agents worked; the default follows the age */
+  runS?: number
+  description?: string
+  doneWhen?: string
+  timeLimit?: number
+  retryMessages?: TaskDetail['retry_messages']
 }
 const blankWorker = (): Worker => ({
   id: 0, name: '', status: 'idle', status_text: '', last_seen_at: null, paused_by: null, slots_total: 2, slots_used: 0, os: 'linux', arch: 'amd64', cores: 4, ram_total_mb: 8000, ram_free_mb: 4000,
@@ -1093,5 +1188,6 @@ export function toRow(t: TaskDetail): TaskRow {
   return {
     id: t.id, title: t.title, subtitle: t.subtitle, project: t.project, status: t.status, human_reason: t.human_reason, failure_code: t.failure_code, stage_label: t.stage_label,
     segments: t.segments, additions: t.additions, deletions: t.deletions, worker: t.worker, pr_url: t.pr_url, branch: t.branch, updated_at: t.updated_at,
+    started_at: t.started_at, finished_at: t.finished_at, run_time_s: t.run_time_s,
   }
 }

@@ -83,6 +83,18 @@ func (q Q) SetTaskPipeline(ctx context.Context, id int64, pipeline []byte, now t
 	return err
 }
 
+// SetStepSettings makes a step's name and slots follow the task's own pipeline copy.
+func (q Q) SetStepSettings(ctx context.Context, id int64, name string, slots int) error {
+	_, err := exec(ctx, q.db, `UPDATE steps SET name=$2, slots=$3 WHERE id=$1`, id, name, slots)
+	return err
+}
+
+// SetTaskTimeLimit changes the task's own time limit.
+func (q Q) SetTaskTimeLimit(ctx context.Context, id int64, limitS int, now time.Time) error {
+	_, err := exec(ctx, q.db, `UPDATE tasks SET time_limit_s=$2, updated_at=$3 WHERE id=$1`, id, limitS, now)
+	return err
+}
+
 func (q Q) StepsOfTask(ctx context.Context, taskID int64) ([]Step, error) {
 	return many[Step](ctx, q.db, `SELECT `+cols[Step]()+` FROM steps WHERE task_id=$1 ORDER BY position`, taskID)
 }

@@ -181,7 +181,7 @@ farm-node setup --browser
 
 Every step that runs an agent (plan, agent, reviewer, a test with a prompt) gets the browser when the worker that takes it has one. Under **Tools** in the pipeline editor the box **Browser** is ticked; untick it for a step that never needs one (`browser: false`). The box **Only on a worker with a browser** below it (`needs: [browser]`) makes the step wait for such a worker; without it any worker may take the step, and a worker without a browser runs it without one. Project functions get no browser by themselves. The agent is told how to drive a Chromium without a window, to save a screenshot of what a user sees, and where to save it. Screenshots of every such step are kept.
 
-On a task that failed, **Retry** has a box **Browser** next to it. It starts as the step has it, and the choice counts for this task only; the saved pipeline stays as it is.
+In the window of [Retry](#retry) every step that runs again has a box **Browser**. It starts as the step has it, and the choice counts for this task only; the saved pipeline stays as it is.
 
 The browser runs without its own protection inside the container. Test only sites you trust.
 

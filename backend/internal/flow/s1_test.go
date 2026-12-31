@@ -137,7 +137,9 @@ func TestPlanWithoutReportFailsNoPlan(t *testing.T) {
 	// retry leaves a note with the failure message and queues the plan again
 	k.Must(k.F.Retry(k.Ctx, task.ID))
 	notes, _ := k.St.Q().NotesOfTask(k.Ctx, task.ID)
-	if len(notes) != 1 || notes[0].Kind != "retry" || notes[0].StepKey != "plan" || !strings.Contains(notes[0].Body, "without writing a plan") {
+	// the failure, and the (empty) message of the restart
+	if len(notes) != 2 || notes[0].Kind != "retry" || notes[0].StepKey != "plan" || !strings.Contains(notes[0].Body, "without writing a plan") ||
+		notes[1].Kind != "restart" || notes[1].StepKey != "plan" || notes[1].Body != "" {
 		t.Fatalf("notes %+v", notes)
 	}
 	if k.Step(task.ID, "plan").Status != "queued" {

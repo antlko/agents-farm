@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
-import type { Project, TaskListQuery, Worker } from '../api/types'
+import type { Project, TaskListQuery, TaskRow, Worker } from '../api/types'
 import { useTasks } from '../api/hooks'
-import { Button, Card, CardHeader, Empty, ErrorState, Loading, LinkButton, ProjectMarker, Segments, StatusMarker } from '../ui'
+import { Button, Card, CardHeader, Empty, ErrorState, HelpTip, Loading, LinkButton, ProjectMarker, Segments, StatusMarker } from '../ui'
 import { rowAction, STATUS_FILTERS, taskStatus } from '../lib/status'
-import { relativeTime } from '../lib/format'
+import { ago, duration, fullDateTime, relativeTime } from '../lib/format'
+import { useNow } from '../lib/useNow'
 
 export type StatusKey = (typeof STATUS_FILTERS)[number]['key']
 export interface TaskFilters {
@@ -49,6 +50,15 @@ function useDebounced<T>(value: T, ms: number): T {
     return () => clearTimeout(t)
   }, [value, ms])
   return v
+}
+
+/** The time the agents worked, which goes on ticking while the task runs: what the server said plus the time since it said it. */
+export function WorkTime({ task, receivedAt }: { task: TaskRow; receivedAt: number }) {
+  const running = task.status === 'running'
+  const now = useNow(running ? 1000 : 3_600_000)
+  const secs = task.run_time_s + (running && receivedAt > 0 ? Math.max(0, (now.getTime() - receivedAt) / 1000) : 0)
+  if (!running && task.run_time_s <= 0) return null
+  return <span className="sub work-time">worked {duration(secs) || '0 s'}</span>
 }
 
 export function TasksCard({ filters, setFilters, projects, workers, now, hasProjects, inProject, footer }: Props) {
@@ -183,6 +193,11 @@ export function TasksCard({ filters, setFilters, projects, workers, now, hasProj
                   <th>Pipeline</th>
                   <th>Changes</th>
                   <th>Worker</th>
+                  <th>
+                    <span className="th-help">
+                      Started <HelpTip id="tasks.started" />
+                    </span>
+                  </th>
                   <th>Updated</th>
                   <th>
                     <span className="visually-hidden">Action</span>
@@ -218,6 +233,16 @@ export function TasksCard({ filters, setFilters, projects, workers, now, hasProj
                         {t.deletions > 0 && <span className="del">{'\u2212'}{t.deletions}</span>}
                       </td>
                       <td data-label="Worker">{t.worker?.name ?? <span className="muted">None yet</span>}</td>
+                      <td data-label="Started" className="cell-started">
+                        {t.started_at ? (
+                          <>
+                            <span title={fullDateTime(t.started_at)}>{ago(t.started_at, now)}</span>
+                            <WorkTime task={t} receivedAt={query.dataUpdatedAt} />
+                          </>
+                        ) : (
+                          <span className="muted">Not started</span>
+                        )}
+                      </td>
                       <td data-label="Updated" className="muted">
                         {relativeTime(t.updated_at, now)}
                       </td>

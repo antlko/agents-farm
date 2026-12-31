@@ -1,23 +1,10 @@
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { ApiError, errorText } from '../api/client'
 import { useTaskAction } from '../api/hooks'
-import type { TaskAction, TaskDetail } from '../api/types'
+import type { TaskDetail } from '../api/types'
 import { Button, HelpTip, Notice } from '../ui'
 import { actionLabel, approvalKey, orderedActions } from '../lib/status'
-import { runsAgent } from '../lib/pipelineEdit'
-
-const NO_BODY: Partial<Record<TaskAction, string>> = {
-  retry: 'retry',
-  cancel: 'cancel',
-}
-
-/** The step a retry queues again, when it runs an agent (so it can have the browser): its key and whether it has the browser now. */
-function retryStepBrowser(task: TaskDetail): { key: string; on: boolean } | null {
-  if (task.action) return null // a project function works without the browser
-  const step = task.steps.find((s) => s.status === 'error' || s.status === 'lost')
-  const spec = step && task.pipeline.steps.find((s) => s.id === step.key)
-  return step && spec && runsAgent(spec) ? { key: step.key, on: spec.browser !== false } : null
-}
+import { RetryDialog } from './RetryDialog'
 
 /** beforeApprove saves what the person edited on the page first; Approve goes on only when it answers true. */
 export function TaskActions({ task, beforeApprove }: { task: TaskDetail; beforeApprove?: () => Promise<boolean> }) {
@@ -25,12 +12,8 @@ export function TaskActions({ task, beforeApprove }: { task: TaskDetail; beforeA
   const [panel, setPanel] = useState<'send_back' | null>(null)
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [text, setText] = useState('')
-  const [browserChoice, setBrowserChoice] = useState<{ key: string; on: boolean } | null>(null)
+  const [retrying, setRetrying] = useState(false)
   const actions = orderedActions(task.actions).filter((a) => a !== 'answer') // answers go through the question card
-
-  // the Browser box next to Retry: it starts as the step has it, and goes with the click
-  const retryStep = actions.includes('retry') || actions.includes('retry_elsewhere') ? retryStepBrowser(task) : null
-  const browser = retryStep && (browserChoice?.key === retryStep.key ? browserChoice.on : retryStep.on)
 
   function run(path: string, body?: unknown) {
     m.mutate({ path, body })
@@ -43,16 +26,6 @@ export function TaskActions({ task, beforeApprove }: { task: TaskDetail; beforeA
   const diffChanged = m.error instanceof ApiError && m.error.code === 'diff_changed'
 
   if (actions.length === 0) return null
-  // right after the button it belongs to
-  const browserBox = retryStep && (
-    <span className="label-row">
-      <label className="check-row">
-        <input type="checkbox" checked={!!browser} onChange={(e) => setBrowserChoice({ key: retryStep.key, on: e.target.checked })} />
-        <span>Browser</span>
-      </label>
-      <HelpTip id="task.retry_browser" />
-    </span>
-  )
   return (
     <div className="task-actions">
       <div className="action-row">
@@ -95,30 +68,18 @@ export function TaskActions({ task, beforeApprove }: { task: TaskDetail; beforeA
               </Button>
             )
           }
-          if (a === 'retry_elsewhere') {
-            return (
-              <Fragment key={a}>
-                <Button variant="primary" busy={m.isPending} onClick={() => run('worker-lost', { action: 'retry', ...(browser === null ? {} : { browser }) })}>
-                  {actionLabel(a, task)}
-                </Button>
-                {browserBox}
-              </Fragment>
-            )
-          }
+          // the same window for both: the worker of the step is gone, or the task stopped
           return (
-            <Fragment key={a}>
-              <Button variant="primary" busy={m.isPending} onClick={() => (a === 'retry' && browser !== null ? run('retry', { browser }) : run(NO_BODY[a] ?? a))}>
-                {actionLabel(a, task)}
-              </Button>
-              {a === 'retry' && browserBox}
-            </Fragment>
+            <Button key={a} variant="primary" aria-haspopup="dialog" onClick={() => setRetrying(true)}>
+              {actionLabel(a, task)}
+            </Button>
           )
         })}
       </div>
       {confirmCancel && actions.includes('cancel') && (
         <Notice tone="warning" role="alertdialog" title="Cancel this task?">
           <p>
-            The work done so far is discarded and the task cannot be restarted. This cannot be undone.
+            The step stops. The work done so far is kept, and you can retry the task later.
             {task.pr_url ? ' The pull request stays open.' : task.branch ? ' The branch stays in the repository.' : ''}
           </p>
           <div className="row-end">
@@ -129,6 +90,7 @@ export function TaskActions({ task, beforeApprove }: { task: TaskDetail; beforeA
           </div>
         </Notice>
       )}
+      {retrying && <RetryDialog task={task} onClose={() => setRetrying(false)} />}
       {panel && (
         <form
           className="stack action-form"

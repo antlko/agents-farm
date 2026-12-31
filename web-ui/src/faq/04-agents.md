@@ -132,7 +132,7 @@ The instructions can have 16 KB.
 
 ## Shared texts {#shared-texts}
 
-The farm adds texts of its own to a prompt: how to start, what to do with files, how to ask, how to finish, which facts to suggest. There are 26 of them, under Agents, Shared texts. All agents share them.
+The farm adds texts of its own to a prompt: how to start, what to do with files, how to ask, how to finish, which facts to suggest. There are 27 of them, under Agents, Shared texts. All agents share them.
 
 You can change each one and reset it to the built-in text.
 
@@ -145,12 +145,12 @@ You can change each one and reset it to the built-in text.
 
 1. The rules of the project.
 2. How to start: read `AGENTS.md` or `CLAUDE.md`.
-3. The task, and "Done when".
+3. The task, "Done when", and the messages added on [retry](#retry).
 4. Notes from the [memory](#memory) that fit the task.
 5. Skills.
 6. The [services](#services) of the step, with the names of their variables. Secret values are not in the list.
 7. The extra instructions of the step. In a check: what to test.
-8. What earlier steps left: the plan, reports, feedback, results of checks, the changes.
+8. What earlier steps left: the plan, reports, feedback, results of checks, the changes. In a task that was started again, a plan or agent step also gets "Work already done in this task": the files changed so far and the newest reports.
 9. The text of the component.
 10. What the farm says about files, questions, tests and helpers.
 11. How to finish, and the request for facts.

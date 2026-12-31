@@ -78,6 +78,11 @@ export function clockTime(d: Date): string {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
+/** The full date and time, with the year and the seconds, for a tooltip. */
+export function fullDateTime(iso: string): string {
+  return new Date(iso).toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+}
+
 export function dateTime(iso: string): string {
   return new Date(iso).toLocaleString([], {
     month: 'short',

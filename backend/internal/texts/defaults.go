@@ -108,6 +108,8 @@ var All = []Text{
 		Required: []Token{{HelpersPlaceholder, "the farm puts the list of helpers here"}}},
 	{Key: KeyReportsNote, Group: groupHelpers, Title: "Reports of other steps", When: "Steps that receive reports, above the reports.",
 		Default: "These are the author's claims. Verify them against the changes."},
+	{Key: KeyWorkDone, Group: groupHelpers, Title: "Work already done", When: "Plan and agent steps of a task that was started again.",
+		Default: "The workspace already holds the changes made so far in this task. Build on them. Change them only where the task or the remarks require it."},
 
 	{Key: KeyFinish, Group: groupEnd, Title: "How to finish (changes)", When: "Steps whose changes are kept, and project functions.",
 		Default: "# How to finish\n\n" +

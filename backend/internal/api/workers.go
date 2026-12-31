@@ -117,6 +117,8 @@ func (a *App) workerBase(v dispatch.WorkerView, running []store.RunningWorkerRow
 		out.Outdated = true
 		out.OutdatedText = "Until then local models cannot be added to it or removed from the dashboard."
 		switch {
+		case info.Revision >= protocol.RevisionLocalEffort:
+			out.OutdatedText = "Until then the changes of a step you cancel are not kept."
 		case info.Revision < protocol.RevisionTesters:
 			out.OutdatedText = "Until then this worker cannot run tests with a prompt or project functions."
 		case info.Revision < 4:

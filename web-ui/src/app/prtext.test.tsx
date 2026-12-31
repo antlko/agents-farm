@@ -104,7 +104,7 @@ describe('The Pull request card', () => {
 describe('Commit author on New task', () => {
   it('shows only when an author exists and the pipeline has a pull request step, and is sent', async () => {
     const user = userEvent.setup()
-    const { server, client } = renderApp('/tasks/new')
+    const { server, client } = renderApp('/tasks/new?project=1')
     await screen.findByLabelText('Questions')
     expect(screen.queryByLabelText('Commit author')).not.toBeInTheDocument() // no author yet
     server.authors.authors.push({ id: 3, name: 'Ann Example', email: 'ann@example.com' })

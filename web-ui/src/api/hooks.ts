@@ -132,8 +132,8 @@ export const useSession = () =>
 export const useOverview = () => useQuery({ queryKey: keys.overview, queryFn: () => api.get<Overview>('/api/overview'), refetchInterval: REFRESH_MS })
 export const useTasks = (q: TaskListQuery) =>
   useQuery({ queryKey: keys.tasks(q), queryFn: () => api.get<TaskList>(taskListPath(q)), placeholderData: (prev) => prev, refetchInterval: REFRESH_MS })
-export const useTask = (id: number) =>
-  useQuery({ queryKey: keys.task(id), queryFn: () => api.get<TaskDetail>(`/api/tasks/${id}`), refetchInterval: REFRESH_MS })
+export const useTask = (id: number, enabled = true) =>
+  useQuery({ queryKey: keys.task(id), queryFn: () => api.get<TaskDetail>(`/api/tasks/${id}`), refetchInterval: REFRESH_MS, enabled })
 export const useDiff = (id: number, enabled = true) =>
   useQuery({ queryKey: keys.diff(id), queryFn: () => api.get<TaskDiff>(`/api/tasks/${id}/diff`), enabled })
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: () => api.get<Project[]>('/api/projects') })

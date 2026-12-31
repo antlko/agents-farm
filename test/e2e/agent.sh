@@ -272,6 +272,21 @@ MD
   s27)
     echo "marker: $(printf '%s' "$prompt" | grep -c 'E2E27-FINISH')" >s27-seen.txt
     ;;
+  s32)
+    if printf '%s' "$prompt" | grep -q 'e2e-retry-text'; then
+      # the second run: the file of the first one, the message and the new model must be here
+      {
+        echo "file: $(test -f s32.txt && echo 1 || echo 0)"
+        echo "text: $(printf '%s' "$prompt" | grep -c 'e2e-retry-text')"
+        echo "work: $(printf '%s' "$prompt" | grep -c 'Work already done in this task')"
+        echo "model: $(grep -o '"model": *"[^"]*"' "$assign" | head -1 | sed 's/.*: *"\(.*\)"/\1/')"
+      } >s32-seen.txt
+    else
+      echo "worked" >s32.txt
+      echo "E2E: s32 work written"
+      sleep 300
+    fi
+    ;;
   *)
     echo "E2E agent: unknown scenario '${scenario}'" >&2
     exit 1

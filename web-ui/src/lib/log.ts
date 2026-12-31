@@ -3,6 +3,8 @@
 // markers: they are read with heuristics, and JSON event lines are hidden behind "Other events".
 // Check and pull request logs are plain text: use `plainLog`.
 
+import { countBreaks } from './logTimes'
+
 export const MARK = '\u001e'
 
 export type EntryKind = 'message' | 'tool' | 'error' | 'note' | 'status' | 'plain' | 'other'
@@ -21,12 +23,14 @@ export interface LogEntry {
   sub: boolean
   /** other: how many raw event lines were folded */
   count: number
+  /** the line of the log where the entry begins (see lib/logTimes), to find its time */
+  line: number
 }
 
 const KINDS = 'mtoesfx'
 
 function entry(id: number, kind: EntryKind, text: string, extra: Partial<LogEntry> = {}): LogEntry {
-  return { id, kind, text, output: '', failed: false, sub: false, count: 1, ...extra }
+  return { id, kind, text, output: '', failed: false, sub: false, count: 1, line: 0, ...extra }
 }
 
 const ANSI = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[@-Z\\-_]/g
@@ -67,7 +71,11 @@ function parseMarked(s: string): LogEntry[] {
   const first = s.indexOf(MARK)
   const lead = stripAnsi(s.slice(0, first))
   if (lead.trim()) out.push(entry(out.length, 'plain', lead.replace(/\n$/, '')))
+  // the line of the mark that begins each record: the breaks before it, counted as the records pass
+  let line = countBreaks(s, 0, first)
   for (const chunk of s.slice(first + 1).split(MARK)) {
+    const at = line
+    line += countBreaks(chunk)
     let kind = 'x'
     let text = chunk
     if (chunk.length >= 2 && chunk[1] === ' ' && KINDS.includes(chunk[0]!)) {
@@ -78,11 +86,11 @@ function parseMarked(s: string): LogEntry[] {
     const last = out[out.length - 1]
     switch (kind) {
       case 'm':
-        out.push(entry(out.length, 'message', text))
+        out.push(entry(out.length, 'message', text, { line: at }))
         break
       case 't': {
         const sub = text.startsWith('@ ')
-        out.push(entry(out.length, 'tool', sub ? text.slice(2) : text, { sub }))
+        out.push(entry(out.length, 'tool', sub ? text.slice(2) : text, { sub, line: at }))
         break
       }
       case 'o':
@@ -91,19 +99,19 @@ function parseMarked(s: string): LogEntry[] {
         if (last && last.kind === 'tool' && (kind === 'e' || last.output === '')) {
           last.output = last.output === '' ? text : last.output + '\n' + text
           if (kind === 'e') last.failed = true
-        } else out.push(kind === 'e' ? entry(out.length, 'error', text) : entry(out.length, 'tool', '(output)', { output: text }))
+        } else out.push(kind === 'e' ? entry(out.length, 'error', text, { line: at }) : entry(out.length, 'tool', '(output)', { output: text, line: at }))
         break
       case 's':
-        out.push(entry(out.length, 'status', text))
+        out.push(entry(out.length, 'status', text, { line: at }))
         break
       case 'f':
-        out.push(entry(out.length, 'note', text))
+        out.push(entry(out.length, 'note', text, { line: at }))
         break
       default: {
         // setup output arrives line by line: one block, not one box per line
         const t = stripAnsi(text)
         if (last && last.kind === 'plain') last.text += '\n' + t
-        else out.push(entry(out.length, 'plain', t))
+        else out.push(entry(out.length, 'plain', t, { line: at }))
       }
     }
   }
@@ -127,36 +135,40 @@ function parseLegacy(s: string): LogEntry[] {
   const codex = lines.some((l) => l.startsWith('[codex]'))
   const out: LogEntry[] = []
   let para: string[] = []
+  let paraAt = 0
   const flush = () => {
     if (para.length === 0) return
     const text = para.join('\n').replace(/^\n+|\n+$/g, '')
-    if (text) out.push(entry(out.length, 'message', text))
+    if (text) out.push(entry(out.length, 'message', text, { line: paraAt }))
     para = []
   }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!
     if (line.startsWith('[farm]')) {
       flush()
-      out.push(entry(out.length, 'note', line))
+      out.push(entry(out.length, 'note', line, { line: i }))
     } else if (line.startsWith('[claude]') || line.startsWith('[codex]')) {
       flush()
-      out.push(entry(out.length, 'status', line))
+      out.push(entry(out.length, 'status', line, { line: i }))
     } else if (isJsonEvent(line)) {
       flush()
       const last = out[out.length - 1]
       if (last && last.kind === 'other') {
         last.text += '\n' + line
         last.count++
-      } else out.push(entry(out.length, 'other', line))
+      } else out.push(entry(out.length, 'other', line, { line: i }))
     } else if (line.startsWith('> ') && (codex || CLAUDE_TOOLS.has(line.slice(2).split(' ')[0]!))) {
       flush()
-      const t = entry(out.length, 'tool', line.slice(2))
+      const t = entry(out.length, 'tool', line.slice(2), { line: i })
       const body: string[] = []
       while (i + 1 < lines.length && lines[i + 1]!.startsWith('  ')) body.push(lines[++i]!.slice(2))
       t.output = body.join('\n')
       t.failed = body.some((b) => b.startsWith('error:') || /^exit code [1-9]/.test(b))
       out.push(t)
-    } else para.push(line)
+    } else {
+      if (para.length === 0) paraAt = i
+      para.push(line)
+    }
   }
   flush()
   return out

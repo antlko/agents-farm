@@ -137,7 +137,7 @@ describe('Step settings with a model machine', () => {
       { model: 'qwen3-30b', api_model_id: 'qwen3-30b', label: 'Qwen3 30B', status: 'ready', context: null, local_command: '' },
       { model: 'gpt-oss-20b', api_model_id: 'gpt-oss-20b', label: 'GPT-OSS 20B', status: 'ready', context: null, local_command: '' },
     ]
-    renderApp('/tasks/new', { llmNodes: [openaiNode(7, 'gpu-box', { loaded })] })
+    renderApp('/tasks/new?project=1', { llmNodes: [openaiNode(7, 'gpu-box', { loaded })] })
     const machine = await screen.findByLabelText('Model runs on')
     expect(within(machine).getAllByRole('option').map((o) => o.textContent)).toEqual(["Cloud or the worker's own model", 'gpu-box'])
     await user.selectOptions(machine, 'gpu-box')
@@ -153,12 +153,12 @@ describe('Step settings with a model machine', () => {
   })
 
   it('has no machine field when there is no machine, and links to the machine page when its list is empty', async () => {
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     await screen.findByLabelText('Worker for this step')
     expect(screen.queryByLabelText('Model runs on')).not.toBeInTheDocument()
     cleanup()
     const user = userEvent.setup()
-    renderApp('/tasks/new', { llmNodes: [llmNode(7, 'gpu-box', { loaded: [], installed: [] })] })
+    renderApp('/tasks/new?project=1', { llmNodes: [llmNode(7, 'gpu-box', { loaded: [], installed: [] })] })
     await user.selectOptions(await screen.findByLabelText('Model runs on'), 'gpu-box')
     expect(screen.getByRole('link', { name: /Add models on the machine page/ })).toHaveAttribute('href', '/llm-nodes/7')
     // nothing is chosen for the person, and the field says what to do
@@ -167,14 +167,14 @@ describe('Step settings with a model machine', () => {
 
   it('starts a machine step on the loaded model, so no error shows before the person chose', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new', { llmNodes: [llmNode(7, 'gpu-box')] })
+    renderApp('/tasks/new?project=1', { llmNodes: [llmNode(7, 'gpu-box')] })
     await user.selectOptions(await screen.findByLabelText('Model runs on'), 'gpu-box')
     expect(screen.getByLabelText('Model')).toHaveDisplayValue('qwen3-coder-30b')
     expect(screen.queryByText('Choose a model.')).not.toBeInTheDocument()
   })
 
   it('sets the worker\'s own local models apart and names them by their model', async () => {
-    renderApp('/tasks/new', {
+    renderApp('/tasks/new?project=1', {
       workers: (ws) => {
         ws[0]!.profiles = [...ws[0]!.profiles, { name: 'local-qwen3', harness: 'opencode', model: 'qwen3-30b', local: true, machine: '', version: '', auth: 'none', status: 'ready', available_at: null, limits: null }]
       },
@@ -188,7 +188,7 @@ describe('Step settings with a model machine', () => {
     const user = userEvent.setup()
     const own = (name: string, model: string, machine: string) => ({ name, harness: 'opencode', model, local: true, machine, version: '', auth: 'none' as const, status: 'ready' as const, available_at: null, limits: null })
     const node = llmNode(7, 'gpu-box', { models: [{ model: 'qwen3-coder-30b', state: 'loaded', context: null, efforts: ['low', 'high'], saved: true, disk_gb: null, install: true, install_note: '' }] })
-    const { server } = renderApp('/tasks/new', {
+    const { server } = renderApp('/tasks/new?project=1', {
       llmNodes: [node],
       workers: (ws) => {
         ws[0]!.profiles = [...ws[0]!.profiles, own('local-own', 'qwen3-30b', ''), own('local-box', 'qwen3-coder-30b', 'gpu-box')]
@@ -215,7 +215,7 @@ describe('Step settings with a model machine', () => {
 
   it('chooses a worker for the step: the first option is the task\'s choice', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new')
+    renderApp('/tasks/new?project=1')
     const w = await screen.findByLabelText('Worker for this step')
     expect(within(w).getAllByRole('option')[0]).toHaveTextContent("Task's choice")
     const name = within(w).getAllByRole('option')[1]!.textContent!
@@ -320,7 +320,7 @@ describe('Effort of a step on a model machine', () => {
 
   it('offers the levels of the chosen model and the server\'s choice, and sends what was chosen', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new', { llmNodes: [strata()] })
+    renderApp('/tasks/new?project=1', { llmNodes: [strata()] })
     await user.selectOptions(await screen.findByLabelText('Model runs on'), 'gpu-box')
     const effort = screen.getByLabelText('Effort')
     expect(within(effort).getAllByRole('option').map((o) => o.textContent)).toEqual(["Server's choice", 'Low', 'Medium', 'High'])
@@ -338,7 +338,7 @@ describe('Effort of a step on a model machine', () => {
 
   it('says for Strata that it does not tell which models use the level, and never says default', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new', { llmNodes: [strata()] })
+    renderApp('/tasks/new?project=1', { llmNodes: [strata()] })
     await user.selectOptions(await screen.findByLabelText('Model runs on'), 'gpu-box')
     const field = screen.getByLabelText('Effort').closest('.field') as HTMLElement
     await user.click(within(field).getByRole('button'))
@@ -348,7 +348,7 @@ describe('Effort of a step on a model machine', () => {
 
   it('has no Effort for a plain server, and for a machine that reports nothing', async () => {
     const user = userEvent.setup()
-    renderApp('/tasks/new', { llmNodes: [openaiNode(7, 'lmstudio-pc', { models: [{ model: 'qwen2.5-coder-7b-instruct', state: 'loaded', context: null, efforts: [], saved: true, disk_gb: null, install: true, install_note: '' }] })] })
+    renderApp('/tasks/new?project=1', { llmNodes: [openaiNode(7, 'lmstudio-pc', { models: [{ model: 'qwen2.5-coder-7b-instruct', state: 'loaded', context: null, efforts: [], saved: true, disk_gb: null, install: true, install_note: '' }] })] })
     await user.selectOptions(await screen.findByLabelText('Model runs on'), 'lmstudio-pc')
     expect(screen.getByLabelText('Model')).toHaveDisplayValue('qwen2.5-coder-7b-instruct')
     expect(screen.queryByLabelText('Effort')).not.toBeInTheDocument()

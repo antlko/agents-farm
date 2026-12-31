@@ -9,8 +9,8 @@ import (
 )
 
 func TestEveryDefaultPassesItsOwnCheck(t *testing.T) {
-	if len(All) != 26 {
-		t.Fatalf("there are 26 texts, got %d", len(All))
+	if len(All) != 27 {
+		t.Fatalf("there are 27 texts, got %d", len(All))
 	}
 	seen := map[string]bool{}
 	var groups []string
@@ -45,14 +45,14 @@ func TestEveryDefaultPassesItsOwnCheck(t *testing.T) {
 	if !slices.Equal(groups, want) {
 		t.Errorf("each group once, in order: %v", groups)
 	}
-	if k := Keys(); len(k) != len(All) || k[0] != KeyStart || k[25] != KeyFunctionAnalyse {
+	if k := Keys(); len(k) != len(All) || k[0] != KeyStart || k[26] != KeyFunctionAnalyse {
 		t.Errorf("Keys %v", k)
 	}
 }
 
 func TestRequiredTokensOfTheSpec(t *testing.T) {
 	for key, want := range map[string][]string{
-		"start": nil, "memory": nil, "files-keep": nil, "files-read": nil, "files-scratch": nil, "reports-note": nil, "test-rules": nil,
+		"start": nil, "memory": nil, "work-done": nil, "files-keep": nil, "files-read": nil, "files-scratch": nil, "reports-note": nil, "test-rules": nil,
 		"test-script": nil, "facts": nil, "function-start": nil, "function-analyse": nil,
 		"skills-required": {"{skills}"}, "skills-offered": {"{skills}"}, "helpers": {"{helpers}"},
 		"ask": {"/farm/out/question.md", "## ", "Options:"}, "ask-plan": {"/farm/out/question.md", "## ", "Options:"}, "cannot-ask": {"/farm/out/question.md"},

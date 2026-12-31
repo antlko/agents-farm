@@ -472,11 +472,9 @@ func TestSendBackFromApprovalAndRoundLimit(t *testing.T) {
 	if g := k.Reload(task.ID); str(g.FailureCode) != dto.FailRoundLimit {
 		t.Fatalf("not at round limit: %s", str(g.FailureCode))
 	}
-	if acts := flow.Actions(k.Reload(task.ID), k.Steps(task.ID)); len(acts) != 1 || acts[0] != dto.ActionSendBack {
+	// round_limit: send back first, and a retry (from a step of choice) is offered too
+	if acts := flow.Actions(k.Reload(task.ID), k.Steps(task.ID)); len(acts) != 2 || acts[0] != dto.ActionSendBack || acts[1] != dto.ActionRetry {
 		t.Fatalf("actions %v", acts)
-	}
-	if err := k.F.Retry(k.Ctx, task.ID); err == nil {
-		t.Fatal("round_limit is not retryable, only sendable")
 	}
 	k.Must(k.F.SendBack(k.Ctx, task.ID, "try a different way"))
 	if s := k.Step(task.ID, "test"); s.LoopsUsed != 0 || s.Status != "pending" {

@@ -443,7 +443,7 @@ describe('shared texts', () => {
     renderApp('/agents/texts#finish', { seed: 'demo' })
     const list = await screen.findByRole('navigation', { name: 'Shared texts' })
     expect(within(list).getAllByRole('heading').map((h) => h.textContent)).toEqual(['The start', 'Files and questions', 'Helpers and reports', 'The end of a step', 'Tests', 'Facts', 'Project functions'])
-    expect(within(list).getAllByRole('link')).toHaveLength(26)
+    expect(within(list).getAllByRole('link')).toHaveLength(27)
     expect(within(list).getByRole('link', { name: /How to finish \(changes\)/ })).toHaveTextContent('Changed')
     expect(within(list).getAllByText('Needs an update')).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'How to finish (changes)' })).toBeInTheDocument()

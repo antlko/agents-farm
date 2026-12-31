@@ -338,7 +338,7 @@ describe('New task', () => {
   })
   it('forgets the refusal of an earlier try when another project is chosen', async () => {
     const { user } = await refusedTask()
-    await user.click(screen.getByRole('radio', { name: 'game' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Project' }), 'game')
     await free()
   })
   it('and when another worker is chosen', async () => {

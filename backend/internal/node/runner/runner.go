@@ -200,7 +200,7 @@ func secs(d time.Duration) int {
 }
 
 // Stop asks the step to end. For canceled/stale the container is killed, the
-// folder deleted and no result is sent; for local a stopped_on_worker error
+// folder deleted and no result is sent (a canceled step first sends its changes, see keepCanceledWork); for local a stopped_on_worker error
 // is reported.
 func (s *Step) Stop(reason string) {
 	s.stopMu.Lock()
@@ -231,6 +231,9 @@ type finish struct {
 	interrupted bool // shutting down: leave everything for the next start
 	silent      bool // stop/stale: clean up, send nothing
 	keepDir     bool
+	// carried: the patch is the work of a step that ended in an error. When the server
+	// does not take it, the error is reported without it (not as patch_failed).
+	carried bool
 }
 
 func str(s string) *string { return &s }
@@ -299,6 +302,8 @@ func (s *Step) main(ctx context.Context) {
 		case client.IsStale(err):
 			s.endSilently()
 			return
+		case err != nil && f.carried:
+			s.log.Line("[farm] The changes made so far could not be sent: " + s.log.Mask(err.Error()))
 		case err != nil:
 			f = s.fail(protocol.ReasonPatchFailed, s.log.Mask("The server did not accept the patch: "+err.Error()))
 		default:

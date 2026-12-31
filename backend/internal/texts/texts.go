@@ -26,6 +26,7 @@ const (
 	KeyCannotAsk       = "cannot-ask"
 	KeyHelpers         = "helpers"
 	KeyReportsNote     = "reports-note"
+	KeyWorkDone        = "work-done"
 	KeyFinish          = "finish"
 	KeyFinishText      = "finish-text"
 	KeyFinishPlan      = "finish-plan"

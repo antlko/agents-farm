@@ -76,13 +76,14 @@ export function rowAction(row: TaskRow): RowAction {
   }
 }
 
-export const STATUS_FILTERS: { key: 'all' | 'needs_human' | 'failed' | 'running' | 'queued' | 'completed'; label: string }[] = [
+export const STATUS_FILTERS: { key: 'all' | 'needs_human' | 'failed' | 'running' | 'queued' | 'completed' | 'canceled'; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'needs_human', label: 'Needs you' },
   { key: 'failed', label: 'Failed' },
   { key: 'running', label: 'Running' },
   { key: 'queued', label: 'Queued' },
   { key: 'completed', label: 'Done' },
+  { key: 'canceled', label: 'Canceled' },
 ]
 
 export function workerStatus(status: WorkerStatus): { label: string; tone: Tone } {
@@ -231,9 +232,9 @@ export function failureHint(code: string | null): string {
     case 'skill_missing':
       return 'Add the skill again in the project settings, or remove it from the pipeline, then retry.'
     case 'round_limit':
-      return 'You can send it back with your own notes.'
+      return 'You can send it back with your own notes, or retry it with a message.'
     case 'time_limit':
-      return 'Create a new task with a higher time limit, or split the work into smaller tasks.'
+      return 'Retry it and choose a higher time limit, or split the work into smaller tasks.'
     case 'setup_failed':
       return 'Check the setup command in the project settings, then retry.'
     case 'service_failed':

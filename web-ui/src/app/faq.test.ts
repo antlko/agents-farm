@@ -16,7 +16,7 @@ const plain = (id: string) => section(id).body.replace(/[*`]/g, '').replace(/\s+
 /** The anchors other files may link to. */
 const ANCHORS: Record<string, string[]> = {
   '01-overview.md': ['what-is-this', 'parts', 'how-a-task-flows', 'task-states'],
-  '02-tabs.md': ['tab-control-room', 'tab-projects', 'tab-pipelines', 'tab-agents', 'tab-connections', 'tab-faq', 'alerts', 'new-task', 'task-page'],
+  '02-tabs.md': ['tab-control-room', 'tab-projects', 'tab-pipelines', 'tab-agents', 'tab-connections', 'tab-faq', 'alerts', 'new-task', 'task-page', 'retry'],
   '03-pipelines.md': ['pipelines', 'step-types', 'no-code-pipelines', 'approval', 'pull-request', 'loops', 'slots', 'worker-disappears', 'pipeline-yaml', 'warnings'],
   '04-agents.md': ['components', 'what-it-may-do', 'helpers', 'models', 'agent-file', 'claude-codex-files', 'shared-texts', 'prompt-order', 'project-agents'],
   '05-memory.md': ['memory', 'memory-parts', 'memory-readers', 'memory-when', 'memory-choice', 'memory-write', 'memory-cost', 'memory-not'],
