@@ -121,7 +121,9 @@ func TestGoldenOverviewAndTasks(t *testing.T) {
 		Questions: []dto.Question{{Title: "How long?", Details: "I checked the config.", Options: []string{"1 hour", "2 hours"}, Recommended: ptr(1)}},
 		Report:    rep, Plan: &dto.Report{Title: "Plan", Body: "## Steps\n1. X", Details: "", Source: "final_message", StepKey: "plan", Attempt: 1, At: t0},
 		Artifacts:   []dto.Artifact{{ID: 7, Name: "after.png", ContentType: "image/png", Size: 2048, StepKey: "code", Attempt: 1}},
-		PatchSHA256: ptr("ab12"), TestsChanged: true, Tokens: dto.Tokens{Input: 10, Output: 20, CostUSD: 0.42},
+		PatchSHA256: ptr("ab12"), TestsChanged: true, Tokens: dto.Tokens{Input: 10, Output: 20, CostUSD: 0.42, Models: []dto.ModelTokens{
+			{Model: "claude-opus-4-7", Split: true, Input: 4, CacheRead: 5, CacheWrite: 1, Output: 15, Reasoning: 3, CostUSD: 0.4},
+			{Model: "", Split: false, Input: 6, Output: 5, CostUSD: 0.02}}},
 		Steps: []dto.StepDetail{{ID: 456, Key: "code", Type: "agent", Name: "Code", Profile: "claude", Status: "passed", Attempt: 2,
 			LoopsUsed: 1, Phase: ptr("agent"), IdleS: ptr(9), Runs: []dto.StepRun{run}, Blocking: true, Component: "Coder 2.0", Files: "keep",
 			MachineRuns: []dto.MachineRun{{Attempt: 2, Machine: &dto.LLMRef{ID: 50, Name: "gaming-pc"}, MachineName: "gaming-pc", Model: "qwen3-coder-30b",
@@ -212,7 +214,7 @@ func TestGoldenProjectsAndPipelines(t *testing.T) {
 func TestGoldenWorkersAndEvents(t *testing.T) {
 	pct42, cents, cap := 42.0, int64(1250), int64(5000)
 	golden(t, "worker", dto.Worker{ID: 3, Name: "pve-vm", Status: "working", StatusText: "Card spending limits, 1 more", LastSeenAt: &t0, PausedBy: ptr("dashboard"),
-		SlotsTotal: 4, SlotsUsed: 3, OS: "linux", Arch: "arm64", Cores: 8, RAMTotalMB: 16000, RAMFreeMB: ptr(9200), DiskFreeMB: ptr(62400),
+		SlotsTotal: 4, SlotsUsed: 3, OS: "linux", Arch: "arm64", Cores: 8, RAMTotalMB: 16000, RAMFreeMB: ptr(9200), RAMCacheMB: ptr(5200), DiskFreeMB: ptr(62400),
 		NodeVersion: "0.1.0", Capabilities: []string{"docker"}, SlotsFit: ptr(2),
 		Profiles: []dto.ProfileInfo{{Name: "claude", Harness: "claude", Model: "", Version: "2.1.x", Auth: "api_key", Status: "limit_reached", AvailableAt: &t0,
 			Limits: &dto.ProfileLimits{ObservedAt: t0, Windows: []dto.LimitWindow{
@@ -342,6 +344,12 @@ func TestGoldenRound2(t *testing.T) {
 	golden(t, "project_cache_update", dto.ProjectCache{Workers: []dto.CacheWorker{{WorkerID: 5, Name: "old-box", Online: true, UpdateRequired: true, ReportedAt: nil}}})
 	golden(t, "cache_clear", dto.CacheClear{WorkerID: ptr(int64(3))})
 	golden(t, "cache_clear_all", dto.CacheClear{})
+	golden(t, "worker_storage", dto.WorkerStorage{Items: []dto.StorageItem{
+		{Kind: "mirrors", Bytes: 412000000, Count: 3}, {Kind: "steps", Bytes: 83000000, Count: 2, Pending: true},
+		{Kind: "containers", Bytes: 0, Count: 0}, {Kind: "images", Bytes: 2100000000, Count: 4}, {Kind: "build_cache", Bytes: 20880000000, Count: 152}},
+		Bytes: 23475000000, Online: true, DockerMeasured: true, ReportedAt: &t0})
+	golden(t, "worker_storage_update", dto.WorkerStorage{Items: []dto.StorageItem{}, Online: true, UpdateRequired: true})
+	golden(t, "storage_clear", dto.StorageClear{Kinds: []string{"images", "build_cache"}})
 	golden(t, "action_start", dto.ActionStart{RepositoryID: 2, Profile: "claude", Model: "claude-sonnet-5-6", Effort: "medium", Notes: "", WorkerID: ptr(int64(3))})
 	golden(t, "action_start_any_worker", dto.ActionStart{RepositoryID: 2, Profile: "claude", Notes: "Look at db/"})
 	withLook := spec()

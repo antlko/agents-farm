@@ -138,6 +138,7 @@ func (a *App) workerBase(v dispatch.WorkerView, running []store.RunningWorkerRow
 	if v.W.State != "" {
 		ram, disk := v.HB.RAMFreeMB, v.HB.DiskFreeMB
 		out.RAMFreeMB, out.DiskFreeMB = &ram, &disk
+		out.RAMCacheMB = v.HB.RAMCacheMB
 	}
 	for _, p := range info.Profiles {
 		pi := dto.ProfileInfo{Name: p.Name, Harness: p.Harness, Model: p.Model, Version: p.Version, Auth: p.Auth, Status: p.Status, Local: p.Local}

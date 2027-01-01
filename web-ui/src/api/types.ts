@@ -339,7 +339,7 @@ export interface TaskDetail extends TaskRow {
   /** screenshots of the newest agent run that has any */
   artifacts: Artifact[]
   /** cost_usd is at API prices; 0 = not reported */
-  tokens: { input: number; output: number; cost_usd: number }
+  tokens: { input: number; output: number; cost_usd: number; models: ModelTokens[] }
   steps: StepDetail[]
   events: TimelineEvent[]
   /** the UI shows exactly these buttons */
@@ -766,6 +766,8 @@ export interface Worker {
   cores: number
   ram_total_mb: number
   ram_free_mb: number | null
+  /** The file cache inside ram_free_mb (revision 13); null when the worker cannot tell. */
+  ram_cache_mb: number | null
   disk_free_mb: number | null
   node_version: string
   capabilities: string[]
@@ -1148,6 +1150,43 @@ export interface ProjectCache {
 /** POST /api/projects/{id}/cache/clear; worker_id null = every worker that holds something. */
 export interface CacheClear {
   worker_id: number | null
+}
+/**
+ * What one model used in a task, over every run including retries (biggest first). With split, input is the prompt that
+ * was not cached. Without it (a run from an older worker or stored before) input is the whole prompt and the cache
+ * columns are 0: the split was not recorded. reasoning is a part of output. model is '' when the run did not say.
+ */
+export interface ModelTokens {
+  model: string
+  split: boolean
+  input: number
+  cache_read: number
+  cache_write: number
+  output: number
+  reasoning: number
+  cost_usd: number
+}
+/** The kinds of the disk of a whole worker (GET /api/workers/{id}/storage), in the order a page shows them. */
+export type StorageKind = 'mirrors' | 'steps' | 'logs' | 'containers' | 'images' | 'build_cache'
+/** One kind of the disk of a worker. count 0 = measured and empty; a kind that could not be measured is absent. */
+export interface StorageItem {
+  kind: StorageKind
+  bytes: number
+  count: number
+  pending: boolean
+}
+/** GET /api/workers/{id}/storage and the answer of POST .../storage/clear. docker_measured false = Docker was not measured. */
+export interface WorkerStorage {
+  items: StorageItem[]
+  bytes: number
+  online: boolean
+  update_required: boolean
+  docker_measured: boolean
+  reported_at: Timestamp | null
+}
+/** POST /api/workers/{id}/storage/clear */
+export interface StorageClear {
+  kinds: StorageKind[]
 }
 export interface ActionStart {
   repository_id: number

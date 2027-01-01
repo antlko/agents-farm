@@ -27,6 +27,10 @@ const (
 	KindContainer = "container"
 	KindNetwork   = "network"
 	KindImage     = "old runner image"
+	// KindDangling is an untagged image the farm built (label farm.image=runner).
+	KindDangling = "untagged image"
+	// KindServiceImage is an image of a service that this worker pulled.
+	KindServiceImage = "service image"
 )
 
 // Item is one thing that can be removed.
@@ -133,57 +137,67 @@ func Plan(ctx context.Context, d Deps, o Options) ([]Item, error) {
 
 	// docker leftovers
 	if d.Docker != nil {
-		if cs, err := d.Docker.ListContainers(ctx, d.Paths.Home); err == nil {
-			// A step may have started since the active steps were read (the folder
-			// sizes above take time). It is recorded before its containers are
-			// made, so reading again after the listing covers every listed one.
-			if now, err := d.State.Active(); err == nil {
-				for _, r := range now {
-					runningStep[fmt.Sprintf("%d-%d", r.StepID, r.Attempt)] = true
-				}
-			}
-			for _, c := range cs {
-				if runningStep[fmt.Sprintf("%d-%d", c.Step, c.Attempt)] {
-					continue
-				}
-				// A running step container is left alone (its step may be one this worker
-				// lost track of and the daemon finds again). A running service container
-				// of a step that is not active is removed: nothing would ever stop it.
-				if st, err := d.Docker.Inspect(ctx, c.ID); err == nil && st.Running && !o.Manual && c.Service == "" {
-					continue
-				}
-				items = append(items, Item{Kind: KindContainer, Name: c.Name, ID: c.ID, Reason: "no running step uses it"})
-			}
-		}
-		if ns, err := d.Docker.ListNetworks(ctx, d.Paths.Home); err == nil {
-			if now, err := d.State.Active(); err == nil {
-				running = now
-			}
-			for _, n := range ns {
-				if !networkInUse(n.Name, running, d.Paths.Home) {
-					items = append(items, Item{Kind: KindNetwork, Name: n.Name, ID: n.Name, Reason: "no running step uses it"})
-				}
-			}
-		}
+		cs, ns, _, _ := dockerLeftovers(ctx, d, o.Manual)
+		items = append(items, cs...)
+		items = append(items, ns...)
 		if o.Manual {
-			if imgs, err := d.Docker.Images(ctx, container.RunnerRepo); err == nil {
-				for _, im := range imgs {
-					if im != d.Image && im != d.BrowserImage && im != d.OpenCodeImage && im != "" && !strings.HasSuffix(im, ":<none>") {
-						reason := "an older runner image"
-						if strings.HasSuffix(im, "-browser") {
-							reason = "a browser image that is not in use"
-						}
-						if strings.HasSuffix(im, "-opencode") {
-							reason = "an OpenCode image that is not in use"
-						}
-						items = append(items, Item{Kind: KindImage, Name: im, ID: im, Reason: reason})
-					}
-				}
+			if imgs, err := imageItems(ctx, d); err == nil {
+				items = append(items, imgs...)
 			}
 		}
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Bytes > items[j].Bytes })
 	return items, nil
+}
+
+// dockerLeftovers lists the containers and the networks of this worker (by its home label)
+// that no active step uses. A running step container is left alone unless manual (its step
+// may be one this worker lost track of and the daemon finds again); a running service
+// container of a step that is not active is listed: nothing would ever stop it. The active
+// steps are read again after the listing, because a step is recorded before its
+// containers are made. A failed listing gives nil and false for that part.
+func dockerLeftovers(ctx context.Context, d Deps, manual bool) (cs, ns []Item, cOK, nOK bool) {
+	running, err := d.State.Active()
+	if err != nil {
+		return nil, nil, false, false
+	}
+	runningStep := map[string]bool{}
+	for _, r := range running {
+		runningStep[fmt.Sprintf("%d-%d", r.StepID, r.Attempt)] = true
+	}
+	if list, err := d.Docker.ListContainers(ctx, d.Paths.Home); err == nil {
+		cOK = true
+		if now, err := d.State.Active(); err == nil {
+			for _, r := range now {
+				runningStep[fmt.Sprintf("%d-%d", r.StepID, r.Attempt)] = true
+			}
+		} else {
+			cOK = false
+		}
+		for _, c := range list {
+			if !cOK || runningStep[fmt.Sprintf("%d-%d", c.Step, c.Attempt)] {
+				continue
+			}
+			if st, err := d.Docker.Inspect(ctx, c.ID); err == nil && st.Running && !manual && c.Service == "" {
+				continue
+			}
+			cs = append(cs, Item{Kind: KindContainer, Name: c.Name, ID: c.ID, Reason: "no running step uses it"})
+		}
+	}
+	if list, err := d.Docker.ListNetworks(ctx, d.Paths.Home); err == nil {
+		nOK = true
+		now, err := d.State.Active()
+		if err != nil {
+			nOK = false
+			now = running
+		}
+		for _, n := range list {
+			if nOK && !networkInUse(n.Name, now, d.Paths.Home) {
+				ns = append(ns, Item{Kind: KindNetwork, Name: n.Name, ID: n.Name, Reason: "no running step uses it"})
+			}
+		}
+	}
+	return cs, ns, cOK, nOK
 }
 
 func networkInUse(name string, running []state.Step, home string) bool {
@@ -251,6 +265,18 @@ func Apply(ctx context.Context, d Deps, items []Item) (int64, error) {
 			if err := d.Docker.NetworkRemove(ctx, it.ID); err != nil {
 				note(err)
 				continue
+			}
+		case KindDangling, KindServiceImage:
+			if d.Docker == nil {
+				continue
+			}
+			// without -f: Docker refuses an image that a container uses
+			if err := d.Docker.RemoveImageSafe(ctx, it.ID); err != nil && !container.IsNoSuchObject(err) {
+				note(err)
+				continue
+			}
+			if it.Kind == KindServiceImage {
+				_ = d.State.DropPulledImage(it.ID)
 			}
 		case KindImage:
 			if d.Docker == nil {

@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -73,8 +74,8 @@ func TestWorkerOverHTTPTakesATaskFromCreationToCompleted(t *testing.T) {
 	off := n.logs(code1, 0, "agent: reading the repo\n")
 	n.logs(code1, off, "agent: done\n")
 	info := n.patch(code1, patchV1)
-	e.mustStatus(n.result(code1, protocol.ResultRequest{Outcome: "passed", DurationS: 30, Patch: &info, Usage: &protocol.Usage{InputTokens: 1000, OutputTokens: 200}}), 200)
-	n.beat() // a quiet heartbeat
+	e.mustStatus(n.result(code1, protocol.ResultRequest{Outcome: "passed", DurationS: 30, Patch: &info, Model: ptr("claude-opus-5"), Usage: &protocol.Usage{InputTokens: 1000, OutputTokens: 200}}), 200) // an older worker: sums only
+	n.beat()                                                                                                                                                                                              // a quiet heartbeat
 
 	// ---- tests fail once ----
 	chk1 := *n.claim().Assignment
@@ -98,7 +99,8 @@ func TestWorkerOverHTTPTakesATaskFromCreationToCompleted(t *testing.T) {
 	}
 	n.started(code2, "base123")
 	info = n.patch(code2, patchV2)
-	e.mustStatus(n.result(code2, protocol.ResultRequest{Outcome: "passed", DurationS: 20, Patch: &info}), 200)
+	e.mustStatus(n.result(code2, protocol.ResultRequest{Outcome: "passed", DurationS: 20, Patch: &info, Model: ptr("claude-opus-5"), Usage: &protocol.Usage{InputTokens: 70, OutputTokens: 30, CostUSD: 0.5,
+		Models: []protocol.ModelUsage{{Model: "claude-opus-5", InputTokens: 10, CacheReadTokens: 50, CacheWriteTokens: 10, OutputTokens: 20, ReasoningTokens: 5, CostUSD: 0.4}, {Model: "claude-haiku-5", InputTokens: 1, OutputTokens: 10, CostUSD: 0.1}}}}), 200)
 	chk2 := *n.claim().Assignment
 	n.started(chk2, "base123")
 	e.mustStatus(n.result(chk2, protocol.ResultRequest{Outcome: "passed", ExitCode: ptr(0), DurationS: 5}), 200)
@@ -143,8 +145,18 @@ func TestWorkerOverHTTPTakesATaskFromCreationToCompleted(t *testing.T) {
 	if runs[0] != 3 || runs[1] != 3 || runs[2] != 2 || d.Steps[1].Runs[0].Status != "rejected" || d.Steps[2].Runs[0].Review.Remarks != "Rename limit to monthlyLimit" {
 		t.Fatalf("runs %v %+v", runs, d.Steps[1].Runs)
 	}
-	if d.Tokens.Input != 1000 || d.Tokens.Output != 200 {
+	if d.Tokens.Input != 1070 || d.Tokens.Output != 230 {
 		t.Fatalf("tokens %+v", d.Tokens)
+	}
+	// by model over every run of the task: the run with no split (an older worker) is its own
+	// row, flagged, and the run with a split is added as it is
+	wantModels := []dto.ModelTokens{
+		{Model: "claude-opus-5", Input: 1000, Output: 200},
+		{Model: "claude-opus-5", Split: true, Input: 10, CacheRead: 50, CacheWrite: 10, Output: 20, Reasoning: 5, CostUSD: 0.4},
+		{Model: "claude-haiku-5", Split: true, Input: 1, Output: 10, CostUSD: 0.1},
+	}
+	if !reflect.DeepEqual(d.Tokens.Models, wantModels) {
+		t.Fatalf("models %+v\nwant %+v", d.Tokens.Models, wantModels)
 	}
 	var diff dto.TaskDiff
 	e.mustStatus(e.browser("GET", "/api/tasks/"+id+"/diff", nil), 200).JSON(&diff)

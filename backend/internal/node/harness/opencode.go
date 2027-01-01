@@ -143,6 +143,7 @@ func (OpenCode) RenderMasked(line []byte, mask func(string) string) string {
 func (OpenCode) Finish(exit int, tail [][]byte, mask func(string) string) Outcome {
 	mk := maskFn(mask)
 	var in, out int64
+	var fresh, cacheRead, cacheWrite int64
 	var errEv *opencodeEvent
 	var text string
 	for _, l := range tail {
@@ -158,12 +159,20 @@ func (OpenCode) Finish(exit int, tail [][]byte, mask func(string) string) Outcom
 		case "step_finish":
 			in += ev.Part.Tokens.in()
 			out += ev.Part.Tokens.Output
+			fresh += ev.Part.Tokens.Input
+			cacheRead += ev.Part.Tokens.Cache.Read
+			cacheWrite += ev.Part.Tokens.Cache.Write
 		case "error":
 			e := ev
 			errEv = &e
 		}
 	}
 	usage := &protocol.Usage{InputTokens: in, OutputTokens: out}
+	if in > 0 || out > 0 {
+		// Input already leaves the cache out. The events have a "reasoning" count, but whether
+		// it is inside output is not verified, so it is not reported (0 = unknown).
+		usage.Models = []protocol.ModelUsage{{InputTokens: max(fresh, 0), CacheReadTokens: max(cacheRead, 0), CacheWriteTokens: max(cacheWrite, 0), OutputTokens: out}}
+	}
 	if exit == 0 && errEv == nil {
 		return Outcome{Kind: OK, Usage: usage, Text: text}
 	}

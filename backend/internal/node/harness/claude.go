@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -124,6 +125,14 @@ type claudeEvent struct {
 		CacheRead  int64 `json:"cache_read_input_tokens"`
 		Out        int64 `json:"output_tokens"`
 	} `json:"usage"`
+	// ModelUsage is the result event's usage by model, subagents and helper models included.
+	ModelUsage map[string]struct {
+		In         int64   `json:"inputTokens"`
+		Out        int64   `json:"outputTokens"`
+		CacheRead  int64   `json:"cacheReadInputTokens"`
+		CacheWrite int64   `json:"cacheCreationInputTokens"`
+		Cost       float64 `json:"costUSD"`
+	} `json:"modelUsage"`
 	UsageLimit struct {
 		ResetsAt json.RawMessage `json:"resets_at"`
 	} `json:"usage_limit"`
@@ -388,7 +397,7 @@ func (Claude) Finish(exit int, tail [][]byte, mask func(string) string) Outcome 
 	if result != nil {
 		// input_tokens is only what was not cached: all the prompt tokens are the three together
 		in := result.Usage.In + result.Usage.CacheWrite + result.Usage.CacheRead
-		usage = &protocol.Usage{InputTokens: in, OutputTokens: result.Usage.Out, CostUSD: result.Cost}
+		usage = &protocol.Usage{InputTokens: in, OutputTokens: result.Usage.Out, CostUSD: result.Cost, Models: claudeModels(result, model)}
 	}
 	if result != nil && !result.IsError && exit == 0 {
 		return Outcome{Kind: OK, Usage: usage, Text: string(result.Result), Model: model}
@@ -443,6 +452,34 @@ func parseResetAt(raw json.RawMessage) time.Time {
 		}
 	}
 	return time.Time{}
+}
+
+// claudeModels splits the usage of a run by model. The result event's modelUsage is the
+// source: it names every model the run used, subagents and helper models too. Without it
+// the run's own usage is one entry under the model of the init event. The top-level usage
+// may leave out subagents (not verified), so the two are not forced to agree: the sums
+// in Usage stay what the event's own usage says, and Models is what the table shows.
+func claudeModels(r *claudeEvent, model string) []protocol.ModelUsage {
+	var out []protocol.ModelUsage
+	names := make([]string, 0, len(r.ModelUsage))
+	for n := range r.ModelUsage {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		m := r.ModelUsage[n]
+		out = append(out, protocol.ModelUsage{Model: n, InputTokens: max(m.In, 0), CacheReadTokens: max(m.CacheRead, 0), CacheWriteTokens: max(m.CacheWrite, 0),
+			OutputTokens: max(m.Out, 0), CostUSD: max(m.Cost, 0)})
+	}
+	if len(out) > 0 {
+		return out
+	}
+	u := r.Usage
+	if u.In == 0 && u.CacheRead == 0 && u.CacheWrite == 0 && u.Out == 0 && r.Cost <= 0 {
+		return nil
+	}
+	return []protocol.ModelUsage{{Model: model, InputTokens: max(u.In, 0), CacheReadTokens: max(u.CacheRead, 0), CacheWriteTokens: max(u.CacheWrite, 0),
+		OutputTokens: max(u.Out, 0), CostUSD: max(r.Cost, 0)}}
 }
 
 // resetFromPipe reads "Claude AI usage limit reached|1760000000".

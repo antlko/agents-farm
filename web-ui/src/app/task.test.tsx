@@ -160,6 +160,16 @@ describe('Task page', () => {
     expect(screen.getByText('Ask me')).toBeInTheDocument()
   })
 
+  it('shows the tokens by model in the details, and not also as one line in the Task card', async () => {
+    const user = userEvent.setup()
+    renderApp('/tasks/128') // 128 is not divisible by 3: two models with a split
+    await user.click(await screen.findByRole('tab', { name: 'Details' }))
+    expect(await screen.findByRole('heading', { name: 'Tokens' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Cache read' })).toBeInTheDocument()
+    expect(screen.getAllByText('Total').length).toBe(1)
+    expect(screen.queryByText(/ in, .* out$/)).not.toBeInTheDocument()
+  })
+
   it('opens on Result with the report, the farm checks and a closed code section', async () => {
     renderApp('/tasks/133')
     expect(await screen.findByRole('tab', { name: 'Result', selected: true })).toBeInTheDocument()

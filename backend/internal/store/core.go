@@ -594,6 +594,18 @@ func (q Q) TaskTokens(ctx context.Context, taskID int64) (in, out int64, err err
 	return in, out, err
 }
 
+// RunUsage is the usage a run reported and the model it said it used.
+type RunUsage struct {
+	Model *string `db:"model"`
+	Usage []byte  `db:"usage"`
+}
+
+// TaskRunUsages lists the usage of every run of a task that reported one, retries included.
+func (q Q) TaskRunUsages(ctx context.Context, taskID int64) ([]RunUsage, error) {
+	return many[RunUsage](ctx, q.db, `SELECT r.model, r.usage FROM step_runs r JOIN steps s ON s.id=r.step_id
+		WHERE s.task_id=$1 AND r.usage IS NOT NULL ORDER BY r.id`, taskID)
+}
+
 // TaskCost sums the cost_usd reported by every run of a task.
 func (q Q) TaskCost(ctx context.Context, taskID int64) (float64, error) {
 	return scalar[float64](ctx, q.db, `SELECT COALESCE(sum((r.usage->>'cost_usd')::float8), 0)::float8

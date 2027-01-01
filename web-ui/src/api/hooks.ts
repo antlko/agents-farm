@@ -37,6 +37,9 @@ import {
   type ServiceInput,
   type ServicePreset,
   type CacheClear,
+  type WorkerStorage,
+  type StorageKind,
+  type StorageClear,
   type ProjectPatch,
   type PromptPreview,
   type PromptPreviewRequest,
@@ -107,6 +110,8 @@ export const keys = {
   proposals: (projectId: number) => ['proposals', projectId] as const,
   actions: (projectId: number) => ['actions', projectId] as const,
   cache: (projectId: number) => ['cache', projectId] as const,
+  /** the disk of a whole worker; prefix ['storage'] covers every worker */
+  storage: (workerId: number) => ['storage', workerId] as const,
   /** prefix ['services'] covers every owner */
   services: (owner: 'projects' | 'workers', id: number) => ['services', owner, id] as const,
   servicePresets: ['service-presets'] as const,
@@ -585,6 +590,20 @@ export const useProjectCache = (projectId: number) =>
   useQuery({ queryKey: keys.cache(projectId), queryFn: () => api.get<ProjectCache>(`/api/projects/${projectId}/cache`) })
 
 /** Clear it on one worker (`workerId`) or on every worker that holds something (null). The answer is the new list. */
+/** What each kind of thing takes on the whole worker (protocol revision 13). */
+export const useWorkerStorage = (workerId: number) =>
+  useQuery({ queryKey: keys.storage(workerId), queryFn: () => api.get<WorkerStorage>(`/api/workers/${workerId}/storage`) })
+
+/** Clear some kinds on the whole worker; the answer is the new state of the card. */
+export function useClearStorage(workerId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (kinds: StorageKind[]) => api.post<WorkerStorage>(`/api/workers/${workerId}/storage/clear`, { kinds } satisfies StorageClear),
+    onSuccess: (s) => qc.setQueryData(keys.storage(workerId), s),
+    onError: () => void qc.invalidateQueries({ queryKey: keys.storage(workerId) }),
+  })
+}
+
 export function useClearCache(projectId: number) {
   const qc = useQueryClient()
   return useMutation({

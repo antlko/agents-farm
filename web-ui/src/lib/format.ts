@@ -60,6 +60,21 @@ export function megabytes(mb: number | null | undefined): string {
   return `${Math.round(mb)} MB`
 }
 
+/** Memory with one decimal, for the Memory row of a worker: 1.4 GB, 900 MB. */
+function memoryGB(mb: number): string {
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`
+}
+
+/**
+ * The Memory row of a worker. Free memory counts the file cache as free, a hypervisor counts it as used, so the row says
+ * used (total minus free), the cache when it is known, and the total: "1.4 GB used, 5.6 GB file cache, of 11.4 GB".
+ */
+export function memoryLine(total: number, free: number | null | undefined, cache: number | null | undefined): string {
+  if (free == null) return `unknown of ${memoryGB(total)}`
+  const used = `${memoryGB(Math.max(0, total - free))} used`
+  return cache == null ? `${used} of ${memoryGB(total)}` : `${used}, ${memoryGB(cache)} file cache, of ${memoryGB(total)}`
+}
+
 export function bytes(n: number): string {
   if (n < 1024) return `${n} B`
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`

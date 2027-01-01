@@ -1444,3 +1444,42 @@ li.model-grid + li.model-grid {
 .from-line {
   margin: 0 0 12px;
 }
+
+/* Tokens of a task, by model: numbers right-aligned on a wide screen; on a phone each row is a small grid
+   (stack-table) with the column name before each value. */
+.tokens-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tokens-table .total-row td {
+  border-top: 1px solid var(--border-divider);
+}
+@media (max-width: 720px) {
+  .tokens-table .num {
+    text-align: left;
+  }
+}
+
+/* the Disk card of a worker: one line for each kind */
+.disk-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.disk-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--border-divider);
+}
+.disk-list li:last-child {
+  border-bottom: 0;
+}
+.disk-list .disk-size {
+  margin-left: auto;
+}
+.disk-foot {
+  align-items: center;
+}

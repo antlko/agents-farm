@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"agent-farm/internal/node/doctor"
 	"agent-farm/internal/node/janitor"
 	"agent-farm/internal/protocol"
 )
@@ -22,9 +23,11 @@ import (
 // are kept in state.db so a restart does not apply a clear a second time.
 
 const (
-	cacheMinGap  = 30 * time.Second // a step end does not start a scan sooner than this after the last
-	keyCacheDone = "cache_cleared"  // state.db: JSON list of finished clear ids
-	maxCacheDone = 200
+	cacheMinGap     = 30 * time.Second // a step end does not start a scan sooner than this after the last
+	buildCacheTTL   = time.Hour        // docker system df can be slow: read it at most this often (after a clear: at once)
+	buildCacheRetry = 5 * time.Minute  // after a failed read
+	keyCacheDone    = "cache_cleared"  // state.db: JSON list of finished clear ids
+	maxCacheDone    = 200
 )
 
 type cacheState struct {
@@ -38,6 +41,12 @@ type cacheState struct {
 	todo     map[int64]protocol.CacheClear
 	done     map[int64]bool
 	clearing bool
+	// the build cache, read with docker system df (slow): see buildCache
+	bcAt    time.Time
+	bcBytes int64
+	bcCount int64
+	bcOK    bool
+	bcStale bool // a clear ran since: read it again
 }
 
 // cacheLoad reads the ids of finished clears from state.db, once.
@@ -96,6 +105,9 @@ func (d *Daemon) cacheScan(ctx context.Context) {
 			ids := d.cacheDoneLocked()
 			c.mu.Unlock()
 			rep := janitor.ScanCache(d.janitorDeps())
+			if d.Docker != nil {
+				rep.Storage = append(rep.Storage, janitor.ScanDocker(ctx, d.janitorDockerDeps(), d.buildCache)...)
+			}
 			rep.Cleared = ids
 			c.mu.Lock()
 			c.ready, c.last = &rep, d.Now()
@@ -115,6 +127,44 @@ func (d *Daemon) cacheScan(ctx context.Context) {
 
 func (d *Daemon) janitorDeps() janitor.Deps {
 	return janitor.Deps{Paths: d.Paths, Cfg: d.config(), State: d.State, Now: d.Now()}
+}
+
+// janitorDockerDeps are the deps of the Docker kinds: the images that stay (the current
+// runner, the browser and the OpenCode image) are those `clean` keeps.
+func (d *Daemon) janitorDockerDeps() janitor.Deps {
+	jd := d.janitorDeps()
+	jd.Docker, jd.Image = d.Docker, d.image()
+	if d.config().Runner.Browser {
+		jd.BrowserImage = d.browserImage()
+	}
+	if doctor.UsesOpenCode(d.config()) {
+		jd.OpenCodeImage = doctor.OpenCodeImage(d.config())
+	}
+	return jd
+}
+
+// buildCache gives the size of Docker's build cache. docker system df is slow, so the
+// last answer is reused for an hour (five minutes after a failure) unless a clear ran.
+func (d *Daemon) buildCache(ctx context.Context) (bytes, count int64, ok bool) {
+	c := &d.cache
+	c.mu.Lock()
+	ttl := buildCacheTTL
+	if !c.bcOK {
+		ttl = buildCacheRetry
+	}
+	if !c.bcAt.IsZero() && !c.bcStale && d.Now().Sub(c.bcAt) < ttl {
+		b, n, ok := c.bcBytes, c.bcCount, c.bcOK
+		c.mu.Unlock()
+		return b, n, ok
+	}
+	c.mu.Unlock()
+	cctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	b, n, err := d.Docker.BuildCache(cctx)
+	c.mu.Lock()
+	c.bcAt, c.bcBytes, c.bcCount, c.bcOK, c.bcStale = d.Now(), b, n, err == nil, false
+	c.mu.Unlock()
+	return b, n, err == nil
 }
 
 // cacheStepEnded notes that a step ended: the next heartbeat after the gap starts a scan.
@@ -220,7 +270,16 @@ func (d *Daemon) cacheClearPass(ctx context.Context) {
 		if ctx.Err() != nil {
 			break
 		}
-		done, freed := janitor.ClearCache(d.janitorDeps(), d.Git, cl)
+		var done bool
+		var freed int64
+		if cl.Kind != "" {
+			done, freed = janitor.ClearKind(ctx, d.janitorDockerDeps(), d.Git, cl.Kind)
+			c.mu.Lock()
+			c.bcStale = true
+			c.mu.Unlock()
+		} else {
+			done, freed = janitor.ClearCache(d.janitorDeps(), d.Git, cl)
+		}
 		if freed > 0 {
 			d.Log.Info("cache cleared on the farm's request", "id", cl.ID, "freed_mb", freed>>20)
 		}

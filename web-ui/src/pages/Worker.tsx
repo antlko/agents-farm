@@ -5,11 +5,12 @@ import { ApiError, errorText } from '../api/client'
 import { useWorker, useWorkerMutations } from '../api/hooks'
 import type { Worker } from '../api/types'
 import { Button, Card, CardHeader, ConfirmDialog, CopyCommand, Empty, ErrorState, FixHint, HelpTip, LinkButton, Loading, Notice, Pips, StatusMarker } from '../ui'
-import { ago, duration, megabytes, relativeTime } from '../lib/format'
+import { ago, duration, megabytes, memoryLine, relativeTime } from '../lib/format'
 import { harnessLabel, profileCell, workerStatus } from '../lib/status'
 import { useNow } from '../lib/useNow'
 import { LimitsCell } from '../components/LimitsCell'
 import { LocalModelsCard } from '../components/LocalModels'
+import { DiskCard } from '../components/DiskCard'
 import { ServicesCard } from '../components/ServicesCard'
 
 /** What a worker says it can do, in plain words; a new one is shown as the worker calls it. The browser has its own line. */
@@ -188,10 +189,8 @@ function Detail({ w }: { w: Worker }) {
             <dd className="slots-cell">
               <SlotsEditor w={w} />
             </dd>
-            <dt>Memory</dt>
-            <dd>
-              {w.ram_free_mb == null ? 'unknown' : `${megabytes(w.ram_free_mb)} free`} of {megabytes(w.ram_total_mb)}
-            </dd>
+            <dt className="title-row">Memory <HelpTip id="worker.memory" /></dt>
+            <dd>{memoryLine(w.ram_total_mb, w.ram_free_mb, w.ram_cache_mb)}</dd>
             <dt>Disk</dt>
             <dd>{w.disk_free_mb == null ? 'unknown' : `${megabytes(w.disk_free_mb)} free`}</dd>
             <dt>Machine</dt>
@@ -248,6 +247,8 @@ function Detail({ w }: { w: Worker }) {
       <LocalModelsCard w={w} now={now} />
 
       <ServicesCard owner="workers" id={w.id} />
+
+      <DiskCard workerId={w.id} />
 
       <Card>
         <CardHeader title="Running now" />

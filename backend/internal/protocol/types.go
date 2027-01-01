@@ -129,9 +129,13 @@ type RunningStep struct {
 
 // HeartbeatRequest is POST /api/node/heartbeat (every 10 s).
 type HeartbeatRequest struct {
-	State      string        `json:"state"`
-	UptimeS    int           `json:"uptime_s"`
-	RAMFreeMB  int           `json:"ram_free_mb"`
+	State     string `json:"state"`
+	UptimeS   int    `json:"uptime_s"`
+	RAMFreeMB int    `json:"ram_free_mb"`
+	// RAMCacheMB (revision 13) is the part of RAMFreeMB that is file cache: MemAvailable
+	// minus MemFree on Linux, never below 0. Absent when the worker cannot tell (macOS, an
+	// older worker); that is not the same as 0, which says there is no cache.
+	RAMCacheMB *int          `json:"ram_cache_mb,omitempty"`
 	DiskFreeMB int           `json:"disk_free_mb"`
 	Steps      []RunningStep `json:"steps"`
 	Problems   []Problem     `json:"problems"`
@@ -403,11 +407,36 @@ type LogsResponse struct {
 	NextOffset int64 `json:"next_offset"`
 }
 
-// Usage is the optional token/cost report.
+// Usage is the optional token/cost report. InputTokens counts the whole prompt, the
+// cached part included; that meaning does not change. Models (revision 13) splits the
+// same run by model and by kind of token; omitted by an older worker.
 type Usage struct {
-	InputTokens  int64   `json:"input_tokens"`
-	OutputTokens int64   `json:"output_tokens"`
-	CostUSD      float64 `json:"cost_usd"`
+	InputTokens  int64        `json:"input_tokens"`
+	OutputTokens int64        `json:"output_tokens"`
+	CostUSD      float64      `json:"cost_usd"`
+	Models       []ModelUsage `json:"models,omitempty"`
+}
+
+// Limits of Usage.Models: the farm keeps this many models of one run, and this many
+// bytes of a model name.
+const (
+	MaxUsageModels    = 20
+	MaxUsageModelName = 100
+)
+
+// ModelUsage is what one model used in a run (revision 13). InputTokens is the prompt
+// that was NOT served from the cache; CacheReadTokens and CacheWriteTokens are the
+// cached parts, so the whole prompt is the three together. ReasoningTokens is a part of
+// OutputTokens (0 when the agent does not say). Model is empty when the worker does not
+// know it. CostUSD is at API prices (0 = not reported).
+type ModelUsage struct {
+	Model            string  `json:"model"`
+	InputTokens      int64   `json:"input_tokens"`
+	CacheReadTokens  int64   `json:"cache_read_tokens"`
+	CacheWriteTokens int64   `json:"cache_write_tokens"`
+	OutputTokens     int64   `json:"output_tokens"`
+	ReasoningTokens  int64   `json:"reasoning_tokens"`
+	CostUSD          float64 `json:"cost_usd"`
 }
 
 // PatchInfo describes the uploaded cumulative patch.

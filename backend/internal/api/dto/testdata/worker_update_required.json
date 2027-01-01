@@ -12,6 +12,7 @@
   "cores": 0,
   "ram_total_mb": 0,
   "ram_free_mb": null,
+  "ram_cache_mb": null,
   "disk_free_mb": null,
   "node_version": "0.1.0",
   "capabilities": [],

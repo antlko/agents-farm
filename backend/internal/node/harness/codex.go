@@ -163,7 +163,7 @@ var codexAuthWords = []string{"unauthorized", "invalid api key", "incorrect api 
 
 func (Codex) Finish(exit int, tail [][]byte, mask func(string) string) Outcome {
 	mk := maskFn(mask)
-	var in, out int64
+	var in, out, cached, reason int64
 	var failMsg, text string
 	completed := false
 	for _, l := range tail {
@@ -180,6 +180,8 @@ func (Codex) Finish(exit int, tail [][]byte, mask func(string) string) Outcome {
 			completed = true
 			in += ev.Usage.In
 			out += ev.Usage.Out
+			cached += ev.Usage.Cached
+			reason += ev.Usage.Reason
 		case "turn.failed":
 			failMsg = ev.Error.Message
 		case "error":
@@ -189,6 +191,11 @@ func (Codex) Finish(exit int, tail [][]byte, mask func(string) string) Outcome {
 		}
 	}
 	usage := &protocol.Usage{InputTokens: in, OutputTokens: out}
+	if in > 0 || out > 0 {
+		// cached_input_tokens is a part of input_tokens, reasoning_output_tokens a part of
+		// output_tokens; the model is not in the events (the runner names it)
+		usage.Models = []protocol.ModelUsage{{InputTokens: max(in-cached, 0), CacheReadTokens: max(cached, 0), OutputTokens: out, ReasoningTokens: max(reason, 0)}}
+	}
 	if exit == 0 && failMsg == "" && completed {
 		return Outcome{Kind: OK, Usage: usage, Text: text}
 	}

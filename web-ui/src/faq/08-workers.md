@@ -20,7 +20,16 @@ If the program restarts, the containers go on, and the worker finds them again.
 
 **Offline until you sign in to the machine?** On Linux the background service stops when you sign out, unless the system may keep it running. The installer turns this on; if the system refuses, it prints the command. Run it once on the machine: `sudo loginctl enable-linger $USER`. `farm-node doctor` warns while it is off.
 
-Everything a worker keeps is in the folder `~/.farm-node`.
+Everything a worker keeps is in the folder `~/.farm-node`. What takes space on the machine is on the page of the worker, under **Disk** (see [Disk of a worker](#worker-disk)), and how much memory is used under **Memory** (see [Memory](#worker-memory)).
+
+## Memory {#worker-memory}
+
+The page of a worker shows memory as `1.4 GB used, 5.6 GB file cache, of 11.4 GB`.
+
+- **Used** is the total minus what programs can get at once (`MemAvailable` on Linux).
+- **File cache** is memory that the system uses to keep files it read. It is given back when a program needs it, so the farm counts it as free when it decides whether a step fits. It is shown only when the worker can tell (Linux, revision 13). Without it the line is `1.4 GB used of 11.4 GB`. **Unknown of 11.4 GB** means the worker did not report its free memory.
+- **Proxmox** and other hypervisors count the file cache as used, so the number there is about used plus file cache. That is why the two numbers differed before.
+- **The total** is a little below the size of the VM: the kernel keeps some memory for itself.
 
 ## Windows {#windows}
 
@@ -165,7 +174,7 @@ On a worker with a Claude **subscription**, the Claude cell of the Workers table
 - **Codex** does not tell the farm how much of its limit is used, and an API key has no plan limit, so they show only "Ready".
 - **The farm estimate** is the cost the agents reported for the runs of this worker in the last 24 hours and 7 days, at API prices. A subscription is not billed that way, so it is not a bill.
 - `farm-node login` or `logout` forgets the numbers of that agent.
-- **Tokens of a run.** "In" counts the whole prompt, the cached part included, so it can be far larger than "out".
+- **Tokens of a run.** The farm estimate and the sums of a run count the whole prompt as "in", the cached part included, so it can be far larger than "out". The split by model and kind is in [Tokens of a task](#task-tokens).
 
 Claude Code sends the numbers with its answers but does not document them, so a new version may change them; then the cell goes back to "Ready". **Untested with a real Claude run.**
 
@@ -185,19 +194,41 @@ In the window of [Retry](#retry) every step that runs again has a box **Browser*
 
 The browser runs without its own protection inside the container. Test only sites you trust.
 
+## Disk of a worker {#worker-disk}
+
+The page of a worker has a card **Disk**. It lists what takes space on that machine and has **Clear** for each row. The worker measures it in the background, about every ten minutes and after a step or a clear, and the card says how long ago (**Measured**). Rows with nothing in them are hidden. **Clear all** appears when two or more rows can be cleared.
+
+| Row | What it is | What Clear does |
+|---|---|---|
+| Repository copies | The copy of every repository the worker keeps | Removes them. The next step downloads the copy again. A copy that a step is taking is left until the step has it, and then removed |
+| Step folders | Kept folders of steps that do not run, such as failed ones | Removes them, all ages. What a retry could go on from is on the server, not here |
+| Step logs | The worker's own logs of steps that do not run | Removes them, all ages. The logs on the server stay |
+| Old containers | Containers and networks of this worker that no running step uses | Removes them. A container of a step that runs, and a running one the worker lost track of, is never touched |
+| Unused images | Older runner, browser and OpenCode images, unnamed runner images, and service images that this worker pulled | Removes them without force. An image that a container uses stays, and so does the image of a service for up to half an hour after a step started it |
+| Docker build cache | Docker's cache of image builds | Removes all of it |
+
+- **The build cache belongs to the whole machine**, not only to the farm: other programs that build images use it too. Clearing it makes the next image build slower, so **Clear** on that row and **Clear all** with it ask first.
+- **Service images.** Only images the worker pulled itself are listed, because it wrote them down when it pulled. An image that was on the machine before is never listed. Images pulled before this version are not listed either. Several workers on one machine share Docker's images, so clearing on one can remove a browser or OpenCode image that another worker uses; that worker builds it again.
+- **Docker not running.** The Docker rows are missing and the card says **Docker was not measured**. A clear of a Docker row waits and is done when Docker answers.
+- **Offline worker.** The clear is kept and done when the worker is back (**Will clear when the worker is online**). One click per row is enough; a second click changes nothing. A clear that Docker refuses for an image (a container uses it) is not tried again; the row stays.
+- **Old worker.** A worker before revision 13 shows **Update this worker to see its disk**. On the machine, `farm-node clean` does the same for the folders, containers and images, asks first, and does not touch the build cache.
+- The per-project cache is in [Cache](#worker-cache).
+
 ## Cache {#worker-cache}
 
 A worker keeps a copy of each repository, so the next step does not download it again, and the folders of failed steps for a day. **Project, Settings, Cache** shows how much your project takes on each worker, the copy and the folders apart, and **Clear** removes them there. **Clear all** does it on every worker. Nothing is lost: the next step downloads the copy again. A worker that is offline clears when it is back; one that is running a step with the copy clears when the step has taken it.
 
-Projects with the same repository share one copy, so clearing it in one shows less in the other. Libraries are not cached: every step installs them again with the setup script. A worker needs revision 8 to report its cache; an older one shows "Update this worker to see its cache" and can still be cleaned with `farm-node clean` on its machine.
+Projects with the same repository share one copy, so clearing it in one shows less in the other. Libraries are not cached: every step installs them again with the setup script. A worker needs revision 8 to report its cache; an older one shows "Update this worker to see its cache" and can still be cleaned with `farm-node clean` on its machine. Everything a worker keeps, for all projects and Docker too, is on the page of the worker: see [Disk of a worker](#worker-disk).
 
 ## Updating a worker {#update-worker}
 
-Update the server first, then the workers when it suits you. The page of a worker shows the command when there is an update. Each version of the worker program has a revision number; the current one is 11. A project that uses services only runs its agent and check steps on workers of revision 9 or newer, and of revision 10 when a service uses a secret of the project.
+Update the server first, then the workers when it suits you. The page of a worker shows the command when there is an update. Each version of the worker program has a revision number; the current one is 13. A project that uses services only runs its agent and check steps on workers of revision 9 or newer, and of revision 10 when a service uses a secret of the project.
 
 | The worker is | What it still does |
 |---|---|
-| one version behind (revision 10) | Everything, except steps that set an effort for the worker's own [local model](#local-model). Such a step waits for another worker |
+| one version behind (revision 12) | Everything, except that its [disk](#worker-disk) is not shown and cannot be cleared from the dashboard, its memory line has no file cache, and the tokens of its runs have no split by model |
+| revision 11 | Also a step that was canceled or failed does not send its changes, so a [retry](#retry) cannot go on from them |
+| revision 10 | Also no steps that set an effort for the worker's own [local model](#local-model). Such a step waits for another worker |
 | revision 9 | Also no steps whose [services](#services) use a secret of the project |
 | revision 8 | Also no steps that use services |
 | revision 7 | Also its cache is not shown and cannot be cleared from the dashboard (Project, Settings, Cache) |

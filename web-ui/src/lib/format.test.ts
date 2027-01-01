@@ -1,4 +1,4 @@
-import { plainMarkdown, ago, duration, hours, inFuture, initials, megabytes, relativeTime } from './format'
+import { plainMarkdown, ago, duration, hours, inFuture, initials, megabytes, memoryLine, relativeTime } from './format'
 
 const now = new Date('2026-12-22T12:00:00Z')
 const at = (secondsAgo: number) => new Date(now.getTime() - secondsAgo * 1000).toISOString()
@@ -69,5 +69,20 @@ describe('plainMarkdown', () => {
     expect(plainMarkdown('2 * 3 * 4')).toBe('2 * 3 * 4')
     for (const t of ['/tmp/__pycache__/x', 'def __init__(self)', 'rename __init__ and __main__ now', 'src/*.ts and lib/*.ts', '2**3**4']) expect(plainMarkdown(t)).toBe(t)
     expect(plainMarkdown('use `**kw` and `__x__`')).toBe('use **kw and __x__')
+  })
+})
+
+describe('memoryLine', () => {
+  it('says used, the file cache when known, and the total', () => {
+    expect(memoryLine(11674, 10240, 5734)).toBe('1.4 GB used, 5.6 GB file cache, of 11.4 GB')
+    expect(memoryLine(11674, 10240, null)).toBe('1.4 GB used of 11.4 GB')
+    expect(memoryLine(11674, 10240, undefined)).toBe('1.4 GB used of 11.4 GB')
+  })
+  it('a cache of 0 is a value, not an absent one', () => {
+    expect(memoryLine(2048, 1024, 0)).toBe('1.0 GB used, 0 MB file cache, of 2.0 GB')
+  })
+  it('an unknown free memory stays unknown, and used is never negative', () => {
+    expect(memoryLine(8192, null, null)).toBe('unknown of 8.0 GB')
+    expect(memoryLine(500, 900, 0)).toBe('0 MB used, 0 MB file cache, of 500 MB')
   })
 })

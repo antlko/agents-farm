@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -293,7 +294,7 @@ func (f *Flow) Result(ctx context.Context, workerID, stepID int64, attempt int, 
 			run.PeakRAMMB = &v
 		}
 		if req.Usage != nil {
-			run.Usage, _ = json.Marshal(req.Usage)
+			run.Usage, _ = json.Marshal(CleanUsage(*req.Usage))
 		}
 		if req.Review != nil {
 			run.Review, _ = json.Marshal(req.Review)
@@ -902,6 +903,9 @@ func (f *Flow) Heartbeat(ctx context.Context, workerID int64, req protocol.Heart
 				return err
 			}
 			for _, c := range open {
+				if c.Kind != "" && info.Revision < protocol.RevisionStorage {
+					continue // an older worker would take it for an empty clear and call it done
+				}
 				resp.CacheClears = append(resp.CacheClears, c.Protocol())
 			}
 		}
@@ -927,6 +931,10 @@ func (f *Flow) Heartbeat(ctx context.Context, workerID int64, req protocol.Heart
 		}
 		if req.Problems == nil {
 			req.Problems = []protocol.Problem{}
+		}
+		if req.RAMCacheMB != nil { // not trusted: a size between 0 and the free memory
+			c := min(max(*req.RAMCacheMB, 0), max(req.RAMFreeMB, 0))
+			req.RAMCacheMB = &c
 		}
 		req.InstructionResults = nil // handled above; the raw heartbeat kept in the database has no free text from a worker
 		hb, _ := json.Marshal(req)
@@ -1098,7 +1106,53 @@ func CleanCacheReport(in protocol.CacheReport) protocol.CacheReport {
 		ids[st.StepID] = true
 		out.Steps = append(out.Steps, protocol.CacheStep{StepID: st.StepID, Bytes: cacheBytes(st.Bytes)})
 	}
+	kinds := map[string]bool{}
+	for _, it := range in.Storage {
+		if !protocol.ValidStorageKind(it.Kind) || kinds[it.Kind] {
+			continue
+		}
+		kinds[it.Kind] = true
+		out.Storage = append(out.Storage, protocol.StorageItem{Kind: it.Kind, Bytes: cacheBytes(it.Bytes), Count: cacheBytes(it.Count)})
+	}
 	return out
+}
+
+// CleanUsage makes a worker's usage report fit to store. Nothing in it is trusted: no
+// negative number and none too big to add up, no cost that is not a number, at most
+// protocol.MaxUsageModels models (the first ones), their names cleaned and cut, and a model
+// named twice counted once. Usage.InputTokens, OutputTokens and CostUSD keep their meaning.
+func CleanUsage(in protocol.Usage) protocol.Usage {
+	out := protocol.Usage{InputTokens: cacheBytes(in.InputTokens), OutputTokens: cacheBytes(in.OutputTokens), CostUSD: cleanCost(in.CostUSD)}
+	at := map[string]int{}
+	for _, m := range in.Models {
+		name := protocol.CleanText(protocol.StripLogMark(m.Model))
+		name = strings.TrimSpace(name)
+		if len(name) > protocol.MaxUsageModelName {
+			name = strings.ToValidUTF8(name[:protocol.MaxUsageModelName], "")
+		}
+		c := protocol.ModelUsage{Model: name, InputTokens: cacheBytes(m.InputTokens), CacheReadTokens: cacheBytes(m.CacheReadTokens), CacheWriteTokens: cacheBytes(m.CacheWriteTokens),
+			OutputTokens: cacheBytes(m.OutputTokens), ReasoningTokens: min(cacheBytes(m.ReasoningTokens), cacheBytes(m.OutputTokens)), CostUSD: cleanCost(m.CostUSD)}
+		if i, ok := at[name]; ok {
+			o := &out.Models[i]
+			o.InputTokens, o.CacheReadTokens, o.CacheWriteTokens = min(o.InputTokens+c.InputTokens, 1<<50), min(o.CacheReadTokens+c.CacheReadTokens, 1<<50), min(o.CacheWriteTokens+c.CacheWriteTokens, 1<<50)
+			o.OutputTokens, o.ReasoningTokens, o.CostUSD = min(o.OutputTokens+c.OutputTokens, 1<<50), min(o.ReasoningTokens+c.ReasoningTokens, 1<<50), o.CostUSD+c.CostUSD
+			continue
+		}
+		if len(out.Models) >= protocol.MaxUsageModels {
+			continue
+		}
+		at[name] = len(out.Models)
+		out.Models = append(out.Models, c)
+	}
+	return out
+}
+
+// cleanCost keeps a reported cost in dollars between 0 and a million; NaN and infinity become 0.
+func cleanCost(c float64) float64 {
+	if math.IsNaN(c) || math.IsInf(c, 0) || c < 0 {
+		return 0
+	}
+	return min(c, 1e6)
 }
 
 // cacheBytes keeps a size a worker reports in a range whose sums cannot overflow (1 PiB).

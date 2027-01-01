@@ -42,7 +42,8 @@ func (q Q) CacheReports(ctx context.Context) ([]CacheReportRec, error) {
 type CacheClearRec struct {
 	ID        int64     `db:"id"`
 	WorkerID  int64     `db:"worker_id"`
-	ProjectID int64     `db:"project_id"`
+	ProjectID *int64    `db:"project_id"` // null for a clear of a kind on the whole worker
+	Kind      string    `db:"kind"`       // "" for a clear of a project
 	Mirrors   []byte    `db:"mirrors"`
 	Steps     []byte    `db:"steps"`
 	CreatedAt time.Time `db:"created_at"`
@@ -50,7 +51,7 @@ type CacheClearRec struct {
 
 // Protocol is the request as the worker gets it.
 func (r CacheClearRec) Protocol() protocol.CacheClear {
-	c := protocol.CacheClear{ID: r.ID, Mirrors: []string{}, Steps: []int64{}}
+	c := protocol.CacheClear{ID: r.ID, Mirrors: []string{}, Steps: []int64{}, Kind: r.Kind}
 	_ = json.Unmarshal(r.Mirrors, &c.Mirrors)
 	_ = json.Unmarshal(r.Steps, &c.Steps)
 	if c.Mirrors == nil {
@@ -77,6 +78,25 @@ func (q Q) AddCacheClear(ctx context.Context, workerID, projectID int64, mirrors
 		SELECT $1,$2,$3,$4,$5 WHERE NOT EXISTS (SELECT 1 FROM cache_clears WHERE worker_id=$1 AND project_id=$2)`,
 		workerID, projectID, mb, sb, now)
 	return n > 0, err
+}
+
+// AddKindClear stores a clear of one kind on the whole worker unless one of that kind is
+// already open on it (a second click changes nothing). created is false then.
+func (q Q) AddKindClear(ctx context.Context, workerID int64, kind string, now time.Time) (created bool, err error) {
+	n, err := exec(ctx, q.db, `INSERT INTO cache_clears (worker_id, project_id, kind, mirrors, steps, created_at)
+		VALUES ($1, NULL, $2, '[]'::jsonb, '[]'::jsonb, $3) ON CONFLICT (worker_id, kind) WHERE kind <> '' DO NOTHING`,
+		workerID, kind, now)
+	return n > 0, err
+}
+
+// WorkerKindClears lists the kinds with an open clear on a worker.
+func (q Q) WorkerKindClears(ctx context.Context, workerID int64) ([]string, error) {
+	rows, err := many[CacheClearRec](ctx, q.db, `SELECT `+cols[CacheClearRec]()+` FROM cache_clears WHERE worker_id=$1 AND kind <> '' ORDER BY id`, workerID)
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, r.Kind)
+	}
+	return out, err
 }
 
 // OpenCacheClears lists what a worker still has to clear, oldest first.

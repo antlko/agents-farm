@@ -1,0 +1,14 @@
+{
+  "paused": false,
+  "stop": [],
+  "slots": 2,
+  "instructions": [],
+  "cache_clears": [
+    {
+      "id": 4,
+      "mirrors": [],
+      "steps": [],
+      "kind": "images"
+    }
+  ]
+}

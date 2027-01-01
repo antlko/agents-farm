@@ -119,6 +119,7 @@ func (s *Step) prepareServices(ctx context.Context) *finish {
 			continue
 		}
 		done[sv.Image] = true
+		container.HoldImage(sv.Image) // a clear of the disk must not remove it before the service starts
 		ok, err := s.r.Docker.ImageExists(pctx, sv.Image)
 		if err != nil {
 			if f := s.stopResult(ctx); f != nil {
@@ -137,6 +138,11 @@ func (s *Step) prepareServices(ctx context.Context) *finish {
 			}
 			return s.serviceFailed(sv.Name, "Docker could not pull "+sv.Image+": "+lastLine(out.String()))
 		}
+		// the image was not here and this worker brought it: the disk card may offer it
+		if s.r.State != nil {
+			_ = s.r.State.AddPulledImage(sv.Image)
+		}
+		container.HoldImage(sv.Image)
 	}
 	return nil
 }
@@ -271,6 +277,7 @@ func (s *Step) startServices(ctx context.Context, netName string) *finish {
 	wctx, cancelWait := context.WithTimeout(sctx, serviceReadyWait)
 	defer cancelWait()
 	for _, sv := range compose.Order(s.a.Services) {
+		container.HoldImage(sv.Image)
 		s.log.Line("[farm] Starting the service " + sv.Name + " (" + sv.Image + ").")
 		id, err := s.r.Docker.Start(wctx, s.serviceSpec(sv, netName))
 		if err == nil {

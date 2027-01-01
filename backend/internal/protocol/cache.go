@@ -53,6 +53,38 @@ type CacheStep struct {
 	Bytes  int64 `json:"bytes"`
 }
 
+// The kinds of disk use of a whole worker (revision 13). A clear of a kind removes
+// everything of that kind on the worker, listed when the worker does it.
+const (
+	StorageMirrors    = "mirrors"     // git mirrors of all repositories
+	StorageSteps      = "steps"       // kept folders of steps that do not run
+	StorageLogs       = "logs"        // step logs of steps that do not run
+	StorageContainers = "containers"  // leftover farm containers and networks
+	StorageImages     = "images"      // old runner images and service images the worker pulled
+	StorageBuildCache = "build_cache" // Docker's build cache (belongs to the whole machine)
+)
+
+// StorageKinds lists the kinds in the order a page shows them.
+var StorageKinds = []string{StorageMirrors, StorageSteps, StorageLogs, StorageContainers, StorageImages, StorageBuildCache}
+
+// ValidStorageKind reports whether s is one of StorageKinds.
+func ValidStorageKind(s string) bool {
+	for _, k := range StorageKinds {
+		if k == s {
+			return true
+		}
+	}
+	return false
+}
+
+// StorageItem is what one kind takes on the worker. A kind that could not be measured
+// (Docker is down) is absent; Count 0 means measured and empty.
+type StorageItem struct {
+	Kind  string `json:"kind"`
+	Bytes int64  `json:"bytes"`
+	Count int64  `json:"count"`
+}
+
 // CacheReport is what the worker keeps. Cleared lists the ids of the clears the worker
 // finished and has not yet seen dropped from the farm's answers: the farm stops
 // sending a clear when it sees its id here.
@@ -60,6 +92,8 @@ type CacheReport struct {
 	Mirrors []CacheMirror `json:"mirrors"`
 	Steps   []CacheStep   `json:"steps"`
 	Cleared []int64       `json:"cleared"`
+	// Storage is what each kind takes on the whole worker (revision 13).
+	Storage []StorageItem `json:"storage,omitempty"`
 }
 
 // CacheClear asks the worker to remove the named mirrors and the kept folders of the
@@ -70,4 +104,7 @@ type CacheClear struct {
 	ID      int64    `json:"id"`
 	Mirrors []string `json:"mirrors"`
 	Steps   []int64  `json:"steps"`
+	// Kind (revision 13) asks to clear everything of one StorageKinds kind on the worker,
+	// listed when the worker does it; Mirrors and Steps are empty then.
+	Kind string `json:"kind,omitempty"`
 }

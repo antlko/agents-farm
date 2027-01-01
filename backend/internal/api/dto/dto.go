@@ -264,6 +264,27 @@ type Tokens struct {
 	Input   int64   `json:"input"`
 	Output  int64   `json:"output"`
 	CostUSD float64 `json:"cost_usd"`
+	// Models is the same usage by model and by kind of token, over every run of the task
+	// including retries, the biggest first (never null). Input, Output and CostUSD above
+	// are the sums the runs reported for themselves; a run may leave out what its
+	// subagents used, so they can be smaller than the sums of Models.
+	Models []ModelTokens `json:"models"`
+}
+
+// ModelTokens is what one model used in a task. With Split, Input is the prompt that was
+// not cached and CacheRead and CacheWrite are the cached parts. Without it (a run stored
+// before the split existed, or sent by an older worker) Input is the whole prompt and the
+// cache columns are 0: the split was not recorded. Reasoning is a part of Output (0 when
+// unknown). Model is "" when the run did not say.
+type ModelTokens struct {
+	Model      string  `json:"model"`
+	Split      bool    `json:"split"`
+	Input      int64   `json:"input"`
+	CacheRead  int64   `json:"cache_read"`
+	CacheWrite int64   `json:"cache_write"`
+	Output     int64   `json:"output"`
+	Reasoning  int64   `json:"reasoning"`
+	CostUSD    float64 `json:"cost_usd"`
 }
 
 // Question is one question of an agent, parsed from question.md.
@@ -796,19 +817,22 @@ type RunningStep struct {
 // Worker is GET /api/workers[/{id}] (a bare array for the list). The
 // free-RAM and free-disk numbers are null until the first heartbeat.
 type Worker struct {
-	ID           int64         `json:"id"`
-	Name         string        `json:"name"`
-	Status       string        `json:"status"`
-	StatusText   string        `json:"status_text"`
-	LastSeenAt   *time.Time    `json:"last_seen_at"`
-	PausedBy     *string       `json:"paused_by"`
-	SlotsTotal   int           `json:"slots_total"`
-	SlotsUsed    int           `json:"slots_used"`
-	OS           string        `json:"os"`
-	Arch         string        `json:"arch"`
-	Cores        int           `json:"cores"`
-	RAMTotalMB   int           `json:"ram_total_mb"`
-	RAMFreeMB    *int          `json:"ram_free_mb"`
+	ID         int64      `json:"id"`
+	Name       string     `json:"name"`
+	Status     string     `json:"status"`
+	StatusText string     `json:"status_text"`
+	LastSeenAt *time.Time `json:"last_seen_at"`
+	PausedBy   *string    `json:"paused_by"`
+	SlotsTotal int        `json:"slots_total"`
+	SlotsUsed  int        `json:"slots_used"`
+	OS         string     `json:"os"`
+	Arch       string     `json:"arch"`
+	Cores      int        `json:"cores"`
+	RAMTotalMB int        `json:"ram_total_mb"`
+	RAMFreeMB  *int       `json:"ram_free_mb"`
+	// RAMCacheMB is the file cache inside the free memory (revision 13): RAMFreeMB counts
+	// it as free, a hypervisor counts it as used. null when the worker cannot tell.
+	RAMCacheMB   *int          `json:"ram_cache_mb"`
 	DiskFreeMB   *int          `json:"disk_free_mb"`
 	NodeVersion  string        `json:"node_version"`
 	Capabilities []string      `json:"capabilities"`
@@ -1334,6 +1358,38 @@ type CacheWorker struct {
 // every worker that holds something of the project. The answer is a ProjectCache.
 type CacheClear struct {
 	WorkerID *int64 `json:"worker_id"`
+}
+
+// WorkerStorage is GET /api/workers/{id}/storage and the answer of POST
+// /api/workers/{id}/storage/clear (protocol revision 13): what each kind of thing takes on
+// the whole worker, from its latest report. Items lists only the kinds that were measured,
+// in the order of protocol.StorageKinds; an item with Count 0 is measured and empty, and
+// the page hides it. Bytes is their sum. DockerMeasured is false when the worker did not
+// measure Docker (it is down), so the page says so instead of showing nothing. Pending is
+// true while a clear of the kind is stored and not done; Online tells whether the worker is
+// there to do it. UpdateRequired is true for a worker older than revision 13 (Items is
+// empty). ReportedAt is null before the first report.
+type WorkerStorage struct {
+	Items          []StorageItem `json:"items"`
+	Bytes          int64         `json:"bytes"`
+	Online         bool          `json:"online"`
+	UpdateRequired bool          `json:"update_required"`
+	DockerMeasured bool          `json:"docker_measured"`
+	ReportedAt     *time.Time    `json:"reported_at"`
+}
+
+// StorageItem is one kind of WorkerStorage: mirrors, steps, logs, containers, images or
+// build_cache.
+type StorageItem struct {
+	Kind    string `json:"kind"`
+	Bytes   int64  `json:"bytes"`
+	Count   int64  `json:"count"`
+	Pending bool   `json:"pending"`
+}
+
+// StorageClear is the body of POST /api/workers/{id}/storage/clear: the kinds to clear.
+type StorageClear struct {
+	Kinds []string `json:"kinds"`
 }
 
 // ActionStart is the body of POST /api/projects/{id}/actions/{action}: the

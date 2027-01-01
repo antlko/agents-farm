@@ -25,6 +25,7 @@ export function applyHint<K extends SseEventName>(qc: QueryClient, name: K, data
       inv(keys.workers)
       inv(keys.overview)
       inv(['cache']) // a worker's report of what it keeps
+      inv(keys.storage(id)) // and of what its disk holds
       inv(['services']) // a worker's services change what projects can switch on
       break
     }

@@ -6,6 +6,7 @@
 // text of a pipeline), demo.ts (the larger data set of `seed: 'demo'`).
 import type {
   Alert,
+  ModelTokens,
   CreateTaskRequest,
   Counter,
   DiffFile,
@@ -40,6 +41,7 @@ import { detailExtras, QUESTIONS_TWO, REPORT_FILE } from './taskFixtures'
 import { Round2 } from './round2'
 import { MockAuthors } from './authors'
 import { MockCache } from './cache'
+import { MockStorage } from './storage'
 import { MockServices } from './services'
 import { MockTexts } from './texts'
 import { componentOf } from '../api/models'
@@ -172,6 +174,7 @@ export class MockServer {
   llm: MockLlm
   farmFiles: MockFarmFiles
   cache: MockCache
+  storage: MockStorage
   services: MockServices
   authors: MockAuthors
   /** requests seen, for tests */
@@ -191,6 +194,7 @@ export class MockServer {
     this.llm = new MockLlm(this)
     this.farmFiles = new MockFarmFiles(this)
     this.cache = new MockCache(this)
+    this.storage = new MockStorage(this)
     this.services = new MockServices(this)
     this.authors = new MockAuthors(this)
     for (const [i, yaml] of [DEFAULT_YAML, QUICK_YAML, PLAN_YAML, FULL_YAML, RESEARCH_YAML].entries()) this.addPipeline(yaml, i + 1)
@@ -261,7 +265,7 @@ export class MockServer {
       ({ kind, label, percent, status, resets_at: resetMin == null ? null : at(resetMin) })
     const w = (id: number, name: string, over: Partial<Worker>): Worker => ({
       id, name, status: 'idle', status_text: 'Ready for a task', last_seen_at: ago(now, 4), paused_by: null,
-      slots_total: 4, slots_used: 0, os: 'linux', arch: 'amd64', cores: 8, ram_total_mb: 32000, ram_free_mb: 21000, disk_free_mb: 180000,
+      slots_total: 4, slots_used: 0, os: 'linux', arch: 'amd64', cores: 8, ram_total_mb: 32000, ram_free_mb: 21000, ram_cache_mb: 14000, disk_free_mb: 180000,
       node_version: '0.1.0', capabilities: ['docker', 'local_repos'],
       profiles: [
         { name: 'claude', harness: 'claude', model: '', local: false, machine: '', version: '2.1.4', auth: 'api_key', status: 'ready', available_at: null, limits: null },
@@ -424,7 +428,7 @@ export class MockServer {
       description: a.description ?? `${a.title}.\n\nPlease keep the change small and add a test.`, done_when: a.doneWhen ?? 'The new test passes', repository: this.repoFor(a.projectId, a.repoId),
       base_sha: 'a1b2c3d4e5f6', pipeline_name: spec.name, pipeline: spec, on_node_lost: 'ask', time_limit_s: 7200,
       worker_pin: null, queue_reason: a.queueReason ?? null, failure_message: a.message && a.status === 'failed' ? a.message : null, question: a.question ?? null,
-      patch_sha256: a.status === 'needs_human' && reason === 'approval' ? 'sha-' + a.id : null, tests_changed: !!a.testsChanged, tokens: { input: 12000, output: 3400, cost_usd: 0 },
+      patch_sha256: a.status === 'needs_human' && reason === 'approval' ? 'sha-' + a.id : null, tests_changed: !!a.testsChanged, tokens: { input: 12000, output: 3400, cost_usd: 0, models: mockTokenModels(a.id) },
       ...detailExtras(),
       steps,
       action: '', suggest_facts: p.suggest_facts, proposals: [], earlier_reports: [], retry_from: [], commit_author_id: null, retry_messages: a.retryMessages ?? [],
@@ -564,7 +568,7 @@ export class MockServer {
     }
     if (path === '/api/account/password' && method === 'POST') return b.current === 'correct-horse-battery' ? { status: 204 } : err(400, 'invalid', 'The current password is wrong.')
 
-    const part = this.agents.handle(method, path, b) ?? this.llm.handle(method, path, b) ?? this.texts.handle(method, path, b) ?? this.farmFiles.handle(method, path, b) ?? this.cache.handle(method, path, b) ?? this.services.handle(method, path, b) ?? this.authors.handle(method, path, b) ?? this.r2.handle(method, path, q, b)
+    const part = this.agents.handle(method, path, b) ?? this.llm.handle(method, path, b) ?? this.texts.handle(method, path, b) ?? this.farmFiles.handle(method, path, b) ?? this.cache.handle(method, path, b) ?? this.storage.handle(method, path, b) ?? this.services.handle(method, path, b) ?? this.authors.handle(method, path, b) ?? this.r2.handle(method, path, q, b)
     if (part) return part
     if (path === '/api/prompts/preview' && method === 'POST') return promptPreview(this, b)
 
@@ -1174,8 +1178,18 @@ export interface TaskArgs {
   timeLimit?: number
   retryMessages?: TaskDetail['retry_messages']
 }
+/** Tokens of a mock task by model: every third task has a run from an older worker (no split), the others two models. */
+function mockTokenModels(id: number): ModelTokens[] {
+  if (id % 3 === 0) return [{ model: 'claude-opus-4-7', split: false, input: 12000, cache_read: 0, cache_write: 0, output: 3400, reasoning: 0, cost_usd: 0 }]
+  const cost = id % 2 === 0
+  return [
+    { model: 'claude-opus-4-7', split: true, input: 2100, cache_read: 8000, cache_write: 1500, output: 2900, reasoning: 400, cost_usd: cost ? 0.84 : 0 },
+    { model: 'claude-haiku-4-5', split: true, input: 300, cache_read: 0, cache_write: 100, output: 500, reasoning: 0, cost_usd: cost ? 0.03 : 0 },
+  ]
+}
+
 const blankWorker = (): Worker => ({
-  id: 0, name: '', status: 'idle', status_text: '', last_seen_at: null, paused_by: null, slots_total: 2, slots_used: 0, os: 'linux', arch: 'amd64', cores: 4, ram_total_mb: 8000, ram_free_mb: 4000,
+  id: 0, name: '', status: 'idle', status_text: '', last_seen_at: null, paused_by: null, slots_total: 2, slots_used: 0, os: 'linux', arch: 'amd64', cores: 4, ram_total_mb: 8000, ram_free_mb: 4000, ram_cache_mb: null,
   disk_free_mb: 100000, node_version: '0.1.0', capabilities: ['docker'], profiles: [], problems: [], running: [], cost: { last_24h_usd: 0, last_7d_usd: 0 },
   slots_fit: null, update_required: false, update_command: '', outdated: false, outdated_text: '', can_install: true, instructions: [],
 })

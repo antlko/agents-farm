@@ -16,13 +16,13 @@ const plain = (id: string) => section(id).body.replace(/[*`]/g, '').replace(/\s+
 /** The anchors other files may link to. */
 const ANCHORS: Record<string, string[]> = {
   '01-overview.md': ['what-is-this', 'parts', 'how-a-task-flows', 'task-states'],
-  '02-tabs.md': ['tab-control-room', 'tab-projects', 'tab-pipelines', 'tab-agents', 'tab-connections', 'tab-faq', 'alerts', 'new-task', 'task-page', 'retry'],
+  '02-tabs.md': ['tab-control-room', 'tab-projects', 'tab-pipelines', 'tab-agents', 'tab-connections', 'tab-faq', 'alerts', 'new-task', 'task-page', 'task-tokens', 'retry'],
   '03-pipelines.md': ['pipelines', 'step-types', 'no-code-pipelines', 'approval', 'pull-request', 'loops', 'slots', 'worker-disappears', 'pipeline-yaml', 'warnings'],
   '04-agents.md': ['components', 'what-it-may-do', 'helpers', 'models', 'agent-file', 'claude-codex-files', 'shared-texts', 'prompt-order', 'project-agents'],
   '05-memory.md': ['memory', 'memory-parts', 'memory-readers', 'memory-when', 'memory-choice', 'memory-write', 'memory-cost', 'memory-not'],
   '06-skills-rules.md': ['rules', 'skills', 'repository-files'],
   '07-project-functions.md': ['project-functions', 'set-up-project', 'analyse-project'],
-  '08-workers.md': ['workers', 'worker-choice', 'sign-in', 'browser', 'update-worker'],
+  '08-workers.md': ['workers', 'worker-choice', 'sign-in', 'browser', 'update-worker', 'worker-disk', 'worker-memory', 'worker-cache'],
   '09-secrets-security.md': ['secrets', 'what-agents-can-read', 'untrusted-text', 'git-accounts', 'approvals-matter'],
   '10-files.md': ['farm-files', 'files-layout', 'files-load', 'files-not-included'],
   '11-services.md': ['services', 'testing-the-app', 'services-add', 'services-compose', 'services-connect', 'services-own', 'services-localhost', 'services-security', 'services-problems'],

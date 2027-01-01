@@ -44,9 +44,11 @@ func (a *app) cmdClean() *cobra.Command {
 		Short: "Delete the cache, old step folders and leftovers, after showing what is freed",
 		Long: `Show what can be deleted on this machine and how much space it frees, then ask.
 Included: step folders that are not running, step logs older than the retention, the git cache,
-leftover containers and networks, and old runner images (the current runner image and, when the
-browser is on, its browser image are kept). Running steps are never touched, and
-nothing is deleted on the server.`,
+leftover containers and networks, old and untagged runner images (the current runner image and,
+when the browser is on, its browser image are kept), and the service images this worker pulled
+itself (an image a container uses is kept; an image that was on the machine before is not listed).
+Docker's build cache is not included: it belongs to the whole machine. Clear it from the worker's
+page in the dashboard. Running steps are never touched, and nothing is deleted on the server.`,
 		Example: `  farm-node clean
   farm-node clean --yes`,
 		Args: cobra.NoArgs,

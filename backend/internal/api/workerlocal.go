@@ -22,6 +22,13 @@ import (
 // installableWorker loads the worker and checks it can take instructions. It writes the
 // answer and returns false otherwise.
 func (a *App) installableWorker(w http.ResponseWriter, r *http.Request) (store.Worker, store.WorkerInfo, bool) {
+	return a.workerAtRevision(w, r, protocol.RevisionInstall)
+}
+
+// workerAtRevision loads the worker and checks that it has said hello with at least the
+// revision. It writes the answer (404, or 409 worker_update_required) and returns false
+// otherwise.
+func (a *App) workerAtRevision(w http.ResponseWriter, r *http.Request, min int) (store.Worker, store.WorkerInfo, bool) {
 	id, ok := pathID(w, r, "id")
 	if !ok {
 		return store.Worker{}, store.WorkerInfo{}, false
@@ -36,7 +43,7 @@ func (a *App) installableWorker(w http.ResponseWriter, r *http.Request) (store.W
 		httpx.JSON(w, http.StatusConflict, dto.ErrorBody{Error: dto.ErrWorkerUpdateRequired, Message: "This worker has not reported yet. Start it, then try again."})
 		return store.Worker{}, store.WorkerInfo{}, false
 	}
-	if info.Revision < protocol.RevisionInstall {
+	if info.Revision < min {
 		httpx.JSON(w, http.StatusConflict, dto.ErrorBody{Error: dto.ErrWorkerUpdateRequired, Message: "Update farm-node on this worker first: " + a.updateCommand()})
 		return store.Worker{}, store.WorkerInfo{}, false
 	}

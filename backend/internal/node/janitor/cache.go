@@ -24,6 +24,7 @@ var stepDirRe = regexp.MustCompile(`^step-([0-9]{1,18})-([0-9]{1,9})$`)
 // called in the heartbeat. The lists are cut at the protocol limits, largest first.
 func ScanCache(d Deps) protocol.CacheReport {
 	rep := protocol.CacheReport{Mirrors: []protocol.CacheMirror{}, Steps: []protocol.CacheStep{}, Cleared: []int64{}}
+	var mirrorBytes, mirrorCount, stepBytes, stepCount int64
 	entries, _ := os.ReadDir(d.Paths.CacheGitDir())
 	for _, e := range entries {
 		name := e.Name()
@@ -34,7 +35,9 @@ func ScanCache(d Deps) protocol.CacheReport {
 		if !e.Type().IsDir() || !protocol.ValidMirrorName(name) {
 			continue
 		}
-		rep.Mirrors = append(rep.Mirrors, protocol.CacheMirror{Name: name, Bytes: sysinfo.DirBytes(filepath.Join(d.Paths.CacheGitDir(), name))})
+		n := sysinfo.DirBytes(filepath.Join(d.Paths.CacheGitDir(), name))
+		mirrorBytes, mirrorCount = mirrorBytes+n, mirrorCount+1
+		rep.Mirrors = append(rep.Mirrors, protocol.CacheMirror{Name: name, Bytes: n})
 	}
 	active := activeDirs(d)
 	sum := map[int64]int64{}
@@ -44,7 +47,19 @@ func ScanCache(d Deps) protocol.CacheReport {
 		if !ok || !e.Type().IsDir() || active[e.Name()] {
 			continue
 		}
-		sum[id] += sysinfo.DirBytes(filepath.Join(d.Paths.WorkDir(), e.Name()))
+		n := sysinfo.DirBytes(filepath.Join(d.Paths.WorkDir(), e.Name()))
+		sum[id] += n
+		stepBytes, stepCount = stepBytes+n, stepCount+1
+	}
+	var logBytes int64
+	_, logSizes := stepLogs(d)
+	for _, n := range logSizes {
+		logBytes += n
+	}
+	rep.Storage = []protocol.StorageItem{
+		{Kind: protocol.StorageMirrors, Bytes: mirrorBytes, Count: mirrorCount},
+		{Kind: protocol.StorageSteps, Bytes: stepBytes, Count: stepCount},
+		{Kind: protocol.StorageLogs, Bytes: logBytes, Count: int64(len(logSizes))},
 	}
 	for id, n := range sum {
 		rep.Steps = append(rep.Steps, protocol.CacheStep{StepID: id, Bytes: n})
@@ -104,14 +119,10 @@ func ClearCache(d Deps, git *gitx.Git, c protocol.CacheClear) (done bool, freed 
 			continue
 		}
 		seen[name] = true
-		dir := filepath.Join(d.Paths.CacheGitDir(), name)
-		before := sysinfo.DirBytes(dir)
-		removed, busy, _ := git.RemoveMirror(d.Paths.CacheGitDir(), name)
-		switch {
-		case busy:
+		f, busy := removeMirror(d, git, name)
+		freed += f
+		if busy {
 			done = false
-		case removed:
-			freed += before
 		}
 	}
 	want := map[int64]bool{}
@@ -124,24 +135,10 @@ func ClearCache(d Deps, git *gitx.Git, c protocol.CacheClear) (done bool, freed 
 		}
 	}
 	if len(want) > 0 {
-		// the folders first, then the running steps: a step is recorded before its folder
-		// is made, so a folder in this list that runs is in the list read after it
-		works, _ := os.ReadDir(d.Paths.WorkDir())
-		if active := activeDirs(d); active == nil {
+		ok, f := clearStepFolders(d, func(id int64) bool { return want[id] })
+		freed += f
+		if !ok {
 			done = false // what runs is not known: try again
-		} else {
-			for _, e := range works {
-				id, ok := stepDirID(e.Name())
-				if !ok || !want[id] || !e.Type().IsDir() || active[e.Name()] { // a link has no IsDir
-					continue
-				}
-				p := filepath.Join(d.Paths.WorkDir(), e.Name())
-				n := sysinfo.DirBytes(p)
-				if forceRemove(p) == nil {
-					freed += n
-				}
-			}
-			pruneRows(d)
 		}
 	}
 	return done, freed

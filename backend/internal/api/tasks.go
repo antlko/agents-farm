@@ -846,6 +846,10 @@ func (a *App) detail(ctx context.Context, q store.Q, id int64) (dto.TaskDetail, 
 	if err != nil {
 		return dto.TaskDetail{}, err
 	}
+	runUsages, err := q.TaskRunUsages(ctx, t.ID)
+	if err != nil {
+		return dto.TaskDetail{}, err
+	}
 	var pin *dto.WorkerRef
 	if t.WorkerID != nil {
 		pin = rf.workerRef(*t.WorkerID)
@@ -889,7 +893,7 @@ func (a *App) detail(ctx context.Context, q store.Q, id int64) (dto.TaskDetail, 
 		Repository: dto.RepositoryRef{ID: repo.ID, Name: repo.Name, URL: repo.URL, Provider: repo.Provider, BaseBranch: t.BaseBranch},
 		BaseSHA:    t.BaseSHA, PipelineName: t.PipelineName, Pipeline: spec, OnNodeLost: t.OnNodeLost, TimeLimitS: t.TimeLimitS,
 		WorkerPin: pin, QueueReason: qtp, FailureMsg: t.FailureMessage, Question: question,
-		PatchSHA256: t.PatchSHA256, TestsChanged: t.TestsChanged, Tokens: dto.Tokens{Input: tin, Output: tout, CostUSD: cost},
+		PatchSHA256: t.PatchSHA256, TestsChanged: t.TestsChanged, Tokens: dto.Tokens{Input: tin, Output: tout, CostUSD: cost, Models: modelTokens(runUsages)},
 		Questions: qlist, Report: rep, Plan: plan, Artifacts: arts,
 		Steps: sd, Events: events, Actions: actions,
 		Action: t.Action, SuggestFacts: t.SuggestFacts, Proposals: proposals, EarlierReports: a.earlierReports(t, steps, runs, rep),

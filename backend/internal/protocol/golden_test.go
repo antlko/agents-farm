@@ -76,6 +76,9 @@ func TestGolden(t *testing.T) {
 		Steps:    []protocol.RunningStep{{StepID: 456, Attempt: 1, Phase: "agent", Slots: 2, RunningS: 1080, IdleS: 9}},
 		Problems: []protocol.Problem{{Code: "docker_down", Message: "Docker is not running", Fix: "Start Docker Desktop", Blocking: true}},
 	})
+	cacheMB, none := 5200, 0
+	golden(t, "heartbeat_request_ram_cache", protocol.HeartbeatRequest{State: "ready", UptimeS: 60, RAMFreeMB: 9200, RAMCacheMB: &cacheMB, DiskFreeMB: 62400, Steps: []protocol.RunningStep{}, Problems: []protocol.Problem{}})
+	golden(t, "heartbeat_request_ram_cache_zero", protocol.HeartbeatRequest{State: "ready", UptimeS: 60, RAMFreeMB: 9200, RAMCacheMB: &none, DiskFreeMB: 62400, Steps: []protocol.RunningStep{}, Problems: []protocol.Problem{}})
 	golden(t, "heartbeat_response", protocol.HeartbeatResponse{Paused: false, Stop: []protocol.Stop{{StepID: 456, Attempt: 1, Reason: "canceled"}}, Slots: 2, Instructions: []protocol.Instruction{}, CacheClears: []protocol.CacheClear{}})
 	golden(t, "heartbeat_response_instruction", protocol.HeartbeatResponse{Stop: []protocol.Stop{}, Slots: 2, CacheClears: []protocol.CacheClear{}, Instructions: []protocol.Instruction{
 		{ID: 7, Kind: protocol.InstructionAddLocal, Name: "local-qwen3-30b", Endpoint: "http://100.64.0.5:1234", Model: "qwen3-30b-a3b", Context: 32768},
@@ -89,6 +92,11 @@ func TestGolden(t *testing.T) {
 			Cleared: []int64{3}}})
 	golden(t, "heartbeat_response_cache", protocol.HeartbeatResponse{Stop: []protocol.Stop{}, Slots: 2, Instructions: []protocol.Instruction{},
 		CacheClears: []protocol.CacheClear{{ID: 3, Mirrors: []string{protocol.MirrorName("https://github.com/acme/shop.git")}, Steps: []int64{456}}}})
+	golden(t, "heartbeat_request_storage", protocol.HeartbeatRequest{State: "ready", Steps: []protocol.RunningStep{}, Problems: []protocol.Problem{},
+		Cache: &protocol.CacheReport{Mirrors: []protocol.CacheMirror{}, Steps: []protocol.CacheStep{}, Cleared: []int64{4},
+			Storage: []protocol.StorageItem{{Kind: protocol.StorageMirrors, Bytes: 412000000, Count: 3}, {Kind: protocol.StorageImages, Bytes: 2100000000, Count: 2}, {Kind: protocol.StorageBuildCache, Bytes: 20880000000, Count: 1}}}})
+	golden(t, "heartbeat_response_storage", protocol.HeartbeatResponse{Stop: []protocol.Stop{}, Slots: 2, Instructions: []protocol.Instruction{},
+		CacheClears: []protocol.CacheClear{{ID: 4, Mirrors: []string{}, Steps: []int64{}, Kind: protocol.StorageImages}}})
 	golden(t, "claim_request", protocol.ClaimRequest{})
 	golden(t, "claim_response_assignment", protocol.ClaimResponse{Assignment: &protocol.Assignment{
 		StepID: 456, Attempt: 1, TaskID: 127, TaskTitle: "Card limits", Project: "payments",
@@ -134,6 +142,10 @@ func TestGolden(t *testing.T) {
 	golden(t, "secrets_response", protocol.SecretsResponse{Secrets: map[string]string{"STRIPE_TEST_KEY": "sk_test_x"}, Git: &protocol.GitCredential{Username: "x-access-token", Password: "tok"}})
 	golden(t, "patch_response", protocol.PatchResponse{SHA256: "ab12"})
 	golden(t, "logs_response", protocol.LogsResponse{NextOffset: 18233})
+	golden(t, "result_request_usage_models", protocol.ResultRequest{Outcome: "passed", DurationS: 300, Model: ptr("claude-opus-4-7"),
+		Usage: &protocol.Usage{InputTokens: 420, OutputTokens: 50, CostUSD: 1.5, Models: []protocol.ModelUsage{
+			{Model: "claude-opus-4-7", InputTokens: 100, CacheReadTokens: 300, CacheWriteTokens: 20, OutputTokens: 50, ReasoningTokens: 0, CostUSD: 1.25},
+			{Model: "claude-sonnet-5", InputTokens: 7, CacheReadTokens: 11, CacheWriteTokens: 13, OutputTokens: 9, ReasoningTokens: 2, CostUSD: 0.25}}}})
 	golden(t, "result_request", protocol.ResultRequest{
 		Outcome: "passed", ReasonCode: ptr("usage_limit"), Message: ptr("done"), ExitCode: ptr(0), DurationS: 300, PeakRAMMB: 900, LogSize: 18233,
 		Usage:    &protocol.Usage{InputTokens: 10, OutputTokens: 20, CostUSD: 0.5},
@@ -195,7 +207,7 @@ func TestOldJSONStillDecodes(t *testing.T) {
 }
 
 func TestRevisionConstants(t *testing.T) {
-	if protocol.Version != 1 || protocol.Revision != 12 || protocol.RevisionServiceSecrets != 10 || protocol.RevisionTesters != 3 || protocol.MinRevision != 2 || protocol.FileReport != "report.md" || protocol.DirArtifacts != "artifacts" ||
+	if protocol.Version != 1 || protocol.Revision != 13 || protocol.RevisionServiceSecrets != 10 || protocol.RevisionTesters != 3 || protocol.MinRevision != 2 || protocol.FileReport != "report.md" || protocol.DirArtifacts != "artifacts" ||
 		protocol.SuffixArtifacts != "/artifacts" || protocol.MaxReportBytes != 32<<10 || protocol.MaxArtifacts != 10 ||
 		protocol.MaxArtifactBytes != 5<<20 || protocol.MaxArtifactsTotal != 20<<20 || protocol.LogMark != "\x1e" {
 		t.Fatal("round 1 constant changed")
@@ -240,7 +252,7 @@ func TestRevision3JSONStillDecodes(t *testing.T) {
 }
 
 func TestRevision5Constants(t *testing.T) {
-	if protocol.Revision != 12 || protocol.RevisionServiceSecrets != 10 || protocol.RevisionServices != 9 || protocol.LabelService != "farm.service" || protocol.EnvFarmPassword != "FARM_PASSWORD" || protocol.ReasonServiceFailed != "service_failed" || protocol.RevisionCache != 8 || protocol.RevisionMachine != 5 || protocol.RevisionMachineEffort != 6 || protocol.RevisionLocalEffort != 11 || protocol.RevisionCancelPatch != 12 || protocol.RevisionInstall != 7 {
+	if protocol.Revision != 13 || protocol.RevisionServiceSecrets != 10 || protocol.RevisionServices != 9 || protocol.LabelService != "farm.service" || protocol.EnvFarmPassword != "FARM_PASSWORD" || protocol.ReasonServiceFailed != "service_failed" || protocol.RevisionCache != 8 || protocol.RevisionStorage != 13 || protocol.RevisionMachine != 5 || protocol.RevisionMachineEffort != 6 || protocol.RevisionLocalEffort != 11 || protocol.RevisionCancelPatch != 12 || protocol.RevisionInstall != 7 {
 		t.Fatal("revision constants changed")
 	}
 	b, _ := json.Marshal(protocol.Assignment{})

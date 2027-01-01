@@ -1,6 +1,10 @@
 package daemon
 
 import (
+	"context"
+	"strings"
+
+	"agent-farm/internal/node/container"
 	"os"
 	"path/filepath"
 	"testing"
@@ -108,4 +112,79 @@ func TestAClearWaitsForAMirrorAStepHolds(t *testing.T) {
 		rep, _ := r.fake.LastCacheReport()
 		return len(rep.Cleared) == 1 && rep.Cleared[0] == 8
 	})
+}
+
+func TestAClearOfAKindIsDoneAndReportedWithTheStorage(t *testing.T) {
+	var mirror, step string
+	r, _ := newRigWith(t, "/definitely/not/docker", func(d *Daemon, f *nodetest.Fake) { mirror, step = seedCache(t, d) })
+	eventually(t, 15*time.Second, "a report", func() bool { _, ok := r.fake.LastCacheReport(); return ok })
+	rep, _ := r.fake.LastCacheReport()
+	var m, s protocol.StorageItem
+	for _, it := range rep.Storage {
+		switch it.Kind {
+		case protocol.StorageMirrors:
+			m = it
+		case protocol.StorageSteps:
+			s = it
+		case protocol.StorageImages:
+			t.Errorf("Docker is not there: images are not measured: %+v", it)
+		}
+	}
+	if m.Count != 1 || m.Bytes < 4096 || s.Count != 1 {
+		t.Fatalf("storage: %+v", rep.Storage)
+	}
+	r.fake.SetCacheClears(protocol.CacheClear{ID: 5, Mirrors: []string{}, Steps: []int64{}, Kind: protocol.StorageMirrors})
+	eventually(t, 15*time.Second, "the mirror gone and acknowledged", func() bool {
+		rep, _ := r.fake.LastCacheReport()
+		return gone(mirror) && len(rep.Cleared) == 1 && rep.Cleared[0] == 5
+	})
+	if gone(step) {
+		t.Error("a clear of mirrors leaves the step folders")
+	}
+}
+
+func TestAClearOfADockerKindStaysOpenWhileDockerIsDown(t *testing.T) {
+	r, _ := newRigWith(t, "/definitely/not/docker", func(d *Daemon, f *nodetest.Fake) { seedCache(t, d) })
+	r.fake.SetCacheClears(protocol.CacheClear{ID: 9, Mirrors: []string{}, Steps: []int64{}, Kind: protocol.StorageBuildCache})
+	time.Sleep(3500 * time.Millisecond)
+	for _, rep := range r.fake.CacheReportsSent() {
+		if len(rep.Cleared) > 0 {
+			t.Fatal("acknowledged although Docker never answered")
+		}
+	}
+	r.d.cache.mu.Lock()
+	_, open := r.d.cache.todo[9]
+	r.d.cache.mu.Unlock()
+	if !open {
+		t.Error("the clear stays open to be retried")
+	}
+	if r.fake.HeartbeatCount() < 3 {
+		t.Error("heartbeats go on")
+	}
+}
+
+func TestTheBuildCacheIsReadOnceAnHourAndAgainAfterAClear(t *testing.T) {
+	log := filepath.Join(t.TempDir(), "calls")
+	bin := filepath.Join(t.TempDir(), "docker")
+	script := "#!/bin/sh\necho \"$*\" >> " + log + "\necho '{\"Type\":\"Build Cache\",\"Reclaimable\":\"2GB (100%)\",\"TotalCount\":\"4\"}'\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	d := &Daemon{Docker: &container.Docker{Bin: bin}, Now: time.Now} // not started: no other goroutine touches it
+	calls := func() int { b, _ := os.ReadFile(log); return strings.Count(string(b), "system df") }
+	for i := 0; i < 3; i++ {
+		if b, n, ok := d.buildCache(context.Background()); !ok || b != 2000000000 || n != 4 {
+			t.Fatalf("%d %d %v", b, n, ok)
+		}
+	}
+	if calls() != 1 {
+		t.Fatalf("docker system df ran %d times in a row", calls())
+	}
+	d.cache.mu.Lock()
+	d.cache.bcStale = true
+	d.cache.mu.Unlock()
+	d.buildCache(context.Background())
+	if calls() != 2 {
+		t.Fatalf("after a clear it is read again: %d", calls())
+	}
 }

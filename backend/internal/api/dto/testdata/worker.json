@@ -12,6 +12,7 @@
   "cores": 8,
   "ram_total_mb": 16000,
   "ram_free_mb": 9200,
+  "ram_cache_mb": 5200,
   "disk_free_mb": 62400,
   "node_version": "0.1.0",
   "capabilities": [

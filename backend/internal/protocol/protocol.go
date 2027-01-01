@@ -25,8 +25,17 @@ const Version = 1
 // Assignment.ServiceSecrets. Revision 11: the worker uses Assignment.Effort for a step on
 // one of its own local profiles. Revision 12: a step that keeps its changes sends them also
 // when it ends in an error or is canceled (PUT patch is accepted for a canceled run), so a
-// retry goes on from them.
-const Revision = 12
+// retry goes on from them. Revision 13: the disk of the whole worker: the cache report
+// lists what each kind of thing takes (CacheReport.Storage) and the farm can ask to clear
+// a kind on the whole worker (CacheClear.Kind). The same revision adds
+// HeartbeatRequest.RAMCacheMB (the file cache inside the free memory) and Usage.Models
+// (the tokens of a run by model and by kind).
+const Revision = 13
+
+// RevisionStorage is the revision from which a worker reports CacheReport.Storage and
+// understands CacheClear.Kind. An older worker would take such a clear for an empty one
+// and call it done, so the farm never sends it one.
+const RevisionStorage = 13
 
 // RevisionCancelPatch is the revision from which a worker uploads the changes of a step
 // that was canceled or ended in an error. An older worker sends none.

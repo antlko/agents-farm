@@ -296,13 +296,7 @@ func lowDisk(r doctor.Report) bool {
 }
 
 func (d *Daemon) cleanNow(ctx context.Context) {
-	jd := janitor.Deps{Paths: d.Paths, Cfg: d.config(), State: d.State, Docker: d.Docker, Now: d.Now(), Image: d.image()}
-	if d.config().Runner.Browser {
-		jd.BrowserImage = d.browserImage()
-	}
-	if doctor.UsesOpenCode(d.config()) {
-		jd.OpenCodeImage = doctor.OpenCodeImage(d.config())
-	}
+	jd := d.janitorDockerDeps()
 	items, err := janitor.Plan(ctx, jd, janitor.Options{})
 	if err != nil {
 		return
@@ -489,7 +483,11 @@ func (d *Daemon) heartbeatRequest() protocol.HeartbeatRequest {
 	if d.pausedMachine() {
 		state = protocol.StatePaused
 	}
-	return protocol.HeartbeatRequest{State: state, UptimeS: int(d.Now().Sub(d.startedAt) / time.Second), RAMFreeMB: mem.FreeMB,
+	var cache *int
+	if mem.CacheKnown {
+		cache = &mem.CacheMB
+	}
+	return protocol.HeartbeatRequest{State: state, UptimeS: int(d.Now().Sub(d.startedAt) / time.Second), RAMFreeMB: mem.FreeMB, RAMCacheMB: cache,
 		DiskFreeMB: sysinfo.DiskFreeMB(d.Paths.Home), Steps: steps, Problems: problems, InstructionResults: d.resultsToSend()}
 }
 

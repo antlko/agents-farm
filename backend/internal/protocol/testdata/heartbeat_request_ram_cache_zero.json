@@ -1,0 +1,9 @@
+{
+  "state": "ready",
+  "uptime_s": 60,
+  "ram_free_mb": 9200,
+  "ram_cache_mb": 0,
+  "disk_free_mb": 62400,
+  "steps": [],
+  "problems": []
+}

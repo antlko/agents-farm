@@ -109,6 +109,9 @@ import projectCache from '../../../backend/internal/api/dto/testdata/project_cac
 import projectCacheUpdate from '../../../backend/internal/api/dto/testdata/project_cache_update.json'
 import cacheClear from '../../../backend/internal/api/dto/testdata/cache_clear.json'
 import cacheClearAll from '../../../backend/internal/api/dto/testdata/cache_clear_all.json'
+import workerStorage from '../../../backend/internal/api/dto/testdata/worker_storage.json'
+import workerStorageUpdate from '../../../backend/internal/api/dto/testdata/worker_storage_update.json'
+import storageClear from '../../../backend/internal/api/dto/testdata/storage_clear.json'
 import actionStart from '../../../backend/internal/api/dto/testdata/action_start.json'
 import promptPreviewRequest from '../../../backend/internal/api/dto/testdata/prompt_preview_request.json'
 import promptPreview from '../../../backend/internal/api/dto/testdata/prompt_preview.json'
@@ -291,6 +294,9 @@ describe('Go DTO golden files match the TypeScript types', () => {
     expect(projectCacheUpdate.workers[0]!.reported_at).toBeNull()
     same<T.CacheClear>()(cacheClear)
     expect(cacheClearAll.worker_id).toBeNull()
+    same<T.WorkerStorage>()(workerStorage)
+    expect(workerStorageUpdate.items).toEqual([])
+    same<T.StorageClear>()(storageClear)
     // the plain request has no draft, the one of an open editor has
     same<Omit<T.PromptPreviewRequest, 'draft'>>()(promptPreviewRequest as Omit<typeof promptPreviewRequest, 'draft'>)
     expect(promptPreviewRequest.draft).toBeNull()

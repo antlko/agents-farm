@@ -1,0 +1,32 @@
+{
+  "state": "ready",
+  "uptime_s": 0,
+  "ram_free_mb": 0,
+  "disk_free_mb": 0,
+  "steps": [],
+  "problems": [],
+  "cache": {
+    "mirrors": [],
+    "steps": [],
+    "cleared": [
+      4
+    ],
+    "storage": [
+      {
+        "kind": "mirrors",
+        "bytes": 412000000,
+        "count": 3
+      },
+      {
+        "kind": "images",
+        "bytes": 2100000000,
+        "count": 2
+      },
+      {
+        "kind": "build_cache",
+        "bytes": 20880000000,
+        "count": 1
+      }
+    ]
+  }
+}

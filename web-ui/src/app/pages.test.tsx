@@ -20,6 +20,11 @@ describe('Worker page', () => {
     expect(screen.getByText('No output for 13 min')).toBeInTheDocument()
     expect(screen.getByText(/3 of 4 in use/)).toBeInTheDocument()
   })
+  it('explains the memory: used, file cache and total, with a help tip', async () => {
+    renderApp('/workers/1')
+    expect(await screen.findByText('10.7 GB used, 13.7 GB file cache, of 31.3 GB')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Help: Memory' })).toBeInTheDocument()
+  })
   it('pauses and resumes', async () => {
     const user = userEvent.setup()
     renderApp('/workers/2')

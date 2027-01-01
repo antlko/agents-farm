@@ -80,7 +80,7 @@ describe('The column Started', () => {
     expect(within(header).getByRole('button', { name: 'Help: Started' })).toBeInTheDocument()
     const cell = (await screen.findByText('Card spending limits')).closest('tr')!.querySelector('td[data-label="Started"]') as HTMLElement
     expect(cell.querySelector('span[title]')!.textContent).toMatch(/ ago$/)
-    expect(cell.querySelector('span[title]')!.getAttribute('title')).toMatch(/2026|2025/)
+    expect(cell.querySelector('span[title]')!.getAttribute('title')).toMatch(/\b20\d{2}\b/)
     expect(cell.querySelector('.work-time')!.textContent).toMatch(/min|h/)
     const queued = screen.getByText('Gamepad rumble setting').closest('tr')!.querySelector('td[data-label="Started"]')!
     expect(queued).toHaveTextContent('Not started')

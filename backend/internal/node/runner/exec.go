@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -586,11 +587,40 @@ func (s *Step) classify(ctx context.Context, st container.State, tail [][]byte) 
 // the model the agent says it used.
 func (s *Step) classifyAgent(ctx context.Context, exit int, tail [][]byte, res protocol.ResultRequest) finish {
 	out := s.h.Finish(exit, tail, s.log.Mask)
+	out.Usage = s.nameUsageModels(out.Usage, out.Model)
 	f := s.classifyAgentOutcome(ctx, exit, out, res)
 	if m := cleanModel(out.Model, s.log.Mask); m != "" && f.res.Model == nil {
 		f.res.Model = &m
 	}
 	return f
+}
+
+// nameUsageModels gives a name to the entries of Usage.Models that the harness could not
+// name (Codex and OpenCode do not say the model in their events): the model the agent
+// reported, else the one the step asked for, else the profile's (on a model machine that
+// is the machine's model). Every name is cleaned like the model of the run. The harness's
+// own Usage is not changed.
+func (s *Step) nameUsageModels(u *protocol.Usage, reported string) *protocol.Usage {
+	if u == nil || len(u.Models) == 0 {
+		return u
+	}
+	fallback := cleanModel(reported, s.log.Mask)
+	if fallback == "" {
+		fallback = cleanModel(s.a.Model, s.log.Mask)
+	}
+	if fallback == "" {
+		fallback = cleanModel(s.profile.Model, s.log.Mask)
+	}
+	c := *u
+	c.Models = make([]protocol.ModelUsage, len(u.Models))
+	for i, m := range u.Models {
+		m.Model = cleanModel(m.Model, s.log.Mask)
+		if m.Model == "" {
+			m.Model = fallback
+		}
+		c.Models[i] = m
+	}
+	return &c
 }
 
 // cleanModel makes the model name from the agent's init event fit for storage.
@@ -610,6 +640,10 @@ func (s *Step) localOutcome(out harness.Outcome) harness.Outcome {
 	if out.Usage != nil {
 		u := *out.Usage
 		u.CostUSD = 0
+		u.Models = slices.Clone(u.Models)
+		for i := range u.Models {
+			u.Models[i].CostUSD = 0
+		}
 		out.Usage = &u
 	}
 	where := " Local model: " + s.profile.Endpoint + "."

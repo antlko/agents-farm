@@ -13,7 +13,13 @@ import (
 )
 
 // Mem is memory in MB.
-type Mem struct{ TotalMB, FreeMB int }
+type Mem struct {
+	TotalMB, FreeMB int
+	// CacheMB is the file cache inside FreeMB (MemAvailable - MemFree, at least 0);
+	// CacheKnown is false when the system does not say (macOS).
+	CacheMB    int
+	CacheKnown bool
+}
 
 // Memory returns total and available RAM; zeros when unknown.
 func Memory() Mem {
@@ -39,9 +45,12 @@ func Memory() Mem {
 	return Mem{}
 }
 
-// ParseMeminfo reads MemTotal and MemAvailable from /proc/meminfo text.
+// ParseMeminfo reads MemTotal and MemAvailable (FreeMB) from /proc/meminfo text, and with
+// MemFree also the file cache that MemAvailable counts as free.
 func ParseMeminfo(s string) Mem {
 	var m Mem
+	var freeKB, availKB int
+	var haveFree, haveAvail bool
 	sc := bufio.NewScanner(strings.NewReader(s))
 	for sc.Scan() {
 		f := strings.Fields(sc.Text())
@@ -54,7 +63,13 @@ func ParseMeminfo(s string) Mem {
 			m.TotalMB = kb / 1024
 		case "MemAvailable:":
 			m.FreeMB = kb / 1024
+			availKB, haveAvail = kb, true
+		case "MemFree:":
+			freeKB, haveFree = kb, true
 		}
+	}
+	if haveFree && haveAvail {
+		m.CacheMB, m.CacheKnown = max(0, (availKB-freeKB)/1024), true
 	}
 	return m
 }

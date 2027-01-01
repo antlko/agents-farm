@@ -77,7 +77,7 @@ The box on the right says whether the task can start now, which workers can take
 - **The line of steps** on top shows where the task is. A click on a step opens its log.
 - **Result**: the report, the plan, the results of the checks, screenshots, the changes, and facts the agent suggests. A click on a screenshot opens it over the whole window; another click shows it at its own size, and the arrow keys move to the next one.
 - **Log**: what the agent or the script wrote, live. Each entry of an agent has the time it was written (hours, minutes and seconds, in your time zone; the full date is in the tooltip, and the day stands once where it changes). In the log of a check or a pull request the time stands at the lines where the second changes. Raw and Copy have the time too. A log written before this existed has no times.
-- **Details**: the task as you wrote it (a text of more than about 8 lines is cut, with **Show more**), the messages you added on [retry](#retry), every run with its model and time, and the timeline.
+- **Details**: the task as you wrote it (a text of more than about 8 lines is cut, with **Show more**), the messages you added on [retry](#retry), the **Tokens** of the task by model (see [Tokens of a task](#task-tokens)), every run with its model and time, and the timeline.
 
 The report is written by the agent. The results under **Checks** are measured by the farm; only the remarks there come from an agent.
 
@@ -92,6 +92,18 @@ You see only the buttons that are possible now:
 | Keep waiting, Retry on another worker | Your decision when a worker is gone. Retry on another worker opens the same window. Keep waiting is not offered when you removed that worker |
 | Download patch | The changes as a file, when the pipeline has no pull request |
 | Cancel task | The step stops. The work done so far is kept, and you can [retry](#retry) the task later. A branch or a pull request that exists already stays |
+
+## Tokens of a task {#task-tokens}
+
+**Details, Tokens** has one row for each model the task used, with the kinds of tokens apart, and a **Total** row when there are two or more models. It adds up every run of the task, retries included, and the biggest model is first.
+
+- **Input** is the prompt the model read fresh. **Cache read** is the part it took from its cache, and **Cache write** the part it stored for later. The three together are the whole prompt. **Output** is what the model wrote; when the agent tells how much of it was reasoning, that stands below it.
+- **Cost** is shown only when an agent reports one. It is at API prices. A subscription is not billed that way, so it is not a bill. A model on a worker's own machine costs nothing.
+- **Several models in one run.** Claude Code names every model a run used, helpers and subagents included, so they have their own rows. Codex and OpenCode do not name the model in their output: the row carries the model the step asked for, or the one of the worker's profile (on a model machine, that model).
+- **"Cached part not recorded"** is a run from before this version or from a worker that is not updated. It has only its sum: the input counts the cached part too, and the cache columns stay empty. The same model can therefore have two rows, and the Total adds the columns as shown.
+- **Not the same as the sums an agent reports.** Claude Code reports a total for the run and a list by model. The farm shows the list, and it may be larger than the total when the total leaves out subagents. The two are not forced to agree.
+- **Reasoning** is a part of Output. Claude does not report it. For Codex it is read from its events. OpenCode reports a reasoning count, but it is **not verified** whether that count is inside Output, so it is left out.
+- A worker needs revision 13 to report the split.
 
 ## Retry {#retry}
 

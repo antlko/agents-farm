@@ -6,6 +6,7 @@ import { Card, CardHeader, CopyCommand } from '../ui'
 import { dateTime, duration, hours, plainMarkdown } from '../lib/format'
 import { POLICY_LABEL, runWord } from '../lib/labels'
 import { FoldedText } from './FoldedText'
+import { TokensCard } from './TokensCard'
 
 /** What a switch of the model says: what was unloaded and what was loaded, or what is going on. */
 function machineRunText(r: MachineRun): string {
@@ -73,17 +74,10 @@ export function TaskDetails({ task }: { task: TaskDetail }) {
           <dd>
             {hours(task.time_limit_s)}, used {duration(task.run_time_s) || '0 s'} of run time
           </dd>
-          {(task.tokens.input > 0 || task.tokens.output > 0) && (
-            <>
-              <dt>Tokens</dt>
-              <dd>
-                {task.tokens.input.toLocaleString()} in, {task.tokens.output.toLocaleString()} out
-                {task.tokens.cost_usd > 0 && <div className="sub">about ${task.tokens.cost_usd.toFixed(2)} at API prices</div>}
-              </dd>
-            </>
-          )}
         </dl>
       </Card>
+
+      <TokensCard models={task.tokens.models} />
 
       <Card>
         <CardHeader title="Runs" />

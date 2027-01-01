@@ -114,6 +114,7 @@ func (a *App) Routes() []Route {
 	routes = append(routes, a.agentRoutes()...)
 	routes = append(routes, a.actionRoutes()...)
 	routes = append(routes, a.cacheRoutes()...)
+	routes = append(routes, a.storageRoutes()...)
 	routes = append(routes, a.modelRoutes()...)
 	routes = append(routes, a.promptRoutes()...)
 	// Round 3 route groups: hook files, empty until contracts B1 and B2 fill them in.

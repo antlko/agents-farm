@@ -3,10 +3,13 @@ package runner
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"agent-farm/internal/node/container"
+	"agent-farm/internal/node/harness"
 	"agent-farm/internal/protocol"
 )
 
@@ -317,5 +320,84 @@ func TestPrepareServicesFailsBeforeStartingWhenAValueIsMissing(t *testing.T) {
 	f := s.prepareServices(context.Background())
 	if f == nil || f.res.Message == nil || !strings.Contains(*f.res.Message, "DB_NAME") {
 		t.Fatalf("%+v", f)
+	}
+}
+
+// A service image is recorded as pulled by this worker only when the worker pulled it:
+// never one that was on the machine already. The image is held for the step either way.
+func TestPrepareServicesRecordsOnlyImagesThePulledItself(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		script string
+		want   []string
+	}{
+		{"pulled", "case \"$1\" in image) echo 'Error: No such image' >&2; exit 1;; esac\nexit 0\n", []string{"postgres:17"}},
+		{"already there", "exit 0\n", nil},
+		{"pull fails", "case \"$1\" in image) echo 'Error: No such image' >&2; exit 1;; pull) echo nope >&2; exit 1;; esac\n", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t)
+			bin := filepath.Join(t.TempDir(), "docker")
+			if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+tc.script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			e.r.Docker = &container.Docker{Bin: bin}
+			a := e.assign(1, "check")
+			a.Services = []protocol.Service{svcOf("db")}
+			s := e.r.newStep(a)
+			var err error
+			if s.log, err = newSink(filepath.Join(t.TempDir(), "x.log"), false); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(s.log.Close)
+			s.prepareServices(context.Background())
+			got, _ := e.st.PulledImages()
+			if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+				t.Errorf("recorded %v, want %v", got, tc.want)
+			}
+			if !container.ImageHeld("postgres:17") {
+				t.Error("the image is held while the step starts")
+			}
+		})
+	}
+}
+
+// Codex and OpenCode do not say the model in their events: the step's own model names it,
+// then the profile's; a model the harness named is kept, and a local profile costs nothing.
+func TestUsageModelsAreNamedByTheStepAndCostNothingOnALocalModel(t *testing.T) {
+	e := newEnv(t)
+	a := e.assign(1, "check")
+	a.Model = "gpt-5.2-codex"
+	s := e.r.newStep(a)
+	var err error
+	if s.log, err = newSink(filepath.Join(t.TempDir(), "x.log"), false); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.log.Close)
+	in := &protocol.Usage{InputTokens: 9, Models: []protocol.ModelUsage{{InputTokens: 4}, {Model: "helper", InputTokens: 5}}}
+	got := s.nameUsageModels(in, "")
+	if got.Models[0].Model != "gpt-5.2-codex" || got.Models[1].Model != "helper" || in.Models[0].Model != "" {
+		t.Fatalf("%+v (the harness's own value is not changed: %+v)", got.Models, in.Models)
+	}
+	s.a.Model = ""
+	s.profile.Model = "qwen3-30b"
+	if got := s.nameUsageModels(in, ""); got.Models[0].Model != "qwen3-30b" {
+		t.Fatalf("%+v", got.Models)
+	}
+	if got := s.nameUsageModels(in, "reported"); got.Models[0].Model != "reported" {
+		t.Fatalf("the model the agent reported comes first: %+v", got.Models)
+	}
+	if s.nameUsageModels(nil, "x") != nil {
+		t.Error("no usage stays none")
+	}
+}
+
+func TestLocalOutcomeZeroesTheCostOfEveryModel(t *testing.T) {
+	e := newEnv(t)
+	s := e.r.newStep(e.assign(1, "check"))
+	out := harness.Outcome{Kind: harness.OK, Usage: &protocol.Usage{CostUSD: 2, Models: []protocol.ModelUsage{{Model: "m", CostUSD: 2}}}}
+	got := s.localOutcome(out)
+	if got.Usage.CostUSD != 0 || got.Usage.Models[0].CostUSD != 0 || out.Usage.Models[0].CostUSD != 2 {
+		t.Fatalf("%+v (the input must not be changed: %+v)", got.Usage, out.Usage)
 	}
 }

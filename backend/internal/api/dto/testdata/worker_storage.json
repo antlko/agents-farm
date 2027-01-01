@@ -1,0 +1,39 @@
+{
+  "items": [
+    {
+      "kind": "mirrors",
+      "bytes": 412000000,
+      "count": 3,
+      "pending": false
+    },
+    {
+      "kind": "steps",
+      "bytes": 83000000,
+      "count": 2,
+      "pending": true
+    },
+    {
+      "kind": "containers",
+      "bytes": 0,
+      "count": 0,
+      "pending": false
+    },
+    {
+      "kind": "images",
+      "bytes": 2100000000,
+      "count": 4,
+      "pending": false
+    },
+    {
+      "kind": "build_cache",
+      "bytes": 20880000000,
+      "count": 152,
+      "pending": false
+    }
+  ],
+  "bytes": 23475000000,
+  "online": true,
+  "update_required": false,
+  "docker_measured": true,
+  "reported_at": "2026-12-22T14:32:00Z"
+}

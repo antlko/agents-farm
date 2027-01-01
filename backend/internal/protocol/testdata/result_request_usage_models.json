@@ -1,0 +1,41 @@
+{
+  "outcome": "passed",
+  "reason_code": null,
+  "message": null,
+  "exit_code": null,
+  "duration_s": 300,
+  "peak_ram_mb": 0,
+  "log_size": 0,
+  "usage": {
+    "input_tokens": 420,
+    "output_tokens": 50,
+    "cost_usd": 1.5,
+    "models": [
+      {
+        "model": "claude-opus-4-7",
+        "input_tokens": 100,
+        "cache_read_tokens": 300,
+        "cache_write_tokens": 20,
+        "output_tokens": 50,
+        "reasoning_tokens": 0,
+        "cost_usd": 1.25
+      },
+      {
+        "model": "claude-sonnet-5",
+        "input_tokens": 7,
+        "cache_read_tokens": 11,
+        "cache_write_tokens": 13,
+        "output_tokens": 9,
+        "reasoning_tokens": 2,
+        "cost_usd": 0.25
+      }
+    ]
+  },
+  "patch": null,
+  "review": null,
+  "question": null,
+  "push": null,
+  "report": null,
+  "report_source": null,
+  "model": "claude-opus-4-7"
+}
